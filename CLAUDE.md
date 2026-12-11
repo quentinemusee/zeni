@@ -101,7 +101,8 @@ supabase start                       # local stack, applies migrations
 supabase test db                     # pgTAP
 supabase db reset                    # re-apply migrations from scratch
 supabase migration new <name>
-supabase link --project-ref <ref> && supabase db push   # deploy to a project
+supabase login && supabase link --project-ref <ref>
+supabase db push --remote           # deploy to the linked project (CLI 3 targets the local stack without --remote)
 ```
 
 ## Flavors and configuration
