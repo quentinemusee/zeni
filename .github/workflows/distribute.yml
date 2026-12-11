@@ -1,0 +1,85 @@
+name: Distribute dev APK
+
+# Every push to main, or on demand from any branch (Actions tab →
+# "Distribute dev APK" → Run workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Release notes shown to testers
+        required: false
+        default: ""
+
+concurrency:
+  group: distribute-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  distribute:
+    name: Build signed dev APK and upload to Firebase App Distribution
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+
+      - name: Restore the dev signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is missing: refusing to ship a debug-signed APK."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zeni-dev.jks"
+          echo "ZENI_KEYSTORE_PATH=$RUNNER_TEMP/zeni-dev.jks" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+      - run: dart run build_runner build
+
+      - name: Build signed dev APK
+        env:
+          ZENI_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ZENI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ZENI_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          flutter build apk --release --flavor dev
+          --dart-define-from-file=config/dev.json
+          --build-number=${{ github.run_number }}
+
+      - name: Upload to Firebase App Distribution
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID_DEV }}
+          RELEASE_NOTES: ${{ inputs.release_notes || github.event.head_commit.message || github.ref_name }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
+          npx --yes firebase-tools@15.39.0 appdistribution:distribute \
+            build/app/outputs/flutter-apk/app-dev-release.apk \
+            --app "$FIREBASE_APP_ID" \
+            --groups testers \
+            --release-notes "$RELEASE_NOTES (${GITHUB_SHA::7})"
+
+      - name: Remove secrets from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/zeni-dev.jks" "$RUNNER_TEMP/firebase.json"
