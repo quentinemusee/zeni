@@ -125,7 +125,9 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
   lint plugin checks, `supabase db start` + `supabase test db`, dev and prod
   APK builds.
 - `distribute.yml` (main, or manual run from any branch): signed dev APK
-  uploaded to Firebase App Distribution, group `testers`.
+  uploaded to Firebase App Distribution, group `testers`. Manual runs
+  (`gh workflow run distribute.yml --ref <branch>`) need the workflow to exist
+  on `main`.
   Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
   `FIREBASE_SERVICE_ACCOUNT_JSON`; variable: `FIREBASE_APP_ID_DEV`.
@@ -135,6 +137,15 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
 - One milestone per session, on a `feat/<milestone>` branch, small commits
   (Conventional Commits: `feat(scope): ...`, `test`, `ci`, `docs`, `chore`,
   `build`), then a pull request into `main`.
+- Claude merges the PR itself once every check is green
+  (`gh pr merge <n> --merge`, keeping the small commits). The repository is
+  private on a free plan: no branch protection, so GitHub auto-merge is not
+  available and nothing blocks a red merge; wait for the checks first.
+- Remote projects: `zeni-dev` (ref `srdcaelwempircdyrcil`, EU), Firebase /
+  Google Cloud project `zeni-83bc3`. Google sign-in only works for the test
+  users listed in Google Auth Platform (app in "Testing").
+- A debug build (PC debug key) and an App Distribution build (CI key) of the
+  dev flavor cannot replace each other: uninstall first.
 - Before committing: format, analyze (zero issues), tests, coverage gate, and
   `supabase test db` when SQL changed.
 - Pinned toolchain: Flutter 3.50.3 (Dart 3.14.3), Supabase CLI 3.6.0. Update
