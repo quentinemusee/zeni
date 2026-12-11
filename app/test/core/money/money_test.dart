@@ -37,6 +37,14 @@ void main() {
       expect((-a).isNegative, isTrue);
     });
 
+    test('builds amounts at runtime', () {
+      // Tear-offs force non-const calls, which coverage counts.
+      const eur = Money.eur;
+      const zero = Money.zero;
+      expect(eur(5).cents, 5);
+      expect(zero(Currency.eur).isZero, isTrue);
+    });
+
     test('adds, subtracts and negates', () {
       expect(a + b, const Money.eur(1300));
       expect(a - b, const Money.eur(800));

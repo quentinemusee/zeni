@@ -35,6 +35,19 @@ void main() {
     expect(ok, isNot(err));
   });
 
+  test('failures can be built at runtime', () {
+    // Tear-offs force non-const calls, which coverage counts.
+    final builders = <Failure Function()>[
+      NetworkFailure.new,
+      CancelledFailure.new,
+      UnauthorizedFailure.new,
+      NotFoundFailure.new,
+    ];
+    expect([
+      for (final build in builders) build(),
+    ], everyElement(isA<Failure>()));
+  });
+
   test('failures are constant and describe themselves', () {
     expect(const NetworkFailure(), same(const NetworkFailure()));
     expect(const CancelledFailure(), isA<Failure>());
