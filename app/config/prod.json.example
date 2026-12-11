@@ -1,0 +1,6 @@
+{
+  "FLAVOR": "prod",
+  "SUPABASE_URL": "https://REPLACE_ME.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "REPLACE_ME",
+  "GOOGLE_WEB_CLIENT_ID": "REPLACE_ME.apps.googleusercontent.com"
+}
