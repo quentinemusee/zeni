@@ -1,0 +1,20 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets (never commit)
+*.jks
+*.keystore
+key.properties
+*.env
+.env*
+!.env.example
+service-account*.json
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
