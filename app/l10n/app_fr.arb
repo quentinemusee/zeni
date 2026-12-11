@@ -1,0 +1,22 @@
+{
+  "@@locale": "fr",
+  "appTitle": "Zeni",
+  "devBanner": "DEV",
+  "signInTagline": "Votre budget, seul ou à plusieurs.",
+  "signInWithGoogle": "Continuer avec Google",
+  "homeGreeting": "Bonjour {name}",
+  "personalSpaceName": "Personnel",
+  "homeEmptyState": "Vos comptes et vos budgets apparaîtront ici.",
+  "settingsTitle": "Paramètres",
+  "settingsLanguage": "Langue",
+  "languageSystem": "Langue de l'appareil",
+  "languageFrench": "Français",
+  "languageEnglish": "English",
+  "signOut": "Se déconnecter",
+  "retry": "Réessayer",
+  "failureNetwork": "Pas de connexion. Vérifiez votre réseau et réessayez.",
+  "failureCancelled": "Connexion annulée.",
+  "failureUnauthorized": "Votre session a expiré. Reconnectez-vous.",
+  "failureNotFound": "Cet élément n'existe plus.",
+  "failureUnexpected": "Une erreur est survenue. Réessayez."
+}
