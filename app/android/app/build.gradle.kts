@@ -54,11 +54,11 @@ android {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            resValue("string", "app_name", "Zeni Dev")
+            manifestPlaceholders["appName"] = "Zeni Dev"
         }
         create("prod") {
             dimension = "environment"
-            resValue("string", "app_name", "Zeni")
+            manifestPlaceholders["appName"] = "Zeni"
         }
     }
 
