@@ -1,0 +1,52 @@
+import 'package:meta/meta.dart';
+
+/// Whether a space belongs to one user or is shared by several members.
+enum SpaceKind {
+  /// The user's own space, created at sign-up.
+  personal,
+
+  /// A space shared by several members (milestone 6).
+  shared,
+}
+
+/// A space: everything (accounts, budgets, goals) belongs to one.
+@immutable
+final class Space {
+  /// Creates a space.
+  const new({
+    required this.id,
+    required this.kind,
+    this.name,
+    this.budgetMonthStartDay = 1,
+  });
+
+  /// The space id.
+  final String id;
+
+  /// Personal or shared.
+  final SpaceKind kind;
+
+  /// The name of a shared space; `null` for the personal space, whose label
+  /// is translated by the interface.
+  final String? name;
+
+  /// The day of the month on which the budget month starts.
+  final int budgetMonthStartDay;
+
+  /// Whether this is the user's personal space.
+  bool get isPersonal => kind == SpaceKind.personal;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Space &&
+      other.id == id &&
+      other.kind == kind &&
+      other.name == name &&
+      other.budgetMonthStartDay == budgetMonthStartDay;
+
+  @override
+  int get hashCode => Object.hash(id, kind, name, budgetMonthStartDay);
+
+  @override
+  String toString() => 'Space($id, $kind, $name)';
+}
