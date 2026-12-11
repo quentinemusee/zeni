@@ -137,4 +137,5 @@ supabase link --project-ref <ref> && supabase db push   # deploy to a project
 - Before committing: format, analyze (zero issues), tests, coverage gate, and
   `supabase test db` when SQL changed.
 - Pinned toolchain: Flutter 3.50.3 (Dart 3.14.3), Supabase CLI 3.6.0. Update
-  `FLUTTER_VERSION` in both workflows together with `pubspec.yaml`.
+  `FLUTTER_VERSION` in both workflows together with `pubspec.yaml`, and
+  `NDK_VERSION` to the new `flutter.ndkVersion` (CI installs the NDK itself).

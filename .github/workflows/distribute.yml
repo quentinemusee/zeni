@@ -18,6 +18,8 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.50.3
+  # Must match flutter.ndkVersion of the pinned Flutter release.
+  NDK_VERSION: 28.2.13676358
 
 jobs:
   distribute:
@@ -38,6 +40,28 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # Gradle would download the NDK itself, with no retry: a truncated
+      # download fails the build. Install it explicitly, cached and retried.
+      - name: Cache Android NDK
+        uses: actions/cache@v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ runner.os }}-${{ env.NDK_VERSION }}
+      - name: Install Android NDK
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [ -f "$ndk/source.properties" ]; then exit 0; fi
+          for attempt in 1 2 3; do
+            rm -rf "$ndk"
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+                --install "ndk;$NDK_VERSION" > /dev/null \
+                && [ -f "$ndk/source.properties" ]; then
+              exit 0
+            fi
+            echo "NDK install attempt $attempt failed, retrying."
+            sleep 15
+          done
+          exit 1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
