@@ -9,6 +9,7 @@ import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/balance_amount.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 
 /// Net worth: current accounts, savings and investments, totals computed by
@@ -56,9 +57,13 @@ class _NetWorthPageState extends ConsumerState<NetWorthPage> {
               )
             else ...[
               Text(l10n.total, style: theme.textTheme.titleMedium),
-              Text(
-                l10n.formatMoney(netWorth.total),
-                style: theme.textTheme.displaySmall,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: BalanceAmount(
+                  balance: netWorth.total,
+                  expected: netWorth.expectedTotal,
+                  style: theme.textTheme.displaySmall,
+                ),
               ),
               const SizedBox(height: 24),
               for (final kind in AccountKind.values)
@@ -66,11 +71,11 @@ class _NetWorthPageState extends ConsumerState<NetWorthPage> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(kind.icon),
                   title: Text(kind.groupLabel(l10n)),
-                  trailing: Text(
-                    l10n.formatMoney(
-                      netWorth.line(kind)?.balance ??
-                          const Money.zero(Currency.eur),
-                    ),
+                  trailing: BalanceAmount(
+                    balance:
+                        netWorth.line(kind)?.balance ??
+                        const Money.zero(Currency.eur),
+                    expected: netWorth.line(kind)?.expectedBalance,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),

@@ -18,6 +18,7 @@ class AccountsTable extends Table {
   TextColumn get currency => text()();
   IntColumn get balanceCents => integer()();
   DateTimeColumn get balanceAt => dateTime().nullable()();
+  IntColumn get expectedBalanceCents => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -50,6 +51,7 @@ class NetWorthTable extends Table {
   TextColumn get currency => text()();
   IntColumn get balanceCents => integer()();
   IntColumn get accountCount => integer()();
+  IntColumn get expectedBalanceCents => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {kind, currency};

@@ -41,6 +41,7 @@ final checking = Account(
   institutionName: 'BNP Paribas',
   balance: const Money.eur(150000),
   balanceAt: now,
+  expectedBalance: const Money.eur(140000),
 );
 
 final livret = Account(
@@ -84,6 +85,7 @@ void main() {
             kind: AccountKind.checking,
             balance: Money.eur(150000),
             accountCount: 1,
+            expectedBalance: Money.eur(140000),
           ),
           NetWorthLine(
             kind: AccountKind.savings,
@@ -121,6 +123,8 @@ void main() {
       expect(find.text('Reconnect'), findsOneWidget);
       expect(find.textContaining('Link valid until'), findsOneWidget);
       expect(find.textContaining('Updated'), findsOneWidget);
+      // Account and group header both show the expected balance.
+      expect(find.text('Upcoming: €1,400.00'), findsNWidgets(2));
       verify(accounts.refresh).called(1);
     });
 

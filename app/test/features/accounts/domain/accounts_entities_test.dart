@@ -173,6 +173,34 @@ void main() {
       expect(const NetWorth([]).total, const Money.eur(0));
     });
 
+    test('totals the expected balances when a line has one', () {
+      expect(netWorth.expectedTotal, isNull);
+      const withExpected = NetWorth([
+        NetWorthLine(
+          kind: AccountKind.checking,
+          balance: Money.eur(150000),
+          accountCount: 1,
+          expectedBalance: Money.eur(140000),
+        ),
+        NetWorthLine(
+          kind: AccountKind.savings,
+          balance: Money.eur(800000),
+          accountCount: 1,
+        ),
+      ]);
+      expect(withExpected.expectedTotal, const Money.eur(940000));
+      expect(
+        withExpected.lines.first,
+        isNot(
+          const NetWorthLine(
+            kind: AccountKind.checking,
+            balance: Money.eur(150000),
+            accountCount: 1,
+          ),
+        ),
+      );
+    });
+
     test('lines have value semantics', () {
       const line = NetWorthLine(
         kind: AccountKind.checking,

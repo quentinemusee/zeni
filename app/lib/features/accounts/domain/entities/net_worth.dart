@@ -10,6 +10,7 @@ final class NetWorthLine {
     required this.kind,
     required this.balance,
     required this.accountCount,
+    this.expectedBalance,
   });
 
   /// The account kind.
@@ -17,6 +18,10 @@ final class NetWorthLine {
 
   /// The sum of the balances.
   final Money balance;
+
+  /// The sum of the expected balances, the booked one standing in for
+  /// accounts without any; `null` when none of them has one.
+  final Money? expectedBalance;
 
   /// How many accounts are summed.
   final int accountCount;
@@ -26,10 +31,11 @@ final class NetWorthLine {
       other is NetWorthLine &&
       other.kind == kind &&
       other.balance == balance &&
-      other.accountCount == accountCount;
+      other.accountCount == accountCount &&
+      other.expectedBalance == expectedBalance;
 
   @override
-  int get hashCode => Object.hash(kind, balance, accountCount);
+  int get hashCode => Object.hash(kind, balance, accountCount, expectedBalance);
 
   @override
   String toString() => 'NetWorthLine($kind, $balance, $accountCount)';
@@ -55,7 +61,22 @@ final class NetWorth {
       .firstOrNull;
 
   /// The euro total over every kind (V1 is single-currency).
-  Money get total => lines
-      .where((line) => line.balance.currency == Currency.eur)
-      .fold(const Money.zero(Currency.eur), (sum, line) => sum + line.balance);
+  Money get total => _euroLines.fold(
+    const Money.zero(Currency.eur),
+    (sum, line) => sum + line.balance,
+  );
+
+  /// The euro expected total, the booked balance standing in for lines
+  /// without an expected one; `null` when no line has one.
+  Money? get expectedTotal {
+    final lines = _euroLines.toList();
+    if (lines.every((line) => line.expectedBalance == null)) return null;
+    return lines.fold<Money>(
+      const Money.zero(Currency.eur),
+      (sum, line) => sum + (line.expectedBalance ?? line.balance),
+    );
+  }
+
+  Iterable<NetWorthLine> get _euroLines =>
+      lines.where((line) => line.balance.currency == Currency.eur);
 }

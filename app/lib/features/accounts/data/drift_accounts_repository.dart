@@ -43,6 +43,12 @@ class DriftAccountsRepository implements AccountsRepository {
               kind: row.kind,
               balance: Money(row.balanceCents, Currency.fromCode(row.currency)),
               accountCount: row.accountCount,
+              expectedBalance: row.expectedBalanceCents == null
+                  ? null
+                  : Money(
+                      row.expectedBalanceCents!,
+                      Currency.fromCode(row.currency),
+                    ),
             ),
         ]),
       );
@@ -74,6 +80,7 @@ class DriftAccountsRepository implements AccountsRepository {
                 currency: dto.currency,
                 balanceCents: dto.balanceCents,
                 balanceAt: Value(dto.balanceAt),
+                expectedBalanceCents: Value(dto.expectedBalanceCents),
               ),
           ])
           ..insertAll(_database.bankConnectionsTable, [
@@ -94,6 +101,7 @@ class DriftAccountsRepository implements AccountsRepository {
                 currency: dto.currency,
                 balanceCents: dto.balanceCents,
                 accountCount: dto.accountCount,
+                expectedBalanceCents: Value(dto.expectedBalanceCents),
               ),
           ]);
       });
@@ -157,6 +165,9 @@ extension on AccountRow {
     ibanMasked: ibanMasked,
     balance: Money(balanceCents, Currency.fromCode(currency)),
     balanceAt: balanceAt,
+    expectedBalance: expectedBalanceCents == null
+        ? null
+        : Money(expectedBalanceCents!, Currency.fromCode(currency)),
   );
 }
 

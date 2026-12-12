@@ -35,6 +35,7 @@ class FakeStore implements SyncStore {
   finished: Parameters<SyncStore["finishSync"]>[1][] = [];
   balances = new Map<string, number>();
   currencies = new Map<string, string | null>();
+  expected = new Map<string, number | null>();
   learntCurrencies = new Map<string, string>();
   ingested: { accountId: string; since: string | null; count: number }[] = [];
   limitReached = false;
@@ -60,8 +61,12 @@ class FakeStore implements SyncStore {
   lastBookedAt() {
     return Promise.resolve(this.lastBooked);
   }
-  setBalance(accountId: string, balance: { cents: number; currency: string | null }) {
+  setBalance(
+    accountId: string,
+    balance: { cents: number; currency: string | null; expectedCents: number | null },
+  ) {
     this.balances.set(accountId, balance.cents);
+    this.expected.set(accountId, balance.expectedCents);
     this.currencies.set(accountId, balance.currency);
     return Promise.resolve();
   }
@@ -106,6 +111,7 @@ function fakeProvider(
       return Promise.resolve([
         { type: "ITAV", cents: 1, currency, at: null },
         { type: "CLBD", cents: uid === "uid-1" ? 150000 : 800000, currency, at: null },
+        { type: "XPCD", cents: uid === "uid-1" ? 140000 : 800000, currency, at: null },
       ]);
     },
     fetchTransactions: (_uid, query) => {
@@ -135,6 +141,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
   assertEquals(outcome, "ok");
   assertEquals(store.balances.get("acc-1"), 150000);
   assertEquals(store.currencies.get("acc-1"), "EUR");
+  assertEquals(store.expected.get("acc-1"), 140000);
   assertEquals(store.balances.get("acc-2"), 800000);
   assertEquals(sinceSeen, [null, null]);
   assertEquals(store.ingested.map((entry) => entry.count), [2, 2]);
@@ -144,7 +151,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
   const report = finished.report as { accounts: Record<string, unknown>[] };
   assertEquals(report.accounts[0], {
     name: "Courant",
-    balance_types: ["ITAV", "CLBD"],
+    balance_types: ["ITAV", "CLBD", "XPCD"],
     chosen_balance: "CLBD",
     attended: false,
     currency: "EUR",

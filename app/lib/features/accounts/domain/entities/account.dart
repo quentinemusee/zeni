@@ -16,6 +16,7 @@ final class Account {
     this.institutionName,
     this.ibanMasked,
     this.balanceAt,
+    this.expectedBalance,
   });
 
   /// The account id.
@@ -42,6 +43,10 @@ final class Account {
   /// The current balance.
   final Money balance;
 
+  /// The expected balance the bank gives besides [balance] (booked plus the
+  /// day's and not yet booked operations); `null` when it gives none.
+  final Money? expectedBalance;
+
   /// When the balance was last known: last sync, or last manual update.
   final DateTime? balanceAt;
 
@@ -59,7 +64,8 @@ final class Account {
       other.institutionName == institutionName &&
       other.ibanMasked == ibanMasked &&
       other.balance == balance &&
-      other.balanceAt == balanceAt;
+      other.balanceAt == balanceAt &&
+      other.expectedBalance == expectedBalance;
 
   @override
   int get hashCode => Object.hash(
@@ -72,6 +78,7 @@ final class Account {
     ibanMasked,
     balance,
     balanceAt,
+    expectedBalance,
   );
 
   @override

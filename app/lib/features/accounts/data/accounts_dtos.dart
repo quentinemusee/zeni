@@ -19,6 +19,7 @@ abstract class AccountDto with _$AccountDto {
     String? institutionName,
     String? ibanMasked,
     DateTime? balanceAt,
+    int? expectedBalanceCents,
   }) = _AccountDto;
 
   factory fromJson(Map<String, Object?> json) => _$AccountDtoFromJson(json);
@@ -26,7 +27,8 @@ abstract class AccountDto with _$AccountDto {
   /// The columns to select.
   static const columns =
       'id, owner_space_id, connection_id, kind, name, institution_name, '
-      'iban_masked, currency, balance_cents, balance_at';
+      'iban_masked, currency, balance_cents, balance_at, '
+      'expected_balance_cents';
 }
 
 /// A `public.bank_connections` row as returned by Supabase.
@@ -58,12 +60,14 @@ abstract class NetWorthDto with _$NetWorthDto {
     required String currency,
     required int balanceCents,
     required int accountCount,
+    int? expectedBalanceCents,
   }) = _NetWorthDto;
 
   factory fromJson(Map<String, Object?> json) => _$NetWorthDtoFromJson(json);
 
   /// The columns to select.
-  static const columns = 'kind, currency, balance_cents, account_count';
+  static const columns =
+      'kind, currency, balance_cents, account_count, expected_balance_cents';
 }
 
 /// A bank as returned by the `bank-institutions` function.
