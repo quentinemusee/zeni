@@ -6,7 +6,7 @@
  * database.
  */
 
-import { pickBalance } from "./mapping.ts";
+import { knownCurrency, pickBalance } from "./mapping.ts";
 import {
   type BankDataProvider,
   BankProviderError,
@@ -52,9 +52,10 @@ export interface SyncStore {
   accounts(connectionId: string): Promise<StoredAccount[]>;
   /** Latest booked date of an account, or null if it has none. */
   lastBookedAt(accountId: string): Promise<string | null>;
+  /** Also corrects the account currency when [currency] is known. */
   setBalance(
     accountId: string,
-    balance: { cents: number; type: string; at: Date },
+    balance: { cents: number; type: string; at: Date; currency: string | null },
   ): Promise<void>;
   ingestTransactions(
     accountId: string,
@@ -201,6 +202,7 @@ export async function syncConnection(
             cents: balance.cents,
             type: balance.type,
             at: now,
+            currency: knownCurrency(balance.currency),
           });
         }
 

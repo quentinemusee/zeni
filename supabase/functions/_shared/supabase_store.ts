@@ -100,7 +100,7 @@ export class SupabaseSyncStore implements SyncStore {
 
   async setBalance(
     accountId: string,
-    balance: { cents: number; type: string; at: Date },
+    balance: { cents: number; type: string; at: Date; currency: string | null },
   ): Promise<void> {
     check(
       await this.db.rpc("bank_set_account_balance", {
@@ -108,6 +108,7 @@ export class SupabaseSyncStore implements SyncStore {
         p_balance_cents: balance.cents,
         p_balance_type: balance.type,
         p_balance_at: balance.at.toISOString(),
+        p_currency: balance.currency,
       }),
     );
   }
