@@ -1,0 +1,114 @@
+/**
+ * The bank data provider abstraction.
+ *
+ * Every provider (Enable Banking in V1) converts its responses to these
+ * internal types: no provider type leaves its adapter. Amounts are integer
+ * minor units, dates are ISO `YYYY-MM-DD` strings.
+ */
+
+export type AccountKind = "checking" | "savings" | "investment";
+
+export type TransactionStatus = "pending" | "booked";
+
+export interface Institution {
+  name: string;
+  /** ISO 3166 alpha-2 country code. */
+  country: string;
+  logoUrl: string | null;
+  /** Longest consent the bank accepts, in seconds. */
+  maxConsentSeconds: number | null;
+}
+
+export interface BankAccount {
+  /** Stable across sessions (identification hash). */
+  ref: string;
+  /** Account id in the current session, used for data calls. */
+  uid: string;
+  name: string;
+  kind: AccountKind;
+  ibanMasked: string | null;
+  currency: string;
+  /** Raw descriptors, kept for the per-bank capability report. */
+  cashAccountType: string | null;
+  product: string | null;
+}
+
+export interface Authorization {
+  sessionId: string;
+  consentExpiresAt: Date;
+  accounts: BankAccount[];
+}
+
+export type SessionState = "active" | "expired" | "revoked";
+
+export interface Balance {
+  /** ISO 20022 balance type, e.g. `CLBD`. */
+  type: string;
+  cents: number;
+  currency: string;
+  /** Reference date or last change, when the bank gives one. */
+  at: Date | null;
+}
+
+export interface BankTransaction {
+  /** Stable bank reference, null when the bank gives none. */
+  providerTxId: string | null;
+  bookedAt: string;
+  valueAt: string | null;
+  amountCents: number;
+  currency: string;
+  rawLabel: string;
+  counterparty: string | null;
+  status: TransactionStatus;
+}
+
+export interface StartAuthorizationRequest {
+  institution: { name: string; country: string };
+  redirectUrl: string;
+  state: string;
+  validUntil: Date;
+}
+
+export interface TransactionQuery {
+  /** First day to fetch; null asks for the longest history available. */
+  since: string | null;
+}
+
+export interface BankDataProvider {
+  /** Stored in `bank_connections.provider`. */
+  readonly id: string;
+  listInstitutions(country: string): Promise<Institution[]>;
+  /** Returns the consent URL to open. */
+  startAuthorization(request: StartAuthorizationRequest): Promise<string>;
+  completeAuthorization(code: string): Promise<Authorization>;
+  /** Current state of a session and its consent expiry. */
+  consentExpiry(
+    sessionId: string,
+  ): Promise<{ state: SessionState; expiresAt: Date | null }>;
+  fetchBalances(accountUid: string): Promise<Balance[]>;
+  fetchTransactions(
+    accountUid: string,
+    query: TransactionQuery,
+  ): Promise<BankTransaction[]>;
+  /** Closes the session at the provider; best effort. */
+  revoke(sessionId: string): Promise<void>;
+}
+
+export type BankErrorCode =
+  | "session_expired"
+  | "rate_limited"
+  | "consent_rejected"
+  | "invalid_request"
+  | "unavailable"
+  | "unexpected";
+
+/** The only error a provider throws. */
+export class BankProviderError extends Error {
+  constructor(
+    readonly code: BankErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "BankProviderError";
+  }
+}

@@ -494,5 +494,14 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+  // Edge Functions check the caller themselves: the user's JWT through
+  // auth.getUser, or the cron secret for the scheduled bank sync.
+  "functions": {
+    "bank-institutions": { "verify_jwt": false },
+    "bank-link": { "verify_jwt": false },
+    "bank-complete": { "verify_jwt": false },
+    "bank-sync": { "verify_jwt": false },
+    "bank-unlink": { "verify_jwt": false }
   }
 }

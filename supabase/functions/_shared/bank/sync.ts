@@ -1,0 +1,248 @@
+/**
+ * Synchronization of one bank connection: consent check, balances and
+ * transactions of every account, and a report of what the bank returned.
+ *
+ * Storage goes through `SyncStore` so that the logic is testable without a
+ * database.
+ */
+
+import { pickBalance } from "./mapping.ts";
+import {
+  type BankDataProvider,
+  BankProviderError,
+  type BankTransaction,
+  type SessionState,
+} from "./provider.ts";
+
+export type SyncTrigger = "link" | "manual" | "scheduled";
+
+export interface StoredAccount {
+  id: string;
+  uid: string;
+  name: string;
+}
+
+export interface StoredTransaction {
+  provider_tx_id: string | null;
+  fingerprint: string;
+  booked_at: string;
+  value_at: string | null;
+  amount_cents: number;
+  currency: string;
+  raw_label: string;
+  counterparty: string | null;
+  status: "pending" | "booked";
+}
+
+export type ConnectionStatus = "active" | "expired" | "revoked" | "error";
+
+export interface SyncStore {
+  /** Throws `SyncLimitError` past the daily budget. */
+  beginSync(connectionId: string, trigger: SyncTrigger): Promise<string>;
+  finishSync(
+    runId: string,
+    outcome: {
+      succeeded: boolean;
+      error: string | null;
+      report: unknown;
+      connectionStatus: ConnectionStatus | null;
+    },
+  ): Promise<void>;
+  sessionId(connectionId: string): Promise<string>;
+  accounts(connectionId: string): Promise<StoredAccount[]>;
+  /** Latest booked date of an account, or null if it has none. */
+  lastBookedAt(accountId: string): Promise<string | null>;
+  setBalance(
+    accountId: string,
+    balance: { cents: number; type: string; at: Date },
+  ): Promise<void>;
+  ingestTransactions(
+    accountId: string,
+    since: string | null,
+    transactions: StoredTransaction[],
+  ): Promise<number>;
+}
+
+export class SyncLimitError extends Error {
+  constructor() {
+    super("Daily sync limit reached");
+    this.name = "SyncLimitError";
+  }
+}
+
+export type SyncOutcome = "ok" | "expired" | "rate_limited" | "failed";
+
+/** Days fetched again before the latest booked transaction. */
+export const OVERLAP_DAYS = 10;
+
+export function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Fingerprints transactions: hash of (account, status, date, amount, label,
+ * rank among identical ones in the batch), so that two identical coffees on
+ * the same day stay two transactions.
+ */
+export async function toStoredTransactions(
+  accountId: string,
+  transactions: BankTransaction[],
+): Promise<StoredTransaction[]> {
+  const seen = new Map<string, number>();
+  const stored: StoredTransaction[] = [];
+  for (const tx of transactions) {
+    const key = [accountId, tx.status, tx.bookedAt, tx.amountCents, tx.currency, tx.rawLabel]
+      .join("|");
+    const rank = seen.get(key) ?? 0;
+    seen.set(key, rank + 1);
+    stored.push({
+      provider_tx_id: tx.providerTxId,
+      fingerprint: await sha256Hex(`${key}|${rank}`),
+      booked_at: tx.bookedAt,
+      value_at: tx.valueAt,
+      amount_cents: tx.amountCents,
+      currency: tx.currency,
+      raw_label: tx.rawLabel,
+      counterparty: tx.counterparty,
+      status: tx.status,
+    });
+  }
+  return stored;
+}
+
+interface AccountReport {
+  name: string;
+  balance_types: string[];
+  chosen_balance: string | null;
+  transactions: number;
+  inserted: number;
+  pending: number;
+  with_bank_id: number;
+  oldest: string | null;
+  newest: string | null;
+  error: string | null;
+  /** Raw account descriptors, known only right after a consent. */
+  details?: Record<string, unknown>;
+}
+
+function errorCode(error: unknown): string {
+  if (error instanceof BankProviderError) return error.code;
+  return "unexpected";
+}
+
+function statusForSession(state: SessionState): ConnectionStatus | null {
+  return state === "active" ? null : state;
+}
+
+/** Syncs one connection. Never throws except for `SyncLimitError`. */
+export async function syncConnection(
+  store: SyncStore,
+  provider: BankDataProvider,
+  connection: { id: string; consentExpiresAt: Date },
+  trigger: SyncTrigger,
+  now: Date = new Date(),
+  accountDetails: ReadonlyMap<string, Record<string, unknown>> = new Map(),
+): Promise<SyncOutcome> {
+  const runId = await store.beginSync(connection.id, trigger);
+  const reports: AccountReport[] = [];
+  try {
+    if (connection.consentExpiresAt.getTime() <= now.getTime()) {
+      await store.finishSync(runId, {
+        succeeded: false,
+        error: "session_expired",
+        report: null,
+        connectionStatus: "expired",
+      });
+      return "expired";
+    }
+    const sessionId = await store.sessionId(connection.id);
+    const consent = await provider.consentExpiry(sessionId);
+    const sessionStatus = statusForSession(consent.state);
+    if (sessionStatus !== null) {
+      await store.finishSync(runId, {
+        succeeded: false,
+        error: "session_expired",
+        report: null,
+        connectionStatus: sessionStatus,
+      });
+      return "expired";
+    }
+
+    for (const account of await store.accounts(connection.id)) {
+      const report: AccountReport = {
+        name: account.name,
+        balance_types: [],
+        chosen_balance: null,
+        transactions: 0,
+        inserted: 0,
+        pending: 0,
+        with_bank_id: 0,
+        oldest: null,
+        newest: null,
+        error: null,
+      };
+      const details = accountDetails.get(account.uid);
+      if (details !== undefined) report.details = details;
+      reports.push(report);
+      try {
+        const balances = await provider.fetchBalances(account.uid);
+        report.balance_types = balances.map((balance) => balance.type);
+        const balance = pickBalance(balances);
+        if (balance !== null) {
+          report.chosen_balance = balance.type;
+          await store.setBalance(account.id, {
+            cents: balance.cents,
+            type: balance.type,
+            at: now,
+          });
+        }
+
+        const lastBooked = await store.lastBookedAt(account.id);
+        const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
+        const transactions = await provider.fetchTransactions(account.uid, { since });
+        const stored = await toStoredTransactions(account.id, transactions);
+        report.transactions = stored.length;
+        report.pending = stored.filter((tx) => tx.status === "pending").length;
+        report.with_bank_id = stored.filter((tx) => tx.provider_tx_id !== null).length;
+        const dates = stored.map((tx) => tx.booked_at).sort();
+        report.oldest = dates[0] ?? null;
+        report.newest = dates.at(-1) ?? null;
+        report.inserted = await store.ingestTransactions(account.id, since, stored);
+      } catch (error) {
+        if (error instanceof BankProviderError && error.code === "session_expired") {
+          throw error;
+        }
+        report.error = errorCode(error);
+      }
+    }
+
+    const failed = reports.length > 0 && reports.every((report) => report.error !== null);
+    const rateLimited = failed && reports.every((report) => report.error === "rate_limited");
+    await store.finishSync(runId, {
+      succeeded: !failed,
+      error: failed ? reports[0].error : null,
+      report: { accounts: reports },
+      connectionStatus: null,
+    });
+    if (rateLimited) return "rate_limited";
+    return failed ? "failed" : "ok";
+  } catch (error) {
+    const code = errorCode(error);
+    const expired = code === "session_expired";
+    await store.finishSync(runId, {
+      succeeded: false,
+      error: code,
+      report: { accounts: reports },
+      connectionStatus: expired ? "expired" : null,
+    });
+    if (expired) return "expired";
+    return code === "rate_limited" ? "rate_limited" : "failed";
+  }
+}
