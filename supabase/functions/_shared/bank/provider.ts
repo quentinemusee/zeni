@@ -6,6 +6,8 @@
  * minor units, dates are ISO `YYYY-MM-DD` strings.
  */
 
+import type { PsuHeaders } from "./psu.ts";
+
 export type AccountKind = "checking" | "savings" | "investment";
 
 export type TransactionStatus = "pending" | "booked";
@@ -91,10 +93,12 @@ export interface BankDataProvider {
   consentExpiry(
     sessionId: string,
   ): Promise<{ state: SessionState; expiresAt: Date | null }>;
-  fetchBalances(accountUid: string): Promise<Balance[]>;
+  /** [psu]: headers of the present user; omitted for unattended fetches. */
+  fetchBalances(accountUid: string, psu?: PsuHeaders): Promise<Balance[]>;
   fetchTransactions(
     accountUid: string,
     query: TransactionQuery,
+    psu?: PsuHeaders,
   ): Promise<BankTransaction[]>;
   /** Closes the session at the provider; best effort. */
   revoke(sessionId: string): Promise<void>;
@@ -103,6 +107,8 @@ export interface BankDataProvider {
 export type BankErrorCode =
   | "session_expired"
   | "rate_limited"
+  /** The bank needs more PSU headers than the request had. */
+  | "psu_headers_missing"
   | "consent_rejected"
   | "invalid_request"
   | "unavailable"

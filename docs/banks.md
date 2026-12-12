@@ -17,8 +17,13 @@ app (pull to refresh) ──► bank-sync (user JWT)
   `EnableBankingProvider`). No provider type leaves the adapter.
 - The provider session id is stored in Vault
   (`private.bank_connection_sessions`), never in a table the app can read.
-- Every connection is synced at most four times per UTC day, all triggers
-  included (`bank_begin_sync`), to stay under the PSD2 unattended limit.
+- Many banks allow four data fetches a day without the user (PSD2
+  unattended access). Only the nightly job is unattended: it is limited to
+  four runs per connection per UTC day (`bank_begin_sync`). Syncs the user
+  starts (link, pull to refresh) send the PSU headers (`psu.ts`: client IP,
+  user agent...) so the bank does not count them; if a bank needs headers we
+  cannot give (`PSU_HEADER_NOT_PROVIDED`), the fetch is retried unattended.
+  `attended` in the sync report says which one the bank saw.
 - Each sync stores a report in `bank_sync_runs.report`: balance types,
   chosen balance, number of transactions, pending ones, oldest and newest
   dates, and, right after a consent, the cash account type and product.

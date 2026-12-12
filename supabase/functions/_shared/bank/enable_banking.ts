@@ -9,6 +9,7 @@
 
 import { importRsaPrivateKey, signJwt } from "./jwt.ts";
 import { guessAccountKind, knownCurrency, maskIban, parseAmountToMinorUnits } from "./mapping.ts";
+import type { PsuHeaders } from "./psu.ts";
 import {
   type Authorization,
   type Balance,
@@ -189,6 +190,9 @@ const SESSION_STATES: Record<string, SessionState> = {
 export function errorFromResponse(status: number, body: EbErrorBody | null): BankProviderError {
   const code = body?.error ?? "";
   const message = `Enable Banking ${status} ${code}`.trim();
+  if (code === "PSU_HEADER_NOT_PROVIDED") {
+    return new BankProviderError("psu_headers_missing", message);
+  }
   if (status === 429 || code.includes("RATE_LIMIT")) {
     return new BankProviderError("rate_limited", message);
   }
@@ -270,10 +274,12 @@ export class EnableBankingProvider implements BankDataProvider {
     };
   }
 
-  async fetchBalances(accountUid: string): Promise<Balance[]> {
+  async fetchBalances(accountUid: string, psu?: PsuHeaders): Promise<Balance[]> {
     const body = await this.#request<{ balances: EbBalance[] }>(
       "GET",
       `/accounts/${encodeURIComponent(accountUid)}/balances`,
+      undefined,
+      psu,
     );
     return body.balances.map(toBalance);
   }
@@ -281,6 +287,7 @@ export class EnableBankingProvider implements BankDataProvider {
   async fetchTransactions(
     accountUid: string,
     query: TransactionQuery,
+    psu?: PsuHeaders,
   ): Promise<BankTransaction[]> {
     const transactions: BankTransaction[] = [];
     let continuationKey: string | null = null;
@@ -293,7 +300,12 @@ export class EnableBankingProvider implements BankDataProvider {
       }
       if (continuationKey !== null) params.set("continuation_key", continuationKey);
       const body: { transactions: EbTransaction[]; continuation_key?: string | null } = await this
-        .#request("GET", `/accounts/${encodeURIComponent(accountUid)}/transactions?${params}`);
+        .#request(
+          "GET",
+          `/accounts/${encodeURIComponent(accountUid)}/transactions?${params}`,
+          undefined,
+          psu,
+        );
       for (const raw of body.transactions) {
         const tx = toBankTransaction(raw);
         if (tx !== null) transactions.push(tx);
@@ -328,7 +340,12 @@ export class EnableBankingProvider implements BankDataProvider {
     return value;
   }
 
-  async #request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async #request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    psu?: PsuHeaders,
+  ): Promise<T> {
     let response: Response;
     try {
       response = await this.#fetch(`${this.#baseUrl}${path}`, {
@@ -336,6 +353,7 @@ export class EnableBankingProvider implements BankDataProvider {
         headers: {
           Authorization: `Bearer ${await this.#authorization()}`,
           "Content-Type": "application/json",
+          ...psu,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });

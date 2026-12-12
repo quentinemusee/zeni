@@ -28,6 +28,7 @@ interface Call {
   url: string;
   body: unknown;
   authorization: string | null;
+  psuIp: string | null;
 }
 
 function fakeApi(routes: Record<string, (url: URL) => { status?: number; body: unknown }>) {
@@ -40,6 +41,7 @@ function fakeApi(routes: Record<string, (url: URL) => { status?: number; body: u
       url: url.toString(),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       authorization: new Headers(init?.headers).get("Authorization"),
+      psuIp: new Headers(init?.headers).get("Psu-Ip-Address"),
     });
     const route = routes[`${method} ${url.pathname}`];
     if (!route) return Promise.resolve(new Response("{}", { status: 404 }));
@@ -360,10 +362,23 @@ Deno.test("API errors become typed provider errors", async () => {
   assertEquals(error.code, "rate_limited");
 });
 
+Deno.test("data fetches carry the PSU headers when given", async () => {
+  const { provider, calls } = fakeApi({
+    "GET /accounts/uid-1/balances": () => ({ body: { balances: [] } }),
+    "GET /accounts/uid-1/transactions": () => ({ body: { transactions: [] } }),
+  });
+  const psu = { "Psu-Ip-Address": "203.0.113.7" };
+  await provider.fetchBalances("uid-1", psu);
+  await provider.fetchTransactions("uid-1", { since: null }, psu);
+  await provider.fetchBalances("uid-1");
+  assertEquals(calls.map((call) => call.psuIp), ["203.0.113.7", "203.0.113.7", null]);
+});
+
 Deno.test("errorFromResponse classifies errors", () => {
   const code = (status: number, error?: string) =>
     errorFromResponse(status, error === undefined ? null : { error }).code;
   assertEquals(code(401, "EXPIRED_SESSION"), "session_expired");
+  assertEquals(code(422, "PSU_HEADER_NOT_PROVIDED"), "psu_headers_missing");
   assertEquals(code(400, "WRONG_AUTHORIZATION_CODE"), "consent_rejected");
   assertEquals(code(503), "unavailable");
   assertEquals(code(400, "ASPSP_ERROR"), "unavailable");

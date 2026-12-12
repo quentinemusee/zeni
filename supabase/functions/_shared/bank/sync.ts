@@ -7,6 +7,7 @@
  */
 
 import { knownCurrency, pickBalance, sharedCurrency } from "./mapping.ts";
+import type { PsuHeaders } from "./psu.ts";
 import {
   type BankDataProvider,
   BankProviderError,
@@ -124,6 +125,8 @@ interface AccountReport {
   name: string;
   balance_types: string[];
   chosen_balance: string | null;
+  /** Whether the bank saw the fetch as made with the user present. */
+  attended?: boolean;
   /** Currency learnt from the balance or the transactions; null if unknown. */
   currency?: string | null;
   transactions: number;
@@ -154,6 +157,7 @@ export async function syncConnection(
   trigger: SyncTrigger,
   now: Date = new Date(),
   accountDetails: ReadonlyMap<string, Record<string, unknown>> = new Map(),
+  psu: PsuHeaders | null = null,
 ): Promise<SyncOutcome> {
   const runId = await store.beginSync(connection.id, trigger);
   const reports: AccountReport[] = [];
@@ -197,12 +201,31 @@ export async function syncConnection(
       if (details !== undefined) report.details = details;
       reports.push(report);
       try {
-        const balances = await provider.fetchBalances(account.uid);
-        report.balance_types = balances.map((balance) => balance.type);
-        const balance = pickBalance(balances);
         const lastBooked = await store.lastBookedAt(account.id);
         const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
-        const transactions = await provider.fetchTransactions(account.uid, { since });
+        const fetchAll = async (headers?: PsuHeaders) => ({
+          balances: await provider.fetchBalances(account.uid, headers),
+          transactions: await provider.fetchTransactions(account.uid, { since }, headers),
+        });
+        // A bank that needs PSU headers we cannot give gets an unattended
+        // fetch instead, which counts in its daily limit.
+        let fetched;
+        report.attended = psu !== null;
+        try {
+          fetched = await fetchAll(psu ?? undefined);
+        } catch (error) {
+          if (
+            psu === null || !(error instanceof BankProviderError) ||
+            error.code !== "psu_headers_missing"
+          ) {
+            throw error;
+          }
+          report.attended = false;
+          fetched = await fetchAll();
+        }
+        const { balances, transactions } = fetched;
+        report.balance_types = balances.map((balance) => balance.type);
+        const balance = pickBalance(balances);
 
         // The currency comes from the amounts themselves: the balance, else
         // the one currency all fetched transactions share. Never assumed.
