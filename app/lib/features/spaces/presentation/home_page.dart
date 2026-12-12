@@ -5,6 +5,8 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// The home screen of the personal space.
 class HomePage extends ConsumerStatefulWidget {
@@ -24,6 +26,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _sync() async {
     final result = await ref.read(syncUserDataProvider)();
+    // The transactions feed the "to sort" counter; their failure shows on
+    // the transactions screen.
+    await ref.read(transactionsRepositoryProvider).refresh();
     if (!mounted) return;
     if (result case Err(:final failure)) {
       final l10n = context.l10n;
@@ -44,6 +49,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final theme = Theme.of(context);
     final profile = ref.watch(currentProfileProvider).value;
     final space = ref.watch(personalSpaceProvider).value;
+    final toSort = ref.watch(uncategorizedCountProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -91,6 +97,22 @@ class _HomePageState extends ConsumerState<HomePage> {
                 title: Text(l10n.accountsTitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => const AccountsRoute().go(context),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(l10n.transactionsTitle),
+                subtitle: toSort == 0
+                    ? null
+                    : Text(l10n.transactionsToSort(toSort)),
+                trailing: toSort == 0
+                    ? const Icon(Icons.chevron_right)
+                    : Badge(
+                        label: Text('$toSort'),
+                        child: const Icon(Icons.chevron_right),
+                      ),
+                onTap: () => const TransactionsRoute().go(context),
               ),
             ),
             Card(

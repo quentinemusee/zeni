@@ -9,6 +9,10 @@ import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
+import 'package:zeni/features/transactions/presentation/categories_page.dart';
+import 'package:zeni/features/transactions/presentation/rules_page.dart';
+import 'package:zeni/features/transactions/presentation/split_page.dart';
+import 'package:zeni/features/transactions/presentation/transactions_page.dart';
 
 part 'routes.g.dart';
 
@@ -33,6 +37,14 @@ class SignInRoute extends GoRouteData with $SignInRoute {
       ],
     ),
     TypedGoRoute<NetWorthRoute>(path: 'net-worth'),
+    TypedGoRoute<TransactionsRoute>(
+      path: 'transactions',
+      routes: [
+        TypedGoRoute<CategoriesRoute>(path: 'categories'),
+        TypedGoRoute<RulesRoute>(path: 'rules'),
+        TypedGoRoute<SplitRoute>(path: 'split/:transactionId'),
+      ],
+    ),
   ],
 )
 class HomeRoute extends GoRouteData with $HomeRoute {
@@ -98,6 +110,40 @@ class NetWorthRoute extends GoRouteData with $NetWorthRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const NetWorthPage();
+}
+
+class TransactionsRoute extends GoRouteData with $TransactionsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const TransactionsPage();
+}
+
+class CategoriesRoute extends GoRouteData with $CategoriesRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const CategoriesPage();
+}
+
+class RulesRoute extends GoRouteData with $RulesRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const RulesPage();
+}
+
+/// Splits a transaction into several categories.
+class SplitRoute extends GoRouteData with $SplitRoute {
+  const new({required this.transactionId});
+
+  final String transactionId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SplitPage(transactionId: transactionId);
 }
 
 /// The App Link the bank returns to (prod flavor).
