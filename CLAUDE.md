@@ -1,7 +1,7 @@
 # Zeni — notes for Claude Code
 
 Zeni is an Android budget app (Flutter + Supabase), usable alone or shared.
-The full specification is `docs/SPEC.md` (in French): read the relevant
+The full specification is `docs/SPECS.md` (in French): read the relevant
 section before working on a milestone. Everything written in the repository
 (code, comments, docs, commit messages) is in **English**; talk to the user
 in French.
