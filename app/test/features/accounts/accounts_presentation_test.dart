@@ -228,6 +228,17 @@ void main() {
       expect(find.text('BNP Paribas'), findsNothing);
       await tester.tap(find.text('Crédit Agricole'));
       await tester.pumpAndSettle();
+      expect(find.text('Where to approve the access?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () =>
+            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
+      );
+      await tester.tap(find.text('Crédit Agricole'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Browser'));
+      await tester.pumpAndSettle();
 
       verify(
         () => bankLink.startLink(
@@ -259,7 +270,7 @@ void main() {
       await tester.pumpApp(
         ConsentHandoffView(opening: const LinkOpened(), onOpenSettings: (_) {}),
       );
-      expect(find.text('Continue in your browser'), findsOneWidget);
+      expect(find.text('Continue with your bank'), findsOneWidget);
       expect(find.text('Open its settings'), findsNothing);
     });
 
@@ -280,6 +291,21 @@ void main() {
       );
       await tester.tap(find.text('Open its settings'));
       expect(opened, app);
+    });
+
+    testWidgets('offers the browser when the bank app may fail', (
+      tester,
+    ) async {
+      var retried = false;
+      await tester.pumpApp(
+        ConsentHandoffView(
+          opening: const LinkOpened(),
+          onOpenSettings: (_) {},
+          onOpenInBrowser: () => retried = true,
+        ),
+      );
+      await tester.tap(find.text('Open in the browser'));
+      expect(retried, isTrue);
     });
 
     testWidgets('says when nothing can open the page', (tester) async {

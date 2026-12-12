@@ -30,8 +30,8 @@ sealed class LinkOpening {
   const new();
 }
 
-/// The link opened: a web page in the default browser, other links (Zeni's
-/// own, custom schemes) in their usual app.
+/// The link opened (in the default browser when asked and no app claiming
+/// it was seen).
 final class LinkOpened extends LinkOpening {
   /// Creates the outcome.
   const new();
@@ -63,14 +63,14 @@ class ExternalLinks {
   /// The platform channel.
   final MethodChannel channel;
 
-  /// Opens [url]: a web page in the default browser, so no app claiming it
-  /// can take it over.
-  Future<LinkOpening> open(Uri url) async {
+  /// Opens [url] in its usual app, or with [inBrowser] (web pages only) in
+  /// the default browser, so no app claiming it can take it over.
+  Future<LinkOpening> open(Uri url, {required bool inBrowser}) async {
     try {
-      final result = await channel.invokeMapMethod<String, String>(
-        'open',
-        url.toString(),
-      );
+      final result = await channel.invokeMapMethod<String, String>('open', {
+        'url': url.toString(),
+        'inBrowser': inBrowser,
+      });
       return switch (result) {
         null => const LinkOpened(),
         {'package': final String package, 'label': final String label} =>

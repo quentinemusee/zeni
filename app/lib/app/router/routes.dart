@@ -68,14 +68,17 @@ class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {
 
 /// The bank consent, started in a web view on the provider's page.
 class ConsentRoute extends GoRouteData with $ConsentRoute {
-  const new({required this.url});
+  const new({required this.url, this.inBrowser = false});
 
   /// The provider's consent page.
   final String url;
 
+  /// Whether the bank page opens in the browser rather than the bank app.
+  final bool inBrowser;
+
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ConsentPage(url: Uri.parse(url));
+      ConsentPage(url: Uri.parse(url), inBrowser: inBrowser);
 }
 
 /// Creates a manual account, or edits the one with [id].

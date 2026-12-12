@@ -90,11 +90,15 @@ Notes:
   deferred-debit payments) and hidden from the accounts list and the net
   worth. PSD2 gives no link between a card and its current account.
 - Bank apps can claim the bank's web links (Android App Links) and take
-  over the consent page without finishing it (seen with Boursorama). Zeni
-  runs the provider's pages in a web view and hands the first page outside
-  the provider's host to the default browser explicitly, so no app can take
-  it over. Android only shows Zeni the apps its manifest `<queries>` list,
-  so the claiming app is usually unseen; when it is seen, Zeni names it with
-  a shortcut to its "Open by default" settings.
+  over the consent page. Some finish the consent (Crédit Agricole), others
+  close without finishing (Boursorama). Zeni runs the provider's pages in a
+  web view and asks, before each consent, where to approve the access:
+  - bank app: the first page outside the provider's host goes to Android,
+    which opens it in the app claiming it (or the browser). The waiting
+    screen offers to open the same page in the browser if the app fails;
+  - browser: the page goes to the default browser explicitly, so no app can
+    take it over. Android only shows Zeni the apps its manifest `<queries>`
+    list, so the claiming app is usually unseen; when it is seen, Zeni names
+    it with a shortcut to its "Open by default" settings.
 - Boursorama: its strong authentication times
   out now and then ("service momentanément indisponible"): retry.

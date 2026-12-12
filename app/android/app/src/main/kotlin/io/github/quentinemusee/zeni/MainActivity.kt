@@ -16,32 +16,35 @@ class MainActivity : FlutterActivity() {
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zeni/external_links")
             .setMethodCallHandler { call, result ->
-                val arg = call.arguments as? String
-                when {
-                    arg == null -> result.success(null)
-                    call.method == "open" -> result.success(open(Uri.parse(arg)))
-                    call.method == "openOpenByDefault" ->
-                        result.success(openOpenByDefault(arg))
+                when (call.method) {
+                    "open" -> {
+                        val url = call.argument<String>("url")
+                        val inBrowser = call.argument<Boolean>("inBrowser") ?: false
+                        result.success(url?.let { open(Uri.parse(it), inBrowser) })
+                    }
+                    "openOpenByDefault" ->
+                        result.success((call.arguments as? String)?.let(::openOpenByDefault))
                     else -> result.notImplemented()
                 }
             }
     }
 
     /**
-     * Opens [uri] outside the app. A web page goes to the default browser
-     * explicitly, so an app that claims the link (an App Link, such as a bank
-     * app) cannot take it over; links to Zeni itself and other schemes go to
-     * their usual handler. When an app other than a browser is seen claiming
+     * Opens [uri] outside the app. With [inBrowser], a web page goes to the
+     * default browser explicitly, so an app that claims the link (an App Link,
+     * such as a bank app) cannot take it over; otherwise, and for links to
+     * Zeni itself and other schemes, it goes to its usual handler. When an app other than a browser is seen claiming
      * the page, returns its package and label (apps are only visible through
      * the manifest `<queries>`, so it is often unseen). Returns null when no
      * app was seen, and `{"error": "no_handler"}` when nothing opened it.
      */
-    private fun open(uri: Uri): Map<String, String>? {
+    private fun open(uri: Uri, inBrowser: Boolean): Map<String, String>? {
         val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         val handler = resolve(view)?.activityInfo?.packageName
         val browsers = browserPackages()
         val web = uri.scheme == "http" || uri.scheme == "https"
-        val browser = if (web && handler != packageName) defaultBrowser(browsers) else null
+        val browser =
+            if (inBrowser && web && handler != packageName) defaultBrowser(browsers) else null
         val opened = (browser != null && start(Intent(view).setPackage(browser))) || start(view)
         if (!opened) return mapOf("error" to "no_handler")
         val claimedByApp = browser != null &&

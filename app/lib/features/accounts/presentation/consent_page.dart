@@ -8,14 +8,17 @@ import 'package:zeni/core/platform/external_links.dart';
 
 /// The bank consent: the provider's pages run in a web view, and the first
 /// page outside the provider's host (the bank's, or the return link) is
-/// handed to the system. When an installed app claims the bank page, it
-/// opens in the browser so that app cannot take it over.
+/// handed to the system: to the bank app that claims it, or with
+/// [ConsentPage.inBrowser] to the browser, so no app can take it over.
 class ConsentPage extends ConsumerStatefulWidget {
   /// Creates the page for the provider's consent [url].
-  const new({required this.url, super.key});
+  const new({required this.url, this.inBrowser = false, super.key});
 
   /// The provider's consent page.
   final Uri url;
+
+  /// Whether the bank page opens in the browser rather than the bank app.
+  final bool inBrowser;
 
   @override
   ConsumerState<ConsentPage> createState() => _ConsentPageState();
@@ -26,6 +29,8 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
   late String _host = widget.url.host;
   double _progress = 0;
   bool _handingOff = false;
+  Uri? _target;
+  bool _inBrowser = false;
   LinkOpening? _opening;
 
   @override
@@ -73,8 +78,22 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
   Future<void> _handOff(Uri target) async {
     if (_handingOff) return;
     setState(() => _handingOff = true);
-    final opening = await ref.read(externalLinksProvider).open(target);
-    if (mounted) setState(() => _opening = opening);
+    _target = target;
+    await _open(inBrowser: widget.inBrowser);
+  }
+
+  Future<void> _open({required bool inBrowser}) async {
+    final target = _target;
+    if (target == null) return;
+    final opening = await ref
+        .read(externalLinksProvider)
+        .open(target, inBrowser: inBrowser);
+    if (mounted) {
+      setState(() {
+        _inBrowser = inBrowser;
+        _opening = opening;
+      });
+    }
   }
 
   @override
@@ -106,6 +125,9 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
           opening: opening,
           onOpenSettings: (app) =>
               ref.read(externalLinksProvider).openOpenByDefault(app),
+          onOpenInBrowser: _inBrowser
+              ? null
+              : () => unawaited(_open(inBrowser: true)),
         ),
       },
     );
@@ -116,13 +138,22 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
 /// stop an app that claims the page from taking it over.
 class ConsentHandoffView extends StatelessWidget {
   /// Creates the view.
-  const new({required this.opening, required this.onOpenSettings, super.key});
+  const new({
+    required this.opening,
+    required this.onOpenSettings,
+    this.onOpenInBrowser,
+    super.key,
+  });
 
   /// How the bank page was opened.
   final LinkOpening opening;
 
   /// Opens the "Open by default" settings of an app.
   final ValueChanged<LinkApp> onOpenSettings;
+
+  /// Opens the bank page again in the browser, when it went to its usual
+  /// app (which may be a bank app that cannot finish the consent).
+  final VoidCallback? onOpenInBrowser;
 
   @override
   Widget build(BuildContext context) {
@@ -134,12 +165,19 @@ class ConsentHandoffView extends StatelessWidget {
         if (opening is LinkNotOpened)
           Text(l10n.consentNotOpened, style: theme.textTheme.titleMedium)
         else ...[
-          Text(
-            l10n.consentContinueInBrowser,
-            style: theme.textTheme.titleLarge,
-          ),
+          Text(l10n.consentContinueOutside, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(l10n.consentWaiting, style: theme.textTheme.bodyLarge),
+        ],
+        if (onOpenInBrowser case final retry?) ...[
+          const SizedBox(height: 24),
+          Text(l10n.consentBankAppStuck),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: retry,
+            icon: const Icon(Icons.open_in_browser),
+            label: Text(l10n.consentOpenInBrowser),
+          ),
         ],
         if (opening case LinkOpenedInBrowser(:final claimedBy)) ...[
           const SizedBox(height: 24),
