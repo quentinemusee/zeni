@@ -68,3 +68,10 @@ final class BankNotConfiguredFailure extends Failure {
   /// Creates a [BankNotConfiguredFailure].
   const new();
 }
+
+/// The parts of a split transaction do not add up to its amount, or one has
+/// no category or the wrong sign.
+final class InvalidSplitFailure extends Failure {
+  /// Creates an [InvalidSplitFailure].
+  const new();
+}
