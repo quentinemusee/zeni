@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(57);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -543,6 +543,41 @@ select lives_ok(
   'Alice deletes her manual account'
 );
 
+reset role;
+set local role service_role;
+
+select throws_ok(
+  $$select public.bank_delete_connection(
+    current_setting('test.connection')::uuid,
+    '22222222-2222-2222-2222-222222222222')$$,
+  '42501',
+  null,
+  'a connection can only be deleted for its owner'
+);
+
+select lives_ok(
+  $$select public.bank_delete_connection(
+    current_setting('test.connection')::uuid,
+    '11111111-1111-1111-1111-111111111111')$$,
+  'the owner''s connection is deleted'
+);
+
+reset role;
+
+select is(
+  (select count(*)::int from public.accounts
+   where connection_id = current_setting('test.connection')::uuid)
+  + (select count(*)::int from vault.secrets where name like 'bank_session_%'),
+  0,
+  'deleting a connection deletes its accounts and Vault secret'
+);
+
+-- A second connection, to check the cascade from the user.
+set local role service_role;
+select public.bank_save_connection(
+  '11111111-1111-1111-1111-111111111111', null, 'enable_banking',
+  'session-3', 'Other Bank', 'FR', now() + interval '180 days'
+);
 reset role;
 
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';

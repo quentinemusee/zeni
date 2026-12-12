@@ -507,6 +507,27 @@ as $$
   where s.connection_id = p_connection_id;
 $$;
 
+-- Deletes a connection with its accounts and transactions (and, by trigger,
+-- its Vault secret). The Edge Function revokes the consent first.
+create function public.bank_delete_connection(
+  p_connection_id uuid,
+  p_owner_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.bank_connections
+  where id = p_connection_id and owner_id = p_owner_id;
+
+  if not found then
+    raise exception 'connection not found' using errcode = '42501';
+  end if;
+end;
+$$;
+
 -- Inserts or refreshes an account of a connection, in its owner's personal
 -- space. Never overwrites the name or the kind chosen by the user.
 create function public.bank_upsert_account(
@@ -688,6 +709,7 @@ revoke execute on function
   public.bank_consume_auth_request(uuid, uuid),
   public.bank_save_connection(uuid, uuid, text, text, text, text, timestamptz),
   public.bank_session_id(uuid),
+  public.bank_delete_connection(uuid, uuid),
   public.bank_upsert_account(uuid, text, text, text, public.account_kind, text, text),
   public.bank_set_account_balance(uuid, bigint, text, timestamptz),
   public.bank_ingest_transactions(uuid, date, jsonb),
@@ -700,6 +722,7 @@ grant execute on function
   public.bank_consume_auth_request(uuid, uuid),
   public.bank_save_connection(uuid, uuid, text, text, text, text, timestamptz),
   public.bank_session_id(uuid),
+  public.bank_delete_connection(uuid, uuid),
   public.bank_upsert_account(uuid, text, text, text, public.account_kind, text, text),
   public.bank_set_account_balance(uuid, bigint, text, timestamptz),
   public.bank_ingest_transactions(uuid, date, jsonb),
