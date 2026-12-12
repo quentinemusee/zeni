@@ -775,20 +775,20 @@ security definer
 set search_path = ''
 as $$
 declare
-  pattern text := public.normalize_label(p_fragment);
+  v_pattern text := public.normalize_label(p_fragment);
   result uuid;
 begin
   if not public.is_space_member(p_space_id) then
     raise exception 'not a member of this space' using errcode = '42501';
   end if;
   perform private.check_space_category(p_space_id, p_category_id);
-  if pattern = '' then
+  if v_pattern = '' then
     raise exception 'the fragment has no letters' using errcode = '22023';
   end if;
 
   insert into public.categorization_rules
     (space_id, match_kind, pattern, category_id, created_by)
-  values (p_space_id, 'contains', pattern, p_category_id, (select auth.uid()))
+  values (p_space_id, 'contains', v_pattern, p_category_id, (select auth.uid()))
   on conflict (space_id, match_kind, pattern) do update
   set category_id = excluded.category_id, created_by = excluded.created_by
   returning id into result;
