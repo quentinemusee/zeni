@@ -19,6 +19,9 @@ app/                 Flutter app (package `zeni`)
   tool/              check_coverage.dart (domain coverage gate)
 packages/zeni_lints/ analyzer plugin (avoid_hardcoded_ui_strings)
 supabase/            config.jsonc, migrations/, functions/, tests/ (pgTAP)
+  functions/_shared/bank/  BankDataProvider + Enable Banking adapter (Deno)
+hosting/             Firebase Hosting: bank return App Link pages, assetlinks
+docs/banks.md        bank setup (secrets, Vault) and per-bank capabilities
 .github/workflows/   ci.yml (checks), distribute.yml (App Distribution)
 ```
 
@@ -93,6 +96,12 @@ flutter build apk --release --flavor dev --dart-define-from-file=config/dev.json
 
 Lint plugin (from `packages/zeni_lints/`): `dart test`, `dart analyze`.
 
+Edge Functions (from `supabase/functions/`; `npx deno@2` works if Deno is not
+installed): `deno fmt`, `deno lint`, `deno check */index.ts`, `deno test`.
+Deploy with `supabase functions deploy --project-ref <ref>`.
+
+Hosting (from `hosting/`): `npx firebase-tools deploy --only hosting`.
+
 Database (from the repo root, needs Docker; `npx supabase@3.6.0` works if the
 CLI is not installed):
 
@@ -112,6 +121,9 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
 - `prod`: `io.github.quentinemusee.zeni`, label "Zeni". Config:
   `config/prod.json` (create it from `prod.json.example` when the prod
   project exists).
+- Bank access: Enable Banking keys are Edge Function secrets, the provider
+  session ids live in Vault; see `docs/banks.md`. Bank data is written only
+  by the Edge Functions through `service_role` RPCs (`bank_*`).
 - Config files only hold public values (Supabase URL, publishable key, Google
   web client id). The `service_role` key, Enable Banking keys and signing
   keys never enter the repository.
@@ -122,8 +134,8 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
 ## CI
 
 - `ci.yml` (PRs and main): app format/codegen/analyze/tests/coverage gate,
-  lint plugin checks, `supabase db start` + `supabase test db`, dev and prod
-  APK builds.
+  lint plugin checks, Edge Functions (Deno fmt/lint/check/test),
+  `supabase db start` + `supabase test db`, dev and prod APK builds.
 - `distribute.yml` (main, or manual run from any branch): signed dev APK
   uploaded to Firebase App Distribution, group `testers`. Manual runs
   (`gh workflow run distribute.yml --ref <branch>`) need the workflow to exist
