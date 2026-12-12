@@ -10,9 +10,13 @@ class AccountsRemoteDataSource {
 
   final SupabaseClient _client;
 
-  /// The visible accounts.
+  /// The visible accounts, without the payment cards some banks expose as
+  /// accounts (kept on the server for their transactions).
   Future<List<AccountDto>> fetchAccounts() async {
-    final rows = await _client.from('accounts').select(AccountDto.columns);
+    final rows = await _client
+        .from('accounts')
+        .select(AccountDto.columns)
+        .eq('is_card', false);
     return rows.map(AccountDto.fromJson).toList();
   }
 

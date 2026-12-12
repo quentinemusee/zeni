@@ -150,6 +150,7 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
       kind: "checking",
       ibanMasked: "FR76 •••• 0189",
       currency: "EUR",
+      isCard: false,
       cashAccountType: "CACC",
       product: "Compte de dépôt",
     },
@@ -160,6 +161,7 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
       kind: "savings",
       ibanMasked: null,
       currency: "EUR",
+      isCard: false,
       cashAccountType: "CACC",
       product: "LIVRET A",
     },
@@ -169,6 +171,12 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
 Deno.test("toBankAccount falls back to a generic name", () => {
   assertEquals(toBankAccount({ uid: "u" }).name, "Account");
   assertEquals(toBankAccount({ uid: "u", currency: "XXX" }).currency, "EUR");
+});
+
+Deno.test("toBankAccount flags payment cards exposed as accounts", () => {
+  assertEquals(toBankAccount({ uid: "u", cash_account_type: "CARD" }).isCard, true);
+  assertEquals(toBankAccount({ uid: "u", cash_account_type: "CACC" }).isCard, false);
+  assertEquals(toBankAccount({ uid: "u" }).isCard, false);
   assertEquals(toBankAccount({ uid: "u", name: " ", details: "Details" }).name, "Details");
 });
 

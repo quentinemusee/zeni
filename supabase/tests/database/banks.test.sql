@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(60);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -209,6 +209,20 @@ select is(
   'a known balance currency corrects the account currency'
 );
 
+select set_config('test.card', public.bank_upsert_account(
+  current_setting('test.connection')::uuid, 'ref-card', 'uid-card',
+  'Carte bancaire', 'checking', null, 'EUR', true
+)::text, true);
+
+select public.bank_set_account_balance(
+  current_setting('test.card')::uuid, -45000, 'OTHR', now(), 'EUR');
+
+select ok(
+  (select is_card from public.accounts
+   where id = current_setting('test.card')::uuid),
+  'a payment card exposed as an account is flagged as a card'
+);
+
 select is(
   public.bank_ingest_transactions(
     current_setting('test.account')::uuid,
@@ -325,8 +339,8 @@ select is(
 
 select is(
   (select count(*)::int from public.accounts),
-  1,
-  'Alice sees her synced account'
+  2,
+  'Alice sees her synced account and card'
 );
 
 select is(
@@ -470,7 +484,7 @@ select results_eq(
   $$select kind::text, balance_cents, account_count
     from public.v_net_worth order by kind$$,
   $$values ('investment', 1100000::bigint, 1), ('savings', 123456::bigint, 1)$$,
-  'the net worth sums Alice''s accounts by kind'
+  'the net worth sums Alice''s accounts by kind, without the card'
 );
 
 -- ---------------------------------------------------------------------------

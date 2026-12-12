@@ -28,6 +28,11 @@ export interface BankAccount {
   kind: AccountKind;
   ibanMasked: string | null;
   currency: string;
+  /**
+   * A payment card exposed as an account (cash account type CARD): kept for
+   * its transactions, hidden from the accounts list and the net worth.
+   */
+  isCard: boolean;
   /** Raw descriptors, kept for the per-bank capability report. */
   cashAccountType: string | null;
   product: string | null;

@@ -126,6 +126,7 @@ export function toBankAccount(account: EbAccount): BankAccount {
     ibanMasked: maskIban(account.account_id?.iban),
     // Placeholder until the first balance gives the real currency.
     currency: knownCurrency(account.currency) ?? "EUR",
+    isCard: cashAccountType?.toUpperCase() === "CARD",
     cashAccountType,
     product,
   };
