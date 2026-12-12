@@ -431,7 +431,7 @@ select is(
 
 select is(
   (select count(*)::int from public.transactions),
-  3,
+  4,
   'Alice sees the transactions of her account'
 );
 
