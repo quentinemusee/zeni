@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
+import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
 import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
@@ -28,6 +29,7 @@ class SignInRoute extends GoRouteData with $SignInRoute {
       routes: [
         TypedGoRoute<InstitutionsRoute>(path: 'link'),
         TypedGoRoute<ManualAccountRoute>(path: 'manual'),
+        TypedGoRoute<ConsentRoute>(path: 'consent'),
       ],
     ),
     TypedGoRoute<NetWorthRoute>(path: 'net-worth'),
@@ -62,6 +64,21 @@ class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const InstitutionsPage();
+}
+
+/// The bank consent, started in a web view on the provider's page.
+class ConsentRoute extends GoRouteData with $ConsentRoute {
+  const new({required this.url, this.inBrowser = false});
+
+  /// The provider's consent page.
+  final String url;
+
+  /// Whether the bank page opens in the browser rather than the bank app.
+  final bool inBrowser;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ConsentPage(url: Uri.parse(url), inBrowser: inBrowser);
 }
 
 /// Creates a manual account, or edits the one with [id].

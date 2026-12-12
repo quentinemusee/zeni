@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       # Gradle would download the NDK itself, with no retry: a truncated
       # download fails the build. Install it explicitly, cached and retried.
       - name: Cache Android NDK

@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/platform/android_app_settings.dart';
+import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
@@ -21,6 +21,7 @@ import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
 import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
@@ -227,6 +228,17 @@ void main() {
       expect(find.text('BNP Paribas'), findsNothing);
       await tester.tap(find.text('Crédit Agricole'));
       await tester.pumpAndSettle();
+      expect(find.text('Where to approve the access?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () =>
+            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
+      );
+      await tester.tap(find.text('Crédit Agricole'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Browser'));
+      await tester.pumpAndSettle();
 
       verify(
         () => bankLink.startLink(
@@ -240,55 +252,6 @@ void main() {
       expect(find.text('No bank found'), findsOneWidget);
     });
 
-    testWidgets('explains how to stop a bank app taking over the consent', (
-      tester,
-    ) async {
-      const bourso = Institution(name: 'Boursorama Banque', country: 'FR');
-      const package = 'com.boursorama.android.clients';
-      final settings = MockAndroidAppSettings();
-      when(() => settings.isInstalled(package)).thenAnswer((_) async => true);
-      when(() => settings.openOpenByDefault(package))
-          .thenAnswer((_) async => true);
-      when(() => bankLink.listInstitutions('FR'))
-          .thenAnswer((_) async => const Ok([bourso]));
-      when(
-        () =>
-            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
-      ).thenAnswer((_) async => const Err(BankNotConfiguredFailure()));
-      await tester.pumpApp(
-        const InstitutionsPage(),
-        overrides: [
-          ...overrides(),
-          androidAppSettingsProvider.overrideWithValue(settings),
-        ],
-      );
-      await tester.pumpAndSettle();
-
-      // Cancel: nothing starts.
-      await tester.tap(find.text('Boursorama Banque'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Your Boursorama Banque app may block the link'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      verifyNever(
-        () =>
-            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
-      );
-
-      // Settings keep the dialog open; Continue starts the consent.
-      await tester.tap(find.text('Boursorama Banque'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open settings'));
-      await tester.pumpAndSettle();
-      verify(() => settings.openOpenByDefault(package)).called(1);
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      verify(() => bankLink.startLink(bourso)).called(1);
-    });
-
     testWidgets('offers to retry when the list fails', (tester) async {
       when(() => bankLink.listInstitutions('FR'))
           .thenAnswer((_) async => const Err(BankUnavailableFailure()));
@@ -299,6 +262,60 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       verify(() => bankLink.listInstitutions('FR')).called(2);
+    });
+  });
+
+  group('ConsentHandoffView', () {
+    testWidgets('waits for the bank in the browser', (tester) async {
+      await tester.pumpApp(
+        ConsentHandoffView(opening: const LinkOpened(), onOpenSettings: (_) {}),
+      );
+      expect(find.text('Continue with your bank'), findsOneWidget);
+      expect(find.text('Open its settings'), findsNothing);
+    });
+
+    testWidgets('offers the settings of the app claiming the page', (
+      tester,
+    ) async {
+      const app = LinkApp(package: 'com.example.bank', label: 'Example Bank');
+      LinkApp? opened;
+      await tester.pumpApp(
+        ConsentHandoffView(
+          opening: const LinkOpenedInBrowser(app),
+          onOpenSettings: (app) => opened = app,
+        ),
+      );
+      expect(
+        find.textContaining('The Example Bank app claims'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Open its settings'));
+      expect(opened, app);
+    });
+
+    testWidgets('offers the browser when the bank app may fail', (
+      tester,
+    ) async {
+      var retried = false;
+      await tester.pumpApp(
+        ConsentHandoffView(
+          opening: const LinkOpened(),
+          onOpenSettings: (_) {},
+          onOpenInBrowser: () => retried = true,
+        ),
+      );
+      await tester.tap(find.text('Open in the browser'));
+      expect(retried, isTrue);
+    });
+
+    testWidgets('says when nothing can open the page', (tester) async {
+      await tester.pumpApp(
+        ConsentHandoffView(
+          opening: const LinkNotOpened(),
+          onOpenSettings: (_) {},
+        ),
+      );
+      expect(find.textContaining('No app on this phone'), findsOneWidget);
     });
   });
 
