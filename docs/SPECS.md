@@ -455,7 +455,7 @@ Ensuite, V1.1 : contributions au prorata, récap mensuel, widget, export et impo
 
 ### Démarrer dans Claude Code
 
-Copier ce cahier des charges dans `docs/SPEC.md` du dépôt, puis demander le jalon 1 en citant la section concernée. Un jalon par session, avec relecture et installation avant le suivant.
+Copier ce cahier des charges dans `docs/SPECS.md` du dépôt, puis demander le jalon 1 en citant la section concernée. Un jalon par session, avec relecture et installation avant le suivant.
 
 ## Outillage et identité
 
