@@ -92,8 +92,9 @@ Notes:
 - Bank apps can claim the bank's web links (Android App Links) and take
   over the consent page without finishing it (seen with Boursorama). Zeni
   runs the provider's pages in a web view and hands the first page outside
-  the provider's host to Android: when an app other than a browser claims
-  it, Zeni opens it in the default browser instead and names that app, with
-  a shortcut to its "Open by default" settings in case it still takes over.
+  the provider's host to the default browser explicitly, so no app can take
+  it over. Android only shows Zeni the apps its manifest `<queries>` list,
+  so the claiming app is usually unseen; when it is seen, Zeni names it with
+  a shortcut to its "Open by default" settings.
 - Boursorama: its strong authentication times
   out now and then ("service momentanément indisponible"): retry.

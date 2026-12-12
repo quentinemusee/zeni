@@ -28,27 +28,31 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Opens [uri] outside the app. When an app other than a browser (or Zeni)
-     * claims the link, opens it in the default browser instead, so that app
-     * cannot take the page over, and returns that app's package and label.
-     * Returns null when the link went to its usual handler, and
-     * `{"error": "no_handler"}` when nothing could open it.
+     * Opens [uri] outside the app. A web page goes to the default browser
+     * explicitly, so an app that claims the link (an App Link, such as a bank
+     * app) cannot take it over; links to Zeni itself and other schemes go to
+     * their usual handler. When an app other than a browser is seen claiming
+     * the page, returns its package and label (apps are only visible through
+     * the manifest `<queries>`, so it is often unseen). Returns null when no
+     * app was seen, and `{"error": "no_handler"}` when nothing opened it.
      */
     private fun open(uri: Uri): Map<String, String>? {
         val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         val handler = resolve(view)?.activityInfo?.packageName
         val browsers = browserPackages()
-        val claimedByApp = uri.scheme in setOf("http", "https") &&
+        val web = uri.scheme == "http" || uri.scheme == "https"
+        val browser = if (web && handler != packageName) defaultBrowser(browsers) else null
+        val opened = (browser != null && start(Intent(view).setPackage(browser))) || start(view)
+        if (!opened) return mapOf("error" to "no_handler")
+        val claimedByApp = browser != null &&
             handler != null &&
-            handler != packageName &&
             handler != "android" &&
             handler !in browsers
-        val browser = if (claimedByApp) defaultBrowser(browsers) else null
-        if (handler == null || !claimedByApp || browser == null) {
-            return if (start(view)) null else mapOf("error" to "no_handler")
+        return if (claimedByApp && handler != null) {
+            mapOf("package" to handler, "label" to label(handler))
+        } else {
+            null
         }
-        start(Intent(view).setPackage(browser))
-        return mapOf("package" to handler, "label" to label(handler))
     }
 
     private fun resolve(intent: Intent): ResolveInfo? =

@@ -30,15 +30,15 @@ sealed class LinkOpening {
   const new();
 }
 
-/// The link went to its usual handler (a browser, an app for a custom
-/// scheme, or Zeni itself).
+/// The link opened: a web page in the default browser, other links (Zeni's
+/// own, custom schemes) in their usual app.
 final class LinkOpened extends LinkOpening {
   /// Creates the outcome.
   const new();
 }
 
-/// An app other than a browser claims the link: it was opened in the
-/// default browser instead, so that app cannot take the page over.
+/// The web page opened in the default browser, and an app other than a
+/// browser was seen claiming it.
 final class LinkOpenedInBrowser extends LinkOpening {
   /// Creates the outcome.
   const new(this.claimedBy);
@@ -63,7 +63,8 @@ class ExternalLinks {
   /// The platform channel.
   final MethodChannel channel;
 
-  /// Opens [url], in the browser when another app claims it.
+  /// Opens [url]: a web page in the default browser, so no app claiming it
+  /// can take it over.
   Future<LinkOpening> open(Uri url) async {
     try {
       final result = await channel.invokeMapMethod<String, String>(
