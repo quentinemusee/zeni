@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/platform/android_app_settings.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
@@ -237,6 +238,55 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pumpAndSettle();
       expect(find.text('No bank found'), findsOneWidget);
+    });
+
+    testWidgets('explains how to stop a bank app taking over the consent', (
+      tester,
+    ) async {
+      const bourso = Institution(name: 'Boursorama Banque', country: 'FR');
+      const package = 'com.boursorama.android.clients';
+      final settings = MockAndroidAppSettings();
+      when(() => settings.isInstalled(package)).thenAnswer((_) async => true);
+      when(() => settings.openOpenByDefault(package))
+          .thenAnswer((_) async => true);
+      when(() => bankLink.listInstitutions('FR'))
+          .thenAnswer((_) async => const Ok([bourso]));
+      when(
+        () =>
+            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
+      ).thenAnswer((_) async => const Err(BankNotConfiguredFailure()));
+      await tester.pumpApp(
+        const InstitutionsPage(),
+        overrides: [
+          ...overrides(),
+          androidAppSettingsProvider.overrideWithValue(settings),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      // Cancel: nothing starts.
+      await tester.tap(find.text('Boursorama Banque'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Your Boursorama Banque app may block the link'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () =>
+            bankLink.startLink(any(), connectionId: any(named: 'connectionId')),
+      );
+
+      // Settings keep the dialog open; Continue starts the consent.
+      await tester.tap(find.text('Boursorama Banque'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open settings'));
+      await tester.pumpAndSettle();
+      verify(() => settings.openOpenByDefault(package)).called(1);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      verify(() => bankLink.startLink(bourso)).called(1);
     });
 
     testWidgets('offers to retry when the list fails', (tester) async {

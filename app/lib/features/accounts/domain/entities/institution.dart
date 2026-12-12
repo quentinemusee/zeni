@@ -18,6 +18,27 @@ final class Institution {
   /// Whether [query] matches the name, ignoring case and accents.
   bool matches(String query) => _fold(name).contains(_fold(query.trim()));
 
+  /// The Android package of this bank's own app when that app is known to
+  /// take over the consent page without finishing it (it claims the bank's
+  /// web links), or null.
+  ///
+  /// The user must turn off "Open supported links" for that app while the
+  /// consent runs. Keep the packages in sync with the `<queries>` of the
+  /// Android manifest.
+  String? get consentInterceptingApp {
+    final folded = _fold(name);
+    for (final MapEntry(key: prefix, value: package)
+        in _consentInterceptingApps.entries) {
+      if (country == 'FR' && folded.startsWith(prefix)) return package;
+    }
+    return null;
+  }
+
+  static const _consentInterceptingApps = {
+    'boursorama': 'com.boursorama.android.clients',
+    'boursobank': 'com.boursorama.android.clients',
+  };
+
   static String _fold(String text) {
     const from = 'àâäáãçéèêëíìîïñóòôöõúùûüýÿœ';
     const to = 'aaaaaceeeeiiiinooooouuuuyyœ';

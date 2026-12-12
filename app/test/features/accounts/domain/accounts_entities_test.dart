@@ -129,6 +129,32 @@ void main() {
       expect(bank.matches('BNP'), isFalse);
     });
 
+    test('knows the bank apps that take over the consent page', () {
+      const bourso = 'com.boursorama.android.clients';
+      expect(
+        const Institution(
+          name: 'Boursorama Banque',
+          country: 'FR',
+        ).consentInterceptingApp,
+        bourso,
+      );
+      expect(
+        const Institution(
+          name: 'BoursoBank',
+          country: 'FR',
+        ).consentInterceptingApp,
+        bourso,
+      );
+      expect(
+        const Institution(
+          name: 'Boursorama',
+          country: 'DE',
+        ).consentInterceptingApp,
+        isNull,
+      );
+      expect(bank.consentInterceptingApp, isNull);
+    });
+
     test('has value semantics', () {
       const same = Institution(
         name: 'Crédit Agricole Île-de-France',

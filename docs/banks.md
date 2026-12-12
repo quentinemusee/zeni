@@ -91,5 +91,8 @@ Notes:
   worth. PSD2 gives no link between a card and its current account.
 - Boursorama: with its app installed, Android may hand the consent page to
   the app, which closes it. Turn off "Open supported links" for the
-  Boursorama app during the consent. Its strong authentication also times
+  Boursorama app during the consent: when the app is installed, Zeni explains
+  it before the consent and opens its "Open by default" settings
+  (`Institution.consentInterceptingApp`, package listed in the manifest
+  `<queries>`). Its strong authentication also times
   out now and then ("service momentanément indisponible"): retry.
