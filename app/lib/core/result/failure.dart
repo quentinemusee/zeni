@@ -3,7 +3,7 @@
 /// Repositories never let exceptions escape: they return a `Result` holding
 /// one of these. The presentation layer maps each case to a translated
 /// message, so adding a case is a compile-time checked change.
-sealed class Failure {
+sealed class Failure implements Exception {
   const new();
 }
 
@@ -41,4 +41,30 @@ final class UnexpectedFailure extends Failure {
 
   @override
   String toString() => 'UnexpectedFailure($error)';
+}
+
+/// The bank or its access provider allows no more syncs today (PSD2 limits
+/// unattended access to four a day per account).
+final class BankRateLimitedFailure extends Failure {
+  /// Creates a [BankRateLimitedFailure].
+  const new();
+}
+
+/// The bank or the access provider is not responding.
+final class BankUnavailableFailure extends Failure {
+  /// Creates a [BankUnavailableFailure].
+  const new();
+}
+
+/// The consent flow did not complete: refused at the bank, expired or
+/// replayed.
+final class BankConsentFailure extends Failure {
+  /// Creates a [BankConsentFailure].
+  const new();
+}
+
+/// The server has no bank access provider configured yet.
+final class BankNotConfiguredFailure extends Failure {
+  /// Creates a [BankNotConfiguredFailure].
+  const new();
 }
