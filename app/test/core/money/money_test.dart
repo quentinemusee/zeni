@@ -77,4 +77,48 @@ void main() {
       expect(a.toString(), '1050 EUR minor units');
     });
   });
+
+  group('Currency.fromCode', () {
+    test('reuses the euro and knows zero-decimal currencies', () {
+      expect(Currency.fromCode('EUR'), same(Currency.eur));
+      expect(Currency.fromCode('JPY').decimalDigits, 0);
+      expect(Currency.fromCode('USD').decimalDigits, 2);
+    });
+  });
+
+  group('Money input', () {
+    test('parses typed amounts', () {
+      expect(Money.tryParse('1 234,56', Currency.eur), const Money.eur(123456));
+      expect(Money.tryParse('-12.5', Currency.eur), const Money.eur(-1250));
+      expect(Money.tryParse('+7', Currency.eur), const Money.eur(700));
+      expect(Money.tryParse('3,', Currency.eur), const Money.eur(300));
+      expect(
+        Money.tryParse('1\u202f000', Currency.eur),
+        const Money.eur(100000),
+      );
+      expect(
+        Money.tryParse('1500', Currency.fromCode('JPY')),
+        Money(1500, Currency.fromCode('JPY')),
+      );
+    });
+
+    test('rejects what is not an amount', () {
+      expect(Money.tryParse('', Currency.eur), isNull);
+      expect(Money.tryParse('abc', Currency.eur), isNull);
+      expect(Money.tryParse('1.005', Currency.eur), isNull);
+      expect(Money.tryParse('1,2,3', Currency.eur), isNull);
+      expect(Money.tryParse('99999999999999999', Currency.eur), isNull);
+    });
+
+    test('formats amounts for editing, round-trip', () {
+      expect(const Money.eur(123456).toInputString(), '1234.56');
+      expect(const Money.eur(-5).toInputString(decimalSeparator: ','), '-0,05');
+      expect(const Money.eur(0).toInputString(), '0.00');
+      expect(Money(1500, Currency.fromCode('JPY')).toInputString(), '1500');
+      for (final cents in [0, 1, -1, 99, 100, -123456, 987654321]) {
+        final money = Money.eur(cents);
+        expect(Money.tryParse(money.toInputString(), Currency.eur), money);
+      }
+    });
+  });
 }

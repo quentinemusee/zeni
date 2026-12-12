@@ -15,8 +15,19 @@ final class Currency {
 
   const new _(this.code, this.decimalDigits);
 
+  /// The currency for an ISO 4217 [code] read from the server.
+  factory fromCode(String code) {
+    if (code == eur.code) return eur;
+    return Currency(
+      code,
+      decimalDigits: _zeroDecimalCodes.contains(code) ? 0 : 2,
+    );
+  }
+
   /// The euro, the only currency used in V1.
   static const eur = Currency._('EUR', 2);
+
+  static const _zeroDecimalCodes = {'JPY', 'KRW', 'ISK'};
 
   static final _codePattern = RegExp(r'^[A-Z]{3}$');
 
@@ -50,6 +61,38 @@ final class Money implements Comparable<Money> {
 
   /// Creates an amount of euro [cents].
   const new eur(this.cents) : currency = Currency.eur;
+
+  static final _inputPattern = RegExp(r'^([+-]?)(\d+)(?:[.,](\d*))?$');
+  static final _inputSpaces = RegExp('[\\s\u00a0\u202f]');
+
+  /// Parses an amount typed by the user, such as `1 234,56`, `-12.5` or
+  /// `1234`, in [currency]. Accepts a comma or a dot as decimal separator
+  /// and spaces between digit groups. Returns `null` when [input] is not an
+  /// amount, has too many decimals or is too large.
+  static Money? tryParse(String input, Currency currency) {
+    final match = _inputPattern.firstMatch(input.replaceAll(_inputSpaces, ''));
+    if (match == null) return null;
+    final fraction = match.group(3) ?? '';
+    if (fraction.length > currency.decimalDigits) return null;
+    final digits =
+        '${match.group(2)}${fraction.padRight(currency.decimalDigits, '0')}';
+    if (digits.length > 15) return null;
+    final value = int.parse(digits);
+    return Money(match.group(1) == '-' ? -value : value, currency);
+  }
+
+  /// The amount as a user would type it, without grouping, for example
+  /// `-1234,56` with a comma [decimalSeparator]. Parsed back by [tryParse].
+  String toInputString({String decimalSeparator = '.'}) {
+    final digits = currency.decimalDigits;
+    final magnitude = cents.abs().toString().padLeft(digits + 1, '0');
+    final whole = magnitude.substring(0, magnitude.length - digits);
+    final fraction = magnitude.substring(magnitude.length - digits);
+    final sign = cents < 0 ? '-' : '';
+    return digits == 0
+        ? '$sign$whole'
+        : '$sign$whole$decimalSeparator$fraction';
+  }
 
   /// The amount in minor units; negative for outflows.
   final int cents;
