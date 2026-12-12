@@ -1,5 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/features/accounts/presentation/accounts_page.dart';
+import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
+import 'package:zeni/features/accounts/presentation/institutions_page.dart';
+import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
+import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
@@ -16,7 +21,17 @@ class SignInRoute extends GoRouteData with $SignInRoute {
 
 @TypedGoRoute<HomeRoute>(
   path: '/',
-  routes: [TypedGoRoute<SettingsRoute>(path: 'settings')],
+  routes: [
+    TypedGoRoute<SettingsRoute>(path: 'settings'),
+    TypedGoRoute<AccountsRoute>(
+      path: 'accounts',
+      routes: [
+        TypedGoRoute<InstitutionsRoute>(path: 'link'),
+        TypedGoRoute<ManualAccountRoute>(path: 'manual'),
+      ],
+    ),
+    TypedGoRoute<NetWorthRoute>(path: 'net-worth'),
+  ],
 )
 class HomeRoute extends GoRouteData with $HomeRoute {
   const new();
@@ -31,4 +46,71 @@ class SettingsRoute extends GoRouteData with $SettingsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsPage();
+}
+
+class AccountsRoute extends GoRouteData with $AccountsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AccountsPage();
+}
+
+class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const InstitutionsPage();
+}
+
+/// Creates a manual account, or edits the one with [id].
+class ManualAccountRoute extends GoRouteData with $ManualAccountRoute {
+  const new({this.id});
+
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ManualAccountPage(accountId: id);
+}
+
+class NetWorthRoute extends GoRouteData with $NetWorthRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const NetWorthPage();
+}
+
+/// The App Link the bank returns to (prod flavor).
+@TypedGoRoute<BankReturnRoute>(path: '/bank/return')
+class BankReturnRoute extends GoRouteData with $BankReturnRoute {
+  const new({this.code, this.state, this.error});
+
+  final String? code;
+
+  /// The consent `state` echoed by the bank (shadowed in [build]).
+  final String? state;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BankReturnPage(code: code, state: this.state, error: error);
+}
+
+/// The App Link the bank returns to (dev flavor).
+@TypedGoRoute<DevBankReturnRoute>(path: '/dev/bank/return')
+class DevBankReturnRoute extends GoRouteData with $DevBankReturnRoute {
+  const new({this.code, this.state, this.error});
+
+  final String? code;
+
+  /// The consent `state` echoed by the bank (shadowed in [build]).
+  final String? state;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BankReturnPage(code: code, state: this.state, error: error);
 }

@@ -84,16 +84,27 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ],
               ),
-            const SizedBox(height: 48),
-            Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 64,
-              color: theme.colorScheme.primary,
+            const SizedBox(height: 32),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: Text(l10n.accountsTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => const AccountsRoute().go(context),
+              ),
             ),
-            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.pie_chart_outline),
+                title: Text(l10n.netWorthTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => const NetWorthRoute().go(context),
+              ),
+            ),
+            const SizedBox(height: 24),
             Text(
               l10n.homeEmptyState,
-              style: theme.textTheme.bodyLarge,
+              style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
           ],
