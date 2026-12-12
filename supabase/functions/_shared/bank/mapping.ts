@@ -21,6 +21,16 @@ export function knownCurrency(code: string | null | undefined): string | null {
   return /^[A-Z]{3}$/.test(upper) && upper !== "XXX" ? upper : null;
 }
 
+/**
+ * The currency shared by every amount, or null when there is none or they
+ * disagree: nothing is guessed.
+ */
+export function sharedCurrency(codes: (string | null | undefined)[]): string | null {
+  const known = new Set(codes.map(knownCurrency));
+  if (known.size !== 1) return null;
+  return [...known][0];
+}
+
 export function currencyDigits(currency: string): number {
   return CURRENCY_DIGITS[currency] ?? 2;
 }

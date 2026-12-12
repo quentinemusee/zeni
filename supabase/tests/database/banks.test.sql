@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(64);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -221,6 +221,50 @@ select ok(
   (select is_card from public.accounts
    where id = current_setting('test.card')::uuid),
   'a payment card exposed as an account is flagged as a card'
+);
+
+select set_config('test.nocurrency', public.bank_upsert_account(
+  current_setting('test.connection')::uuid, 'ref-nocur', 'uid-nocur',
+  'Sans devise', 'checking', null, null
+)::text, true);
+
+select is(
+  (select currency from public.accounts
+   where id = current_setting('test.nocurrency')::uuid),
+  null,
+  'a bank account without currency keeps it unknown'
+);
+
+select public.bank_set_account_currency(
+  current_setting('test.nocurrency')::uuid, 'EUR');
+
+select is(
+  (select currency from public.accounts
+   where id = current_setting('test.nocurrency')::uuid),
+  'EUR',
+  'the currency learnt from the transactions is recorded'
+);
+
+select public.bank_upsert_account(
+  current_setting('test.connection')::uuid, 'ref-nocur', 'uid-nocur',
+  'Sans devise', 'checking', null, null);
+
+select is(
+  (select currency from public.accounts
+   where id = current_setting('test.nocurrency')::uuid),
+  'EUR',
+  'a refresh without currency keeps the known one'
+);
+
+delete from public.accounts
+where id = current_setting('test.nocurrency')::uuid;
+
+select throws_ok(
+  $$insert into public.accounts (owner_space_id, kind, name, balance_cents)
+    values (current_setting('test.alice_space')::uuid, 'savings', 'X', 0)$$,
+  '23514',
+  'new row for relation "accounts" violates check constraint "accounts_currency_known_for_manual"',
+  'a manual account needs a currency'
 );
 
 select is(

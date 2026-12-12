@@ -73,8 +73,10 @@ Notes:
 
 - No bank returned savings accounts (Livret A, LDDS...): PSD2 only covers
   payment accounts. They, life insurance and PEA are kept as manual accounts.
-- Boursorama reports its accounts in currency `XXX` (none); the account takes
-  the currency of its balance instead.
+- Boursorama reports its accounts in currency `XXX` (none). No currency is
+  ever assumed: an account takes the currency of its balance, else the one
+  shared by all its fetched transactions; until then it stays unknown and is
+  neither shown nor counted.
 - Boursorama exposes each payment card as an account (cash account type
   `CARD`). Cards are stored with `is_card` for their transactions (detail of
   deferred-debit payments) and hidden from the accounts list and the net

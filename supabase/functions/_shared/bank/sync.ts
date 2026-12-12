@@ -6,7 +6,7 @@
  * database.
  */
 
-import { knownCurrency, pickBalance } from "./mapping.ts";
+import { knownCurrency, pickBalance, sharedCurrency } from "./mapping.ts";
 import {
   type BankDataProvider,
   BankProviderError,
@@ -52,11 +52,13 @@ export interface SyncStore {
   accounts(connectionId: string): Promise<StoredAccount[]>;
   /** Latest booked date of an account, or null if it has none. */
   lastBookedAt(accountId: string): Promise<string | null>;
-  /** Also corrects the account currency when [currency] is known. */
+  /** Also sets the account currency when [currency] is known. */
   setBalance(
     accountId: string,
     balance: { cents: number; type: string; at: Date; currency: string | null },
   ): Promise<void>;
+  /** Sets the account currency, learnt from its transactions. */
+  setCurrency(accountId: string, currency: string): Promise<void>;
   ingestTransactions(
     accountId: string,
     since: string | null,
@@ -122,6 +124,8 @@ interface AccountReport {
   name: string;
   balance_types: string[];
   chosen_balance: string | null;
+  /** Currency learnt from the balance or the transactions; null if unknown. */
+  currency?: string | null;
   transactions: number;
   inserted: number;
   pending: number;
@@ -196,19 +200,26 @@ export async function syncConnection(
         const balances = await provider.fetchBalances(account.uid);
         report.balance_types = balances.map((balance) => balance.type);
         const balance = pickBalance(balances);
+        const lastBooked = await store.lastBookedAt(account.id);
+        const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
+        const transactions = await provider.fetchTransactions(account.uid, { since });
+
+        // The currency comes from the amounts themselves: the balance, else
+        // the one currency all fetched transactions share. Never assumed.
+        const balanceCurrency = knownCurrency(balance?.currency);
+        const currency = balanceCurrency ?? sharedCurrency(transactions.map((tx) => tx.currency));
+        report.currency = currency;
         if (balance !== null) {
           report.chosen_balance = balance.type;
           await store.setBalance(account.id, {
             cents: balance.cents,
             type: balance.type,
             at: now,
-            currency: knownCurrency(balance.currency),
+            currency,
           });
+        } else if (currency !== null) {
+          await store.setCurrency(account.id, currency);
         }
-
-        const lastBooked = await store.lastBookedAt(account.id);
-        const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
-        const transactions = await provider.fetchTransactions(account.uid, { since });
         const stored = await toStoredTransactions(account.id, transactions);
         report.transactions = stored.length;
         report.pending = stored.filter((tx) => tx.status === "pending").length;
