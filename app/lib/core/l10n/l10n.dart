@@ -21,6 +21,10 @@ extension L10nFormatting on AppLocalizations {
     decimalDigits: money.currency.decimalDigits,
   ).format(money.majorUnits);
 
+  /// Formats a calendar [date] (day, month, year) in the local time zone.
+  String formatDate(DateTime date) =>
+      DateFormat.yMMMd(localeName).format(date.toLocal());
+
   /// The user-facing message for [failure].
   String failureMessage(Failure failure) => switch (failure) {
     NetworkFailure() => failureNetwork,
@@ -28,5 +32,9 @@ extension L10nFormatting on AppLocalizations {
     UnauthorizedFailure() => failureUnauthorized,
     NotFoundFailure() => failureNotFound,
     UnexpectedFailure() => failureUnexpected,
+    BankRateLimitedFailure() => failureBankRateLimited,
+    BankUnavailableFailure() => failureBankUnavailable,
+    BankConsentFailure() => failureBankConsent,
+    BankNotConfiguredFailure() => failureBankNotConfigured,
   };
 }

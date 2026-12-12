@@ -42,6 +42,10 @@ void main() {
       CancelledFailure.new,
       UnauthorizedFailure.new,
       NotFoundFailure.new,
+      BankRateLimitedFailure.new,
+      BankUnavailableFailure.new,
+      BankConsentFailure.new,
+      BankNotConfiguredFailure.new,
     ];
     expect([
       for (final build in builders) build(),

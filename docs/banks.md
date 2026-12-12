@@ -1,0 +1,73 @@
+# Banks
+
+How Zeni reaches the banks, how to set it up on a Supabase project, and what
+each bank actually returns (milestone 2 check).
+
+## How it works
+
+```
+app ──► bank-institutions / bank-link ──► Enable Banking /auth ──► bank consent page
+bank ──► https://zeni-83bc3.web.app[/dev]/bank/return?code&state  (App Link)
+app ──► bank-complete ──► POST /sessions, accounts stored, first sync (longest history)
+pg_cron 04:00 UTC ──► bank-sync (x-cron-secret) ──► balances + transactions
+app (pull to refresh) ──► bank-sync (user JWT)
+```
+
+- Provider code: `supabase/functions/_shared/bank/` (`BankDataProvider`,
+  `EnableBankingProvider`). No provider type leaves the adapter.
+- The provider session id is stored in Vault
+  (`private.bank_connection_sessions`), never in a table the app can read.
+- Every connection is synced at most four times per UTC day, all triggers
+  included (`bank_begin_sync`), to stay under the PSD2 unattended limit.
+- Each sync stores a report in `bank_sync_runs.report`: balance types,
+  chosen balance, number of transactions, pending ones, oldest and newest
+  dates, and, right after a consent, the cash account type and product.
+- The balance shown is the first available of `CLBD, ITBD, XPCD, ITAV, CLAV,
+  …` (`BALANCE_PRIORITY` in `mapping.ts`). Adjust it if a bank's figure
+  differs from its own app.
+
+## Setting up a Supabase project
+
+Never commit any of these values. Set them in the Supabase dashboard
+(*Edge Functions → Secrets*) or with `supabase secrets set`.
+
+| Edge Function secret | Value |
+| --- | --- |
+| `ENABLE_BANKING_APP_ID` | Application id from the Enable Banking control panel |
+| `ENABLE_BANKING_PRIVATE_KEY` | Content of the application's `.pem` private key |
+| `BANK_REDIRECT_URL` | `https://zeni-83bc3.web.app/dev/bank/return` (dev) or `…/bank/return` (prod) |
+| `BANK_SYNC_CRON_SECRET` | Random string, also stored in Vault (below) |
+
+Vault secrets read by the daily job (SQL editor):
+
+```sql
+select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+select vault.create_secret('<same random string>', 'bank_sync_cron_secret');
+```
+
+The Enable Banking application must list the same redirect URL. Sandbox
+applications only reach mock banks; real banks need a *Production*
+application, active in restricted mode once your own accounts are linked to
+it in the control panel (free, limited to those accounts).
+
+Deploy: `supabase db push --remote`, then
+`supabase functions deploy --project-ref <ref>` (config in
+`supabase/config.jsonc`: the functions verify callers themselves), then
+`firebase deploy --only hosting` from `hosting/`.
+
+App Links: `hosting/public/.well-known/assetlinks.json` lists the SHA-256 of
+every key that signs an installed build (PC debug key, CI key; the
+`distribute` workflow prints the CI one).
+
+## What each bank provides
+
+Filled in from `bank_sync_runs.report` after linking the real accounts.
+
+| Bank | Accounts returned | Kinds | Balance types | Balance matches the bank app | History on first link | Pending transactions | Stable transaction ids |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Boursorama | | | | | | | |
+| Crédit Agricole | | | | | | | |
+| BNP Paribas | | | | | | | |
+
+Accounts not returned through PSD2 (life insurance, PEA, some savings) are
+kept as manual accounts.

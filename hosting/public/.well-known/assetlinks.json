@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.quentinemusee.zeni.dev",
+      "sha256_cert_fingerprints": [
+        "B5:A7:4F:5D:4E:C1:0C:D9:B9:F3:BD:1F:E0:21:B5:6A:5E:F4:EB:88:1D:79:DF:C8:DC:83:53:D8:A8:08:9E:55"
+      ]
+    }
+  }
+]

@@ -90,6 +90,14 @@ jobs:
           --dart-define-from-file=config/dev.json
           --build-number=${{ github.run_number }}
 
+      # Public value, needed in hosting/public/.well-known/assetlinks.json.
+      - name: Show the signing certificate fingerprint
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs \
+            build/app/outputs/flutter-apk/app-dev-release.apk \
+            | grep 'SHA-256'
+
       - name: Upload to Firebase App Distribution
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}

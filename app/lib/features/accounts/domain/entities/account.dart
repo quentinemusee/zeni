@@ -1,0 +1,79 @@
+import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
+import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
+
+/// A bank account, synced from a bank connection or kept by hand.
+@immutable
+final class Account {
+  /// Creates an account.
+  const new({
+    required this.id,
+    required this.spaceId,
+    required this.kind,
+    required this.name,
+    required this.balance,
+    this.connectionId,
+    this.institutionName,
+    this.ibanMasked,
+    this.balanceAt,
+  });
+
+  /// The account id.
+  final String id;
+
+  /// The space the account belongs to.
+  final String spaceId;
+
+  /// The bank connection it is synced from; `null` for a manual account.
+  final String? connectionId;
+
+  /// Checking, savings or investment.
+  final AccountKind kind;
+
+  /// The account name.
+  final String name;
+
+  /// The bank or institution, when known.
+  final String? institutionName;
+
+  /// The IBAN with its middle digits hidden, when the bank gives one.
+  final String? ibanMasked;
+
+  /// The current balance.
+  final Money balance;
+
+  /// When the balance was last known: last sync, or last manual update.
+  final DateTime? balanceAt;
+
+  /// Whether the balance is typed by hand.
+  bool get isManual => connectionId == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Account &&
+      other.id == id &&
+      other.spaceId == spaceId &&
+      other.connectionId == connectionId &&
+      other.kind == kind &&
+      other.name == name &&
+      other.institutionName == institutionName &&
+      other.ibanMasked == ibanMasked &&
+      other.balance == balance &&
+      other.balanceAt == balanceAt;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    spaceId,
+    connectionId,
+    kind,
+    name,
+    institutionName,
+    ibanMasked,
+    balance,
+    balanceAt,
+  );
+
+  @override
+  String toString() => 'Account($id, $name, $kind, $balance)';
+}
