@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(69);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -322,6 +322,36 @@ select results_eq(
   'the pending transaction is replaced by its booked version'
 );
 
+select is(
+  public.bank_ingest_transactions(
+    current_setting('test.account')::uuid,
+    '2026-12-01',
+    $$[
+      {"provider_tx_id": "tx-1", "fingerprint": "f1", "booked_at": "2026-12-01",
+       "amount_cents": -1250, "currency": "EUR", "raw_label": "CB CAFE",
+       "status": "booked", "merchant_category_code": "5814",
+       "bank_transaction_code": "CCRD-POSD", "proprietary_code": "12"},
+      {"provider_tx_id": "tx-4", "fingerprint": "c1", "booked_at": "2026-12-12",
+       "amount_cents": -900, "currency": "EUR", "raw_label": "CB BOULANGERIE",
+       "status": "booked", "merchant_category_code": "5462"}
+    ]$$::jsonb
+  ),
+  1,
+  'new transactions keep their codes'
+);
+
+select results_eq(
+  $$select fingerprint, merchant_category_code, bank_transaction_code,
+      proprietary_code
+    from public.transactions
+    where account_id = current_setting('test.account')::uuid
+      and merchant_category_code is not null
+    order by booked_at$$,
+  $$values ('f1', '5814', 'CCRD-POSD', '12'),
+      ('c1', '5462', null::text, null::text)$$,
+  'stored transactions get the codes they lacked'
+);
+
 select lives_ok(
   $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'scheduled')
     from generate_series(1, 3)$$,
@@ -401,7 +431,7 @@ select is(
 
 select is(
   (select count(*)::int from public.transactions),
-  3,
+  4,
   'Alice sees the transactions of her account'
 );
 

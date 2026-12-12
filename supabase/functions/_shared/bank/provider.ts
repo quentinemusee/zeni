@@ -68,6 +68,15 @@ export interface BankTransaction {
   rawLabel: string;
   counterparty: string | null;
   status: TransactionStatus;
+  /** ISO 18245 merchant category code of a card payment, when given. */
+  merchantCategoryCode: string | null;
+  /**
+   * ISO 20022 bank transaction code ("domain-family-subfamily" or
+   * "family-subfamily" as the bank gives it), when given.
+   */
+  bankTransactionCode: string | null;
+  /** The bank's own transaction code, when given. */
+  proprietaryCode: string | null;
 }
 
 export interface StartAuthorizationRequest {

@@ -2,6 +2,8 @@ import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import {
   EnableBankingProvider,
   errorFromResponse,
+  joinCode,
+  merchantCategoryCode,
   toBankAccount,
   toBankTransaction,
 } from "./enable_banking.ts";
@@ -257,6 +259,9 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
               value_date: "2026-12-02",
               remittance_information: ["CB CAFE ", " PARIS"],
               creditor: { name: "Cafe" },
+              merchant_category_code: "5812",
+              bank_transaction_code: { code: "CCRD", sub_code: "POSD" },
+              proprietary_bank_transaction_code: { code: " 12 " },
             }],
             continuation_key: "next",
           }
@@ -284,6 +289,9 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
       rawLabel: "CB CAFE PARIS",
       counterparty: "Cafe",
       status: "booked",
+      merchantCategoryCode: "5812",
+      bankTransactionCode: "CCRD-POSD",
+      proprietaryCode: "12",
     },
     {
       providerTxId: null,
@@ -294,6 +302,9 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
       rawLabel: "Employer",
       counterparty: "Employer",
       status: "pending",
+      merchantCategoryCode: null,
+      bankTransactionCode: null,
+      proprietaryCode: null,
     },
   ]);
   assertEquals(new URL(calls[0].url).searchParams.get("strategy"), "longest");
@@ -404,4 +415,19 @@ Deno.test("non-JSON error bodies are tolerated", async () => {
   });
   const error = await assertRejects(() => provider.listInstitutions("FR"), BankProviderError);
   assert(error.code === "unavailable");
+});
+
+Deno.test("merchantCategoryCode keeps four-digit codes only", () => {
+  assertEquals(merchantCategoryCode(" 5411 "), "5411");
+  assertEquals(merchantCategoryCode("541"), null);
+  assertEquals(merchantCategoryCode("ABCD"), null);
+  assertEquals(merchantCategoryCode(null), null);
+  assertEquals(merchantCategoryCode(undefined), null);
+});
+
+Deno.test("joinCode joins the parts the bank gives", () => {
+  assertEquals(joinCode({ code: "PMNT", sub_code: "ICDT" }), "PMNT-ICDT");
+  assertEquals(joinCode({ sub_code: "ICDT" }), "ICDT");
+  assertEquals(joinCode({ code: " ", sub_code: null }), null);
+  assertEquals(joinCode(null), null);
 });
