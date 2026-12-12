@@ -113,6 +113,15 @@ export class SupabaseSyncStore implements SyncStore {
     );
   }
 
+  async setCurrency(accountId: string, currency: string): Promise<void> {
+    check(
+      await this.db.rpc("bank_set_account_currency", {
+        p_account_id: accountId,
+        p_currency: currency,
+      }),
+    );
+  }
+
   async ingestTransactions(
     accountId: string,
     since: string | null,

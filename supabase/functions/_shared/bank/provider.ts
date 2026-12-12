@@ -27,7 +27,8 @@ export interface BankAccount {
   name: string;
   kind: AccountKind;
   ibanMasked: string | null;
-  currency: string;
+  /** Null when the bank gives none (or XXX): taken later from the amounts. */
+  currency: string | null;
   /**
    * A payment card exposed as an account (cash account type CARD): kept for
    * its transactions, hidden from the accounts list and the net worth.

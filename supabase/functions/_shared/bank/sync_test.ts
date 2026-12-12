@@ -35,6 +35,7 @@ class FakeStore implements SyncStore {
   finished: Parameters<SyncStore["finishSync"]>[1][] = [];
   balances = new Map<string, number>();
   currencies = new Map<string, string | null>();
+  learntCurrencies = new Map<string, string>();
   ingested: { accountId: string; since: string | null; count: number }[] = [];
   limitReached = false;
   lastBooked: string | null = null;
@@ -64,6 +65,10 @@ class FakeStore implements SyncStore {
     this.currencies.set(accountId, balance.currency);
     return Promise.resolve();
   }
+  setCurrency(accountId: string, currency: string) {
+    this.learntCurrencies.set(accountId, currency);
+    return Promise.resolve();
+  }
   ingestTransactions(accountId: string, since: string | null, txs: StoredTransaction[]) {
     this.ingested.push({ accountId, since, count: txs.length });
     return Promise.resolve(txs.length);
@@ -75,6 +80,9 @@ function fakeProvider(
     state?: SessionState;
     failUid?: { uid: string; error: Error };
     sinceSeen?: (string | null)[];
+    /** Balances in this currency; none at all when null. */
+    balanceCurrency?: string | null;
+    txCurrencies?: string[];
   } = {},
 ): BankDataProvider {
   return {
@@ -86,14 +94,20 @@ function fakeProvider(
     consentExpiry: () => Promise.resolve({ state: options.state ?? "active", expiresAt: FUTURE }),
     fetchBalances: (uid) => {
       if (options.failUid?.uid === uid) return Promise.reject(options.failUid.error);
+      if (options.balanceCurrency === null) return Promise.resolve([]);
+      const currency = options.balanceCurrency ?? "EUR";
       return Promise.resolve([
-        { type: "ITAV", cents: 1, currency: "EUR", at: null },
-        { type: "CLBD", cents: uid === "uid-1" ? 150000 : 800000, currency: "EUR", at: null },
+        { type: "ITAV", cents: 1, currency, at: null },
+        { type: "CLBD", cents: uid === "uid-1" ? 150000 : 800000, currency, at: null },
       ]);
     },
     fetchTransactions: (_uid, query) => {
       options.sinceSeen?.push(query.since);
-      return Promise.resolve([tx(), tx({ status: "pending", bookedAt: "2026-12-11" })]);
+      const [first, second] = options.txCurrencies ?? ["EUR", "EUR"];
+      return Promise.resolve([
+        tx({ currency: first }),
+        tx({ status: "pending", bookedAt: "2026-12-11", currency: second }),
+      ]);
     },
   };
 }
@@ -125,6 +139,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     name: "Courant",
     balance_types: ["ITAV", "CLBD"],
     chosen_balance: "CLBD",
+    currency: "EUR",
     transactions: 2,
     inserted: 2,
     pending: 1,
@@ -134,6 +149,32 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     error: null,
   });
   assertEquals(report.accounts[1].details, { cash_account_type: "SVGS" });
+});
+
+Deno.test("an account without currency takes the one of its transactions", async () => {
+  const store = new FakeStore();
+  await syncConnection(store, fakeProvider({ balanceCurrency: "XXX" }), connection, "link", NOW);
+  assertEquals(store.currencies.get("acc-1"), "EUR");
+});
+
+Deno.test("without a balance, the currency is learnt from the transactions", async () => {
+  const store = new FakeStore();
+  await syncConnection(store, fakeProvider({ balanceCurrency: null }), connection, "link", NOW);
+  assertEquals(store.balances.size, 0);
+  assertEquals(store.learntCurrencies.get("acc-1"), "EUR");
+});
+
+Deno.test("the currency stays unknown when the amounts disagree", async () => {
+  const store = new FakeStore();
+  await syncConnection(
+    store,
+    fakeProvider({ balanceCurrency: "XXX", txCurrencies: ["EUR", "USD"] }),
+    connection,
+    "link",
+    NOW,
+  );
+  assertEquals(store.currencies.get("acc-1"), null);
+  assertEquals(store.learntCurrencies.size, 0);
 });
 
 Deno.test("incremental syncs overlap the latest booked day", async () => {

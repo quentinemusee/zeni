@@ -6,6 +6,7 @@ import {
   maskIban,
   parseAmountToMinorUnits,
   pickBalance,
+  sharedCurrency,
 } from "./mapping.ts";
 
 Deno.test("parseAmountToMinorUnits converts decimal strings exactly", () => {
@@ -67,4 +68,11 @@ Deno.test("knownCurrency drops missing and XXX codes", () => {
   assertEquals(knownCurrency("EURO"), null);
   assertEquals(knownCurrency(null), null);
   assertEquals(knownCurrency(undefined), null);
+});
+
+Deno.test("sharedCurrency needs every amount to agree", () => {
+  assertEquals(sharedCurrency(["EUR", "eur", "EUR"]), "EUR");
+  assertEquals(sharedCurrency(["EUR", "USD"]), null);
+  assertEquals(sharedCurrency(["EUR", "XXX"]), null);
+  assertEquals(sharedCurrency([]), null);
 });
