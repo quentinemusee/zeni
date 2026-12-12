@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(65);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -316,9 +316,9 @@ select results_eq(
 );
 
 select lives_ok(
-  $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'manual')
+  $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'scheduled')
     from generate_series(1, 3)$$,
-  'three syncs start'
+  'three scheduled syncs start'
 );
 
 select set_config(
@@ -328,10 +328,15 @@ select set_config(
 );
 
 select throws_ok(
-  $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'manual')$$,
+  $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'scheduled')$$,
   'Z0429',
   null,
-  'a connection is synced at most four times a day'
+  'a connection is synced unattended at most four times a day'
+);
+
+select lives_ok(
+  $$select public.bank_begin_sync(current_setting('test.connection')::uuid, 'manual')$$,
+  'a sync started by the user is not limited'
 );
 
 select lives_ok(
@@ -395,7 +400,7 @@ select is(
 
 select is(
   (select count(*)::int from public.bank_sync_runs),
-  4,
+  5,
   'Alice sees the sync runs of her connection'
 );
 

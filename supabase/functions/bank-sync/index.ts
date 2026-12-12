@@ -4,6 +4,7 @@
  * - From pg_cron (`x-cron-secret` header): every active connection.
  */
 
+import { type PsuHeaders, psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
 import { adminClient, bankProvider, cronSecret, requireUser } from "../_shared/context.ts";
 import {
@@ -26,6 +27,7 @@ Deno.serve(handler(async (request) => {
   const expectedSecret = cronSecret();
   let connections: ConnectionRow[];
   let trigger: "manual" | "scheduled";
+  let psu: PsuHeaders | null = null;
   if (headerSecret !== null) {
     if (expectedSecret === null || !safeEqual(headerSecret, expectedSecret)) {
       throw new HttpError(401, "unauthorized");
@@ -36,6 +38,7 @@ Deno.serve(handler(async (request) => {
     const userId = await requireUser(admin, request);
     const connectionId = optionalString(body, "connection_id", UUID);
     trigger = "manual";
+    psu = psuHeadersFrom(request);
     connections = await store.connections({
       ownerId: userId,
       status: "active",
@@ -48,10 +51,15 @@ Deno.serve(handler(async (request) => {
   for (const connection of connections) {
     let outcome: SyncOutcome;
     try {
-      outcome = await syncConnection(store, provider, {
-        id: connection.id,
-        consentExpiresAt: new Date(connection.consent_expires_at),
-      }, trigger);
+      outcome = await syncConnection(
+        store,
+        provider,
+        { id: connection.id, consentExpiresAt: new Date(connection.consent_expires_at) },
+        trigger,
+        new Date(),
+        new Map(),
+        psu,
+      );
     } catch (error) {
       if (!(error instanceof SyncLimitError)) {
         console.error(`Sync of ${connection.id} failed`, error);

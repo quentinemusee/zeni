@@ -83,6 +83,9 @@ function fakeProvider(
     /** Balances in this currency; none at all when null. */
     balanceCurrency?: string | null;
     txCurrencies?: string[];
+    /** PSU headers seen by each fetch (undefined when none). */
+    psuSeen?: (string | undefined)[];
+    rejectPsu?: boolean;
   } = {},
 ): BankDataProvider {
   return {
@@ -92,7 +95,11 @@ function fakeProvider(
     completeAuthorization: () => Promise.reject(new Error("unused")),
     revoke: () => Promise.resolve(),
     consentExpiry: () => Promise.resolve({ state: options.state ?? "active", expiresAt: FUTURE }),
-    fetchBalances: (uid) => {
+    fetchBalances: (uid, psu) => {
+      options.psuSeen?.push(psu?.["Psu-Ip-Address"]);
+      if (options.rejectPsu && psu !== undefined) {
+        return Promise.reject(new BankProviderError("psu_headers_missing", "x"));
+      }
       if (options.failUid?.uid === uid) return Promise.reject(options.failUid.error);
       if (options.balanceCurrency === null) return Promise.resolve([]);
       const currency = options.balanceCurrency ?? "EUR";
@@ -139,6 +146,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     name: "Courant",
     balance_types: ["ITAV", "CLBD"],
     chosen_balance: "CLBD",
+    attended: false,
     currency: "EUR",
     transactions: 2,
     inserted: 2,
@@ -175,6 +183,41 @@ Deno.test("the currency stays unknown when the amounts disagree", async () => {
   );
   assertEquals(store.currencies.get("acc-1"), null);
   assertEquals(store.learntCurrencies.size, 0);
+});
+
+Deno.test("a sync started by the user sends its PSU headers", async () => {
+  const store = new FakeStore();
+  const psuSeen: (string | undefined)[] = [];
+  await syncConnection(
+    store,
+    fakeProvider({ psuSeen }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    { "Psu-Ip-Address": "203.0.113.7" },
+  );
+  assertEquals(psuSeen, ["203.0.113.7", "203.0.113.7"]);
+  const report = store.finished[0].report as { accounts: { attended: boolean }[] };
+  assertEquals(report.accounts[0].attended, true);
+});
+
+Deno.test("missing PSU headers fall back to an unattended fetch", async () => {
+  const store = new FakeStore();
+  const psuSeen: (string | undefined)[] = [];
+  const outcome = await syncConnection(
+    store,
+    fakeProvider({ psuSeen, rejectPsu: true }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    { "Psu-Ip-Address": "203.0.113.7" },
+  );
+  assertEquals(outcome, "ok");
+  assertEquals(psuSeen, ["203.0.113.7", undefined, "203.0.113.7", undefined]);
+  const report = store.finished[0].report as { accounts: { attended: boolean }[] };
+  assertEquals(report.accounts[0].attended, false);
 });
 
 Deno.test("incremental syncs overlap the latest booked day", async () => {

@@ -24,6 +24,7 @@ export function json(body: unknown, status = 200): Response {
 const PROVIDER_STATUS: Record<BankProviderError["code"], number> = {
   session_expired: 409,
   rate_limited: 429,
+  psu_headers_missing: 502,
   consent_rejected: 403,
   invalid_request: 400,
   unavailable: 502,

@@ -4,6 +4,7 @@
  * longest history the bank gives.
  */
 
+import { psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
 import { adminClient, bankProvider, requireUser } from "../_shared/context.ts";
 import { handler, HttpError, json, readBody, requireString, UUID } from "../_shared/http.ts";
@@ -75,6 +76,7 @@ Deno.serve(handler(async (request) => {
       "link",
       new Date(),
       details,
+      psuHeadersFrom(request),
     );
   } catch (syncError) {
     if (!(syncError instanceof SyncLimitError)) throw syncError;
