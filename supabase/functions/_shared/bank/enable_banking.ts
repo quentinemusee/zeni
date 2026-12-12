@@ -82,6 +82,12 @@ interface EbParty {
   name?: string | null;
 }
 
+interface EbBankTransactionCode {
+  description?: string | null;
+  code?: string | null;
+  sub_code?: string | null;
+}
+
 interface EbTransaction {
   entry_reference?: string | null;
   transaction_amount: EbAmount;
@@ -94,6 +100,9 @@ interface EbTransaction {
   creditor?: EbParty | null;
   debtor?: EbParty | null;
   note?: string | null;
+  merchant_category_code?: string | null;
+  bank_transaction_code?: EbBankTransactionCode | null;
+  proprietary_bank_transaction_code?: EbBankTransactionCode | null;
 }
 
 interface EbErrorBody {
@@ -173,7 +182,23 @@ export function toBankTransaction(tx: EbTransaction): BankTransaction | null {
     rawLabel: label || counterpartyParty?.name?.trim() || tx.note?.trim() || "",
     counterparty: counterpartyParty?.name?.trim() || null,
     status,
+    merchantCategoryCode: merchantCategoryCode(tx.merchant_category_code),
+    bankTransactionCode: joinCode(tx.bank_transaction_code),
+    proprietaryCode: joinCode(tx.proprietary_bank_transaction_code),
   };
+}
+
+/** A four-digit ISO 18245 code, or null. */
+export function merchantCategoryCode(code: string | null | undefined): string | null {
+  const trimmed = code?.trim() ?? "";
+  return /^\d{4}$/.test(trimmed) ? trimmed : null;
+}
+
+/** "code-sub_code" (either part may be missing), or null when both are. */
+export function joinCode(code: EbBankTransactionCode | null | undefined): string | null {
+  const parts = [code?.code?.trim(), code?.sub_code?.trim()]
+    .filter((part): part is string => !!part);
+  return parts.length === 0 ? null : parts.join("-");
 }
 
 const SESSION_STATES: Record<string, SessionState> = {

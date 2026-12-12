@@ -33,6 +33,9 @@ export interface StoredTransaction {
   raw_label: string;
   counterparty: string | null;
   status: "pending" | "booked";
+  merchant_category_code: string | null;
+  bank_transaction_code: string | null;
+  proprietary_code: string | null;
 }
 
 export type ConnectionStatus = "active" | "expired" | "revoked" | "error";
@@ -122,6 +125,9 @@ export async function toStoredTransactions(
       raw_label: tx.rawLabel,
       counterparty: tx.counterparty,
       status: tx.status,
+      merchant_category_code: tx.merchantCategoryCode,
+      bank_transaction_code: tx.bankTransactionCode,
+      proprietary_code: tx.proprietaryCode,
     });
   }
   return stored;
@@ -139,6 +145,10 @@ interface AccountReport {
   inserted: number;
   pending: number;
   with_bank_id: number;
+  /** How many transactions carry each standard code (milestone 3 check). */
+  with_mcc?: number;
+  with_bank_code?: number;
+  with_proprietary_code?: number;
   oldest: string | null;
   newest: string | null;
   error: string | null;
@@ -255,6 +265,11 @@ export async function syncConnection(
         report.transactions = stored.length;
         report.pending = stored.filter((tx) => tx.status === "pending").length;
         report.with_bank_id = stored.filter((tx) => tx.provider_tx_id !== null).length;
+        report.with_mcc = stored.filter((tx) => tx.merchant_category_code !== null).length;
+        report.with_bank_code = stored.filter((tx) => tx.bank_transaction_code !== null)
+          .length;
+        report.with_proprietary_code = stored.filter((tx) => tx.proprietary_code !== null)
+          .length;
         const dates = stored.map((tx) => tx.booked_at).sort();
         report.oldest = dates[0] ?? null;
         report.newest = dates.at(-1) ?? null;

@@ -27,6 +27,9 @@ function tx(overrides: Partial<BankTransaction> = {}): BankTransaction {
     rawLabel: "CB CAFE",
     counterparty: null,
     status: "booked",
+    merchantCategoryCode: null,
+    bankTransactionCode: null,
+    proprietaryCode: null,
     ...overrides,
   };
 }
@@ -159,6 +162,9 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     inserted: 2,
     pending: 1,
     with_bank_id: 0,
+    with_mcc: 0,
+    with_bank_code: 0,
+    with_proprietary_code: 0,
     oldest: "2026-12-01",
     newest: "2026-12-11",
     error: null,
