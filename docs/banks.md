@@ -30,6 +30,9 @@ app (pull to refresh) ──► bank-sync (user JWT)
 - The balance shown is the first available of `CLBD, ITBD, XPCD, ITAV, CLAV,
   …` (`BALANCE_PRIORITY` in `mapping.ts`). Adjust it if a bank's figure
   differs from its own app.
+- When the bank also gives an expected balance (`XPCD`: booked plus the
+  day's and not yet booked operations), it is stored next to the booked one
+  and shown under it as "Upcoming", for accounts, groups and the net worth.
 
 ## Setting up a Supabase project
 
@@ -70,9 +73,9 @@ Filled in from `bank_sync_runs.report` after linking the real accounts.
 
 | Bank | Accounts returned | Kinds | Balance types | Balance matches the bank app | History on first link | Pending transactions | Stable transaction ids |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Boursorama | 2 current accounts (`CACC`, IBAN) + 3 cards (`CARD`, no IBAN) | checking; cards hidden | `CLBD`, `XPCD` (cards: `OTHR`) | to confirm | ~24 months (Dec 2024) | none | yes (all) |
+| Boursorama | 2 current accounts (`CACC`, IBAN) + 3 cards (`CARD`, no IBAN) | checking; cards hidden | `CLBD`, `XPCD` (cards: `OTHR`) | yes | ~24 months (Dec 2024) | none | yes (all) |
 | Crédit Agricole (Provence Côtes d'Azur) | 1 current account (`CACC`, IBAN) | checking | `CLBD` | yes | ~13 months (Nov 2025) | none | yes (all) |
-| BNP Paribas | | | | | | | |
+| BNP Paribas | 1 current account (`CACC`, IBAN) | checking | `CLBD`, `XPCD` | booked yes; the day's operations only in `XPCD` | ~12 months (Dec 2025) | none | yes (all) |
 
 Notes:
 

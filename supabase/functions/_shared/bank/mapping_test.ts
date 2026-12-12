@@ -6,6 +6,7 @@ import {
   maskIban,
   parseAmountToMinorUnits,
   pickBalance,
+  pickExpectedBalance,
   sharedCurrency,
 } from "./mapping.ts";
 
@@ -75,4 +76,12 @@ Deno.test("sharedCurrency needs every amount to agree", () => {
   assertEquals(sharedCurrency(["EUR", "USD"]), null);
   assertEquals(sharedCurrency(["EUR", "XXX"]), null);
   assertEquals(sharedCurrency([]), null);
+});
+
+Deno.test("pickExpectedBalance returns XPCD unless it is the chosen one", () => {
+  const clbd = { type: "CLBD", cents: 100, currency: "EUR", at: null };
+  const xpcd = { type: "XPCD", cents: 90, currency: "EUR", at: null };
+  assertEquals(pickExpectedBalance([clbd, xpcd], clbd), xpcd);
+  assertEquals(pickExpectedBalance([xpcd], xpcd), null);
+  assertEquals(pickExpectedBalance([clbd], clbd), null);
 });

@@ -10,9 +10,11 @@ import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/accounts_overview.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
+import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/balance_amount.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/accounts/presentation/open_consent.dart';
 
@@ -110,9 +112,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             for (final MapEntry(key: kind, value: group) in groups.entries) ...[
               _GroupHeader(
                 title: kind.groupLabel(l10n),
-                total: netWorth?.line(kind) == null
-                    ? null
-                    : l10n.formatMoney(netWorth!.line(kind)!.balance),
+                line: netWorth?.line(kind),
               ),
               for (final account in group)
                 _AccountTile(
@@ -294,10 +294,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 }
 
 class _GroupHeader extends StatelessWidget {
-  const new({required this.title, this.total});
+  const new({required this.title, this.line});
 
   final String title;
-  final String? total;
+  final NetWorthLine? line;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +310,12 @@ class _GroupHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: style)),
-          if (total != null) Text(total!, style: style),
+          if (line != null)
+            BalanceAmount(
+              balance: line!.balance,
+              expected: line!.expectedBalance,
+              style: style,
+            ),
         ],
       ),
     );
@@ -349,11 +354,10 @@ class _AccountTile extends StatelessWidget {
           if (status != null) Text(status, style: theme.textTheme.bodySmall),
         ],
       ),
-      trailing: Text(
-        l10n.formatMoney(account.balance),
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+      trailing: BalanceAmount(
+        balance: account.balance,
+        expected: account.expectedBalance,
+        style: theme.textTheme.titleMedium,
       ),
       onTap: onTap,
     );

@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "balanceUpcoming": "À venir : {amount}",
   "appTitle": "Zeni",
   "devBanner": "DEV",
   "signInTagline": "Votre budget, seul ou à plusieurs.",

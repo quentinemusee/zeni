@@ -6,7 +6,7 @@
  * database.
  */
 
-import { knownCurrency, pickBalance, sharedCurrency } from "./mapping.ts";
+import { knownCurrency, pickBalance, pickExpectedBalance, sharedCurrency } from "./mapping.ts";
 import type { PsuHeaders } from "./psu.ts";
 import {
   type BankDataProvider,
@@ -56,7 +56,13 @@ export interface SyncStore {
   /** Also sets the account currency when [currency] is known. */
   setBalance(
     accountId: string,
-    balance: { cents: number; type: string; at: Date; currency: string | null },
+    balance: {
+      cents: number;
+      type: string;
+      at: Date;
+      currency: string | null;
+      expectedCents: number | null;
+    },
   ): Promise<void>;
   /** Sets the account currency, learnt from its transactions. */
   setCurrency(accountId: string, currency: string): Promise<void>;
@@ -226,6 +232,7 @@ export async function syncConnection(
         const { balances, transactions } = fetched;
         report.balance_types = balances.map((balance) => balance.type);
         const balance = pickBalance(balances);
+        const expected = pickExpectedBalance(balances, balance);
 
         // The currency comes from the amounts themselves: the balance, else
         // the one currency all fetched transactions share. Never assumed.
@@ -239,6 +246,7 @@ export async function syncConnection(
             type: balance.type,
             at: now,
             currency,
+            expectedCents: expected?.cents ?? null,
           });
         } else if (currency !== null) {
           await store.setCurrency(account.id, currency);

@@ -1,5 +1,10 @@
 {
   "@@locale": "en",
+  "balanceUpcoming": "Upcoming: {amount}",
+  "@balanceUpcoming": {
+    "description": "Expected balance shown under a booked balance: booked plus the day's and not yet booked operations.",
+    "placeholders": {"amount": {"type": "String"}}
+  },
   "appTitle": "Zeni",
   "@appTitle": {"description": "Application name."},
   "devBanner": "DEV",

@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(65);
+select plan(67);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -200,13 +200,20 @@ select is(
 );
 
 select public.bank_set_account_balance(
-  current_setting('test.account')::uuid, 123456, 'CLBD', now(), 'EUR');
+  current_setting('test.account')::uuid, 123456, 'CLBD', now(), 'EUR', 130000);
 
 select is(
   (select currency from public.accounts
    where id = current_setting('test.account')::uuid),
   'EUR',
   'a known balance currency corrects the account currency'
+);
+
+select is(
+  (select expected_balance_cents from public.accounts
+   where id = current_setting('test.account')::uuid),
+  130000::bigint,
+  'the expected balance is recorded next to the booked one'
 );
 
 select set_config('test.card', public.bank_upsert_account(
@@ -534,6 +541,13 @@ select results_eq(
     from public.v_net_worth order by kind$$,
   $$values ('investment', 1100000::bigint, 1), ('savings', 123456::bigint, 1)$$,
   'the net worth sums Alice''s accounts by kind, without the card'
+);
+
+select results_eq(
+  $$select kind::text, expected_balance_cents
+    from public.v_net_worth order by kind$$,
+  $$values ('investment', null::bigint), ('savings', 130000::bigint)$$,
+  'the expected net worth is null for kinds without any expected balance'
 );
 
 -- ---------------------------------------------------------------------------

@@ -126,3 +126,13 @@ export function pickBalance(balances: Balance[]): Balance | null {
   }
   return best;
 }
+
+/**
+ * The expected balance (ISO 20022 XPCD: booked plus the day's and not yet
+ * booked operations), shown next to [chosen]; null when the bank gives none
+ * or when it is already the chosen balance.
+ */
+export function pickExpectedBalance(balances: Balance[], chosen: Balance | null): Balance | null {
+  if (chosen?.type === "XPCD") return null;
+  return balances.find((balance) => balance.type === "XPCD") ?? null;
+}
