@@ -137,6 +137,7 @@ export class SupabaseSyncStore implements SyncStore {
         p_kind: account.kind,
         p_iban_masked: account.ibanMasked,
         p_currency: account.currency,
+        p_is_card: account.isCard,
       }),
     ) as string;
   }

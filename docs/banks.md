@@ -65,9 +65,21 @@ Filled in from `bank_sync_runs.report` after linking the real accounts.
 
 | Bank | Accounts returned | Kinds | Balance types | Balance matches the bank app | History on first link | Pending transactions | Stable transaction ids |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Boursorama | | | | | | | |
-| Crédit Agricole | | | | | | | |
+| Boursorama | 2 current accounts (`CACC`, IBAN) + 3 cards (`CARD`, no IBAN) | checking; cards hidden | `CLBD`, `XPCD` (cards: `OTHR`) | to confirm | ~24 months (Dec 2024) | none | yes (all) |
+| Crédit Agricole (Provence Côtes d'Azur) | 1 current account (`CACC`, IBAN) | checking | `CLBD` | yes | ~13 months (Nov 2025) | none | yes (all) |
 | BNP Paribas | | | | | | | |
 
-Accounts not returned through PSD2 (life insurance, PEA, some savings) are
-kept as manual accounts.
+Notes:
+
+- No bank returned savings accounts (Livret A, LDDS...): PSD2 only covers
+  payment accounts. They, life insurance and PEA are kept as manual accounts.
+- Boursorama reports its accounts in currency `XXX` (none); the account takes
+  the currency of its balance instead.
+- Boursorama exposes each payment card as an account (cash account type
+  `CARD`). Cards are stored with `is_card` for their transactions (detail of
+  deferred-debit payments) and hidden from the accounts list and the net
+  worth. PSD2 gives no link between a card and its current account.
+- Boursorama: with its app installed, Android may hand the consent page to
+  the app, which closes it. Turn off "Open supported links" for the
+  Boursorama app during the consent. Its strong authentication also times
+  out now and then ("service momentanément indisponible"): retry.
