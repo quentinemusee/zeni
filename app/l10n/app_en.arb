@@ -117,6 +117,20 @@
   "@institutionsEmpty": {"description": "Bank picker with no match."},
   "institutionsOpening": "Opening your bank…",
   "@institutionsOpening": {"description": "Shown while the consent page opens."},
+  "bankAppHintTitle": "Your {bank} app may block the link",
+  "@bankAppHintTitle": {
+    "description": "Title of the hint shown before a consent that the bank app takes over.",
+    "placeholders": {"bank": {"type": "String", "example": "Boursorama Banque"}}
+  },
+  "bankAppHintBody": "Android may open the authorization page in the {bank} app, which closes it without finishing. In the settings, turn off \u201cOpen supported links\u201d for that app, come back here and tap Continue. You can turn it back on once the bank is linked.",
+  "@bankAppHintBody": {
+    "description": "Explains how to stop the bank app from taking over the consent page.",
+    "placeholders": {"bank": {"type": "String", "example": "Boursorama Banque"}}
+  },
+  "bankAppHintOpenSettings": "Open settings",
+  "@bankAppHintOpenSettings": {"description": "Opens the Open by default settings of the bank app."},
+  "bankAppHintContinue": "Continue",
+  "@bankAppHintContinue": {"description": "Goes on to the bank consent page."},
   "bankReturnLinking": "Linking your accounts…",
   "@bankReturnLinking": {"description": "Shown while the consent is completed and the first sync runs."},
   "bankLinked": "Bank linked",
