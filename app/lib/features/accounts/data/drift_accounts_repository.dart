@@ -1,0 +1,172 @@
+import 'package:drift/drift.dart';
+import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/accounts/data/accounts_remote_data_source.dart';
+import 'package:zeni/features/accounts/domain/entities/account.dart';
+import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
+import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
+import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
+import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
+
+/// [AccountsRepository] backed by the drift cache and Supabase.
+class DriftAccountsRepository implements AccountsRepository {
+  /// Creates the repository.
+  new(this._database, this._remote);
+
+  final AppDatabase _database;
+  final AccountsRemoteDataSource _remote;
+
+  @override
+  Stream<List<Account>> watchAccounts() => _database
+      .select(_database.accountsTable)
+      .watch()
+      .map((rows) => [for (final row in rows) row.toEntity()]);
+
+  @override
+  Stream<List<BankConnection>> watchConnections() =>
+      (_database.select(_database.bankConnectionsTable)
+            ..orderBy([(table) => OrderingTerm.asc(table.institutionName)]))
+          .watch()
+          .map((rows) => [for (final row in rows) row.toEntity()]);
+
+  @override
+  Stream<NetWorth> watchNetWorth() => _database
+      .select(_database.netWorthTable)
+      .watch()
+      .map(
+        (rows) => NetWorth([
+          for (final row in rows)
+            NetWorthLine(
+              kind: row.kind,
+              balance: Money(row.balanceCents, Currency.fromCode(row.currency)),
+              accountCount: row.accountCount,
+            ),
+        ]),
+      );
+
+  @override
+  Future<Result<void, Failure>> refresh() => guardRemote(() async {
+    final (accounts, connections, netWorth) = await (
+      _remote.fetchAccounts(),
+      _remote.fetchConnections(),
+      _remote.fetchNetWorth(),
+    ).wait;
+    // Replace whole sets: a removed account or connection must disappear.
+    await _database.transaction(() async {
+      await _database.delete(_database.accountsTable).go();
+      await _database.delete(_database.bankConnectionsTable).go();
+      await _database.delete(_database.netWorthTable).go();
+      await _database.batch((batch) {
+        batch
+          ..insertAll(_database.accountsTable, [
+            for (final dto in accounts)
+              AccountsTableCompanion.insert(
+                id: dto.id,
+                spaceId: dto.ownerSpaceId,
+                connectionId: Value(dto.connectionId),
+                kind: dto.kind,
+                name: dto.name,
+                institutionName: Value(dto.institutionName),
+                ibanMasked: Value(dto.ibanMasked),
+                currency: dto.currency,
+                balanceCents: dto.balanceCents,
+                balanceAt: Value(dto.balanceAt),
+              ),
+          ])
+          ..insertAll(_database.bankConnectionsTable, [
+            for (final dto in connections)
+              BankConnectionsTableCompanion.insert(
+                id: dto.id,
+                institutionName: dto.institutionName,
+                institutionCountry: dto.institutionCountry,
+                consentExpiresAt: dto.consentExpiresAt,
+                status: dto.status,
+                lastSyncedAt: Value(dto.lastSyncedAt),
+              ),
+          ])
+          ..insertAll(_database.netWorthTable, [
+            for (final dto in netWorth)
+              NetWorthTableCompanion.insert(
+                kind: dto.kind,
+                currency: dto.currency,
+                balanceCents: dto.balanceCents,
+                accountCount: dto.accountCount,
+              ),
+          ]);
+      });
+    });
+  });
+
+  @override
+  Future<Result<String, Failure>> createManualAccount({
+    required String spaceId,
+    required String name,
+    required AccountKind kind,
+    required Money balance,
+    String? institutionName,
+  }) => guardRemote(
+    () => _remote.createManualAccount(
+      spaceId: spaceId,
+      name: name,
+      kind: kind,
+      balanceCents: balance.cents,
+      currency: balance.currency.code,
+      institutionName: institutionName,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> updateManualAccount({
+    required String accountId,
+    required String name,
+    required AccountKind kind,
+    required Money balance,
+    String? institutionName,
+  }) => guardRemote(
+    () => _remote.updateManualAccount(
+      accountId: accountId,
+      name: name,
+      kind: kind,
+      balanceCents: balance.cents,
+      institutionName: institutionName,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> deleteManualAccount(String accountId) =>
+      guardRemote(() => _remote.deleteManualAccount(accountId));
+
+  @override
+  Future<Result<void, Failure>> setAccountKind(
+    String accountId,
+    AccountKind kind,
+  ) => guardRemote(() => _remote.setAccountKind(accountId, kind));
+}
+
+extension on AccountRow {
+  Account toEntity() => Account(
+    id: id,
+    spaceId: spaceId,
+    connectionId: connectionId,
+    kind: kind,
+    name: name,
+    institutionName: institutionName,
+    ibanMasked: ibanMasked,
+    balance: Money(balanceCents, Currency.fromCode(currency)),
+    balanceAt: balanceAt,
+  );
+}
+
+extension on BankConnectionRow {
+  BankConnection toEntity() => BankConnection(
+    id: id,
+    institutionName: institutionName,
+    institutionCountry: institutionCountry,
+    consentExpiresAt: consentExpiresAt,
+    status: status,
+    lastSyncedAt: lastSyncedAt,
+  );
+}
