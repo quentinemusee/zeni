@@ -80,9 +80,6 @@ class AccountsController extends _$AccountsController {
     }
   }
 
-  /// Reports a failure that happened outside the repositories.
-  void fail(Failure failure) => state = AsyncError(failure, StackTrace.current);
-
   Future<bool> _run(Future<Result<void, Failure>> Function() action) async {
     state = const AsyncLoading();
     final result = await action();

@@ -1,6 +1,5 @@
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/platform/android_app_settings.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
@@ -19,8 +18,6 @@ class MockSpacesRepository extends Mock implements SpacesRepository;
 class MockAccountsRepository extends Mock implements AccountsRepository;
 
 class MockBankLinkRepository extends Mock implements BankLinkRepository;
-
-class MockAndroidAppSettings extends Mock implements AndroidAppSettings;
 
 /// Registers fallback values for `any()` matchers.
 void registerFallbacks() {

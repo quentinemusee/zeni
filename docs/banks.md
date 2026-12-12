@@ -89,10 +89,11 @@ Notes:
   `CARD`). Cards are stored with `is_card` for their transactions (detail of
   deferred-debit payments) and hidden from the accounts list and the net
   worth. PSD2 gives no link between a card and its current account.
-- Boursorama: with its app installed, Android may hand the consent page to
-  the app, which closes it. Turn off "Open supported links" for the
-  Boursorama app during the consent: when the app is installed, Zeni explains
-  it before the consent and opens its "Open by default" settings
-  (`Institution.consentInterceptingApp`, package listed in the manifest
-  `<queries>`). Its strong authentication also times
+- Bank apps can claim the bank's web links (Android App Links) and take
+  over the consent page without finishing it (seen with Boursorama). Zeni
+  runs the provider's pages in a web view and hands the first page outside
+  the provider's host to Android: when an app other than a browser claims
+  it, Zeni opens it in the default browser instead and names that app, with
+  a shortcut to its "Open by default" settings in case it still takes over.
+- Boursorama: its strong authentication times
   out now and then ("service momentanément indisponible"): retry.

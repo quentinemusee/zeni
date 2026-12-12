@@ -47,10 +47,13 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
-        <!-- Bank apps that take over the consent page
-             (Institution.consentInterceptingApp). -->
-        <package android:name="com.boursorama.android.clients"/>
-        <!-- url_launcher: open the bank consent page. -->
+        <!-- Browsers: open a bank page claimed by another app in the browser
+             (MainActivity.open). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.APP_BROWSER"/>
+        </intent>
+        <!-- Which app handles a bank page (MainActivity.open). -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
