@@ -1,0 +1,33 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/result/result.dart';
+
+/// Runs a call to Supabase and turns any exception into a [Failure].
+///
+/// Repositories wrap every remote call with it so that no exception crosses
+/// the data layer.
+Future<Result<T, Failure>> guardRemote<T>(Future<T> Function() call) async {
+  try {
+    return Ok(await call());
+  } on Object catch (error) {
+    return Err(failureFromError(error));
+  }
+}
+
+/// Maps an exception thrown by Supabase or the network stack to a [Failure].
+Failure failureFromError(Object error) => switch (error) {
+  SocketException() ||
+  TimeoutException() ||
+  ClientException() => const NetworkFailure(),
+  AuthRetryableFetchException() => const NetworkFailure(),
+  AuthException() => const UnauthorizedFailure(),
+  // No row returned by `.single()`.
+  PostgrestException(code: 'PGRST116') => const NotFoundFailure(),
+  // RLS or privilege violation.
+  PostgrestException(code: '42501') => const UnauthorizedFailure(),
+  _ => UnexpectedFailure(error),
+};

@@ -1,0 +1,23 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - lib/core/l10n/generated/**
+    - build/**
+    - android/**
+  errors:
+    # Generated Riverpod/freezed code relies on these.
+    invalid_annotation_target: ignore
+
+linter:
+  rules:
+    # Widgets and providers document themselves through their names; the
+    # domain layer still documents its public API by convention.
+    public_member_api_docs: false
+
+plugins:
+  riverpod_lint: ^3.2.0
+  zeni_lints:
+    path: ../packages/zeni_lints

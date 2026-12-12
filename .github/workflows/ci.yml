@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  # Must match flutter.ndkVersion of the pinned Flutter release.
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  app:
+    name: App — format, analyze, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Before code generation, so that generated files are not checked.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - run: dart run build_runner build
+      - name: Analyze (zero warnings, zero infos)
+        run: flutter analyze --fatal-infos --fatal-warnings
+      - run: flutter test --coverage
+      - name: Domain coverage must be 100 %
+        run: dart run tool/check_coverage.dart
+
+  lints:
+    name: Lint plugin — format, analyze, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zeni_lints
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
+  database:
+    name: Database — migrations and pgTAP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3.2.0
+        with:
+          version: 3.6.0
+      - name: Start an ephemeral database and apply the migrations
+        run: supabase db start
+      - name: Run pgTAP tests
+        run: supabase test db
+
+  build:
+    name: Build APKs
+    needs: [app]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      # Gradle would download the NDK itself, with no retry: a truncated
+      # download fails the build. Install it explicitly, cached and retried.
+      - name: Cache Android NDK
+        uses: actions/cache@v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: android-ndk-${{ runner.os }}-${{ env.NDK_VERSION }}
+      - name: Install Android NDK
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [ -f "$ndk/source.properties" ]; then exit 0; fi
+          for attempt in 1 2 3; do
+            rm -rf "$ndk"
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+                --install "ndk;$NDK_VERSION" > /dev/null \
+                && [ -f "$ndk/source.properties" ]; then
+              exit 0
+            fi
+            echo "NDK install attempt $attempt failed, retrying."
+            sleep 15
+          done
+          exit 1
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      # Unsigned (debug key) builds: only check that both flavors compile.
+      - name: Build dev APK
+        run: >-
+          flutter build apk --release --flavor dev
+          --dart-define-from-file=config/dev.json
+      - name: Build prod APK
+        run: >-
+          flutter build apk --release --flavor prod
+          --dart-define-from-file=config/prod.json.example
