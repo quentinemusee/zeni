@@ -7,6 +7,9 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/spaces/data/spaces_table.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
+import 'package:zeni/features/transactions/data/transactions_tables.dart';
+import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
+import 'package:zeni/features/transactions/domain/entities/category.dart';
 
 part 'app_database.g.dart';
 
@@ -20,6 +23,10 @@ part 'app_database.g.dart';
     AccountsTable,
     BankConnectionsTable,
     NetWorthTable,
+    TransactionsTable,
+    TransactionSplitsTable,
+    CategoriesTable,
+    CategorizationRulesTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -28,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -46,6 +53,12 @@ class AppDatabase extends _$AppDatabase {
           netWorthTable,
           netWorthTable.expectedBalanceCents,
         );
+      }
+      if (from < 4) {
+        await migrator.createTable(transactionsTable);
+        await migrator.createTable(transactionSplitsTable);
+        await migrator.createTable(categoriesTable);
+        await migrator.createTable(categorizationRulesTable);
       }
     },
   );

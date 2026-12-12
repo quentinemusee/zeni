@@ -46,6 +46,7 @@ void main() {
       BankUnavailableFailure.new,
       BankConsentFailure.new,
       BankNotConfiguredFailure.new,
+      InvalidSplitFailure.new,
     ];
     expect([
       for (final build in builders) build(),

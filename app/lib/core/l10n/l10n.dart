@@ -36,5 +36,6 @@ extension L10nFormatting on AppLocalizations {
     BankUnavailableFailure() => failureBankUnavailable,
     BankConsentFailure() => failureBankConsent,
     BankNotConfiguredFailure() => failureBankNotConfigured,
+    InvalidSplitFailure() => failureInvalidSplit,
   };
 }

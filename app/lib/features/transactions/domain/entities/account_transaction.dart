@@ -1,0 +1,102 @@
+import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
+
+/// A transaction of a bank account.
+@immutable
+final class AccountTransaction {
+  /// Creates a transaction.
+  const new({
+    required this.id,
+    required this.accountId,
+    required this.spaceId,
+    required this.bookedAt,
+    required this.amount,
+    required this.rawLabel,
+    required this.normalizedLabel,
+    this.counterparty,
+    this.isPending = false,
+    this.isTransfer = false,
+    this.splitCount = 1,
+    this.categoryId,
+    this.manuallyCategorized = false,
+  });
+
+  /// The transaction id.
+  final String id;
+
+  /// The account it belongs to.
+  final String accountId;
+
+  /// The space of that account.
+  final String spaceId;
+
+  /// The booking date (a day, without time).
+  final DateTime bookedAt;
+
+  /// Negative for money going out.
+  final Money amount;
+
+  /// The label as the bank gives it.
+  final String rawLabel;
+
+  /// The label without dates, numbers and punctuation, used by the rules.
+  final String normalizedLabel;
+
+  /// The other party, when the bank gives it.
+  final String? counterparty;
+
+  /// Not booked yet: the bank may still change it.
+  final bool isPending;
+
+  /// One leg of a transfer between two accounts of the space.
+  final bool isTransfer;
+
+  /// How many categories it is split into.
+  final int splitCount;
+
+  /// Its category, when it has a single one.
+  final String? categoryId;
+
+  /// Whether a member chose its category.
+  final bool manuallyCategorized;
+
+  /// Whether it is split into several categories.
+  bool get isSplit => splitCount > 1;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountTransaction &&
+      other.id == id &&
+      other.accountId == accountId &&
+      other.spaceId == spaceId &&
+      other.bookedAt == bookedAt &&
+      other.amount == amount &&
+      other.rawLabel == rawLabel &&
+      other.normalizedLabel == normalizedLabel &&
+      other.counterparty == counterparty &&
+      other.isPending == isPending &&
+      other.isTransfer == isTransfer &&
+      other.splitCount == splitCount &&
+      other.categoryId == categoryId &&
+      other.manuallyCategorized == manuallyCategorized;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    spaceId,
+    bookedAt,
+    amount,
+    rawLabel,
+    normalizedLabel,
+    counterparty,
+    isPending,
+    isTransfer,
+    splitCount,
+    categoryId,
+    manuallyCategorized,
+  );
+
+  @override
+  String toString() => 'AccountTransaction($id, $rawLabel, $amount)';
+}

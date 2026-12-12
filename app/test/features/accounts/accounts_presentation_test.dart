@@ -29,6 +29,8 @@ import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 
+import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
+
 import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
@@ -107,6 +109,9 @@ void main() {
     bankLinkRepositoryProvider.overrideWithValue(bankLink),
     spacesRepositoryProvider.overrideWithValue(spaces),
     clockProvider.overrideWithValue(now),
+    transactionsRepositoryProvider.overrideWithValue(
+      emptyTransactionsRepository(),
+    ),
   ];
 
   group('AccountsPage', () {
