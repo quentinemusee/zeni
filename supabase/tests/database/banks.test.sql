@@ -446,7 +446,7 @@ select lives_ok(
 select results_eq(
   $$select kind::text, balance_cents, account_count
     from public.v_net_worth order by kind$$,
-  $$values ('savings', 123456::bigint, 1), ('investment', 1100000::bigint, 1)$$,
+  $$values ('investment', 1100000::bigint, 1), ('savings', 123456::bigint, 1)$$,
   'the net worth sums Alice''s accounts by kind'
 );
 
