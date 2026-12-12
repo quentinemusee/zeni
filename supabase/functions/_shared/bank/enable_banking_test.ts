@@ -168,6 +168,7 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
 
 Deno.test("toBankAccount falls back to a generic name", () => {
   assertEquals(toBankAccount({ uid: "u" }).name, "Account");
+  assertEquals(toBankAccount({ uid: "u", currency: "XXX" }).currency, "EUR");
   assertEquals(toBankAccount({ uid: "u", name: " ", details: "Details" }).name, "Details");
 });
 

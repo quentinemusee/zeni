@@ -8,7 +8,7 @@
  */
 
 import { importRsaPrivateKey, signJwt } from "./jwt.ts";
-import { guessAccountKind, maskIban, parseAmountToMinorUnits } from "./mapping.ts";
+import { guessAccountKind, knownCurrency, maskIban, parseAmountToMinorUnits } from "./mapping.ts";
 import {
   type Authorization,
   type Balance,
@@ -124,7 +124,8 @@ export function toBankAccount(account: EbAccount): BankAccount {
     name,
     kind: guessAccountKind(cashAccountType, product, account.name ?? null, account.details ?? null),
     ibanMasked: maskIban(account.account_id?.iban),
-    currency: account.currency ?? "EUR",
+    // Placeholder until the first balance gives the real currency.
+    currency: knownCurrency(account.currency) ?? "EUR",
     cashAccountType,
     product,
   };

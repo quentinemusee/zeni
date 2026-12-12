@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(57);
+select plan(59);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice links a bank, Bob has nothing.
@@ -184,6 +184,29 @@ select lives_ok(
   $$select public.bank_set_account_balance(
     current_setting('test.account')::uuid, 123456, 'CLBD', now())$$,
   'the balance of a synced account is recorded'
+);
+
+update public.accounts set currency = 'XXX'
+where id = current_setting('test.account')::uuid;
+
+select public.bank_set_account_balance(
+  current_setting('test.account')::uuid, 123456, 'CLBD', now(), 'XXX');
+
+select is(
+  (select currency from public.accounts
+   where id = current_setting('test.account')::uuid),
+  'XXX',
+  'an unknown balance currency leaves the account currency alone'
+);
+
+select public.bank_set_account_balance(
+  current_setting('test.account')::uuid, 123456, 'CLBD', now(), 'EUR');
+
+select is(
+  (select currency from public.accounts
+   where id = current_setting('test.account')::uuid),
+  'EUR',
+  'a known balance currency corrects the account currency'
 );
 
 select is(

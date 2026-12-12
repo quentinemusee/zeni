@@ -12,6 +12,15 @@ const CURRENCY_DIGITS: Record<string, number> = {
   TND: 3,
 };
 
+/**
+ * The ISO 4217 code, or null when the bank gave none or "XXX" (no currency):
+ * Boursorama reports its accounts in XXX while their balances are in euros.
+ */
+export function knownCurrency(code: string | null | undefined): string | null {
+  const upper = code?.trim().toUpperCase() ?? "";
+  return /^[A-Z]{3}$/.test(upper) && upper !== "XXX" ? upper : null;
+}
+
 export function currencyDigits(currency: string): number {
   return CURRENCY_DIGITS[currency] ?? 2;
 }

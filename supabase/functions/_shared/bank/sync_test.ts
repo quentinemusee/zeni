@@ -34,6 +34,7 @@ function tx(overrides: Partial<BankTransaction> = {}): BankTransaction {
 class FakeStore implements SyncStore {
   finished: Parameters<SyncStore["finishSync"]>[1][] = [];
   balances = new Map<string, number>();
+  currencies = new Map<string, string | null>();
   ingested: { accountId: string; since: string | null; count: number }[] = [];
   limitReached = false;
   lastBooked: string | null = null;
@@ -58,8 +59,9 @@ class FakeStore implements SyncStore {
   lastBookedAt() {
     return Promise.resolve(this.lastBooked);
   }
-  setBalance(accountId: string, balance: { cents: number }) {
+  setBalance(accountId: string, balance: { cents: number; currency: string | null }) {
     this.balances.set(accountId, balance.cents);
+    this.currencies.set(accountId, balance.currency);
     return Promise.resolve();
   }
   ingestTransactions(accountId: string, since: string | null, txs: StoredTransaction[]) {
@@ -111,6 +113,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
   );
   assertEquals(outcome, "ok");
   assertEquals(store.balances.get("acc-1"), 150000);
+  assertEquals(store.currencies.get("acc-1"), "EUR");
   assertEquals(store.balances.get("acc-2"), 800000);
   assertEquals(sinceSeen, [null, null]);
   assertEquals(store.ingested.map((entry) => entry.count), [2, 2]);

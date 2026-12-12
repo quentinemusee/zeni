@@ -2,6 +2,7 @@ import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 import {
   currencyDigits,
   guessAccountKind,
+  knownCurrency,
   maskIban,
   parseAmountToMinorUnits,
   pickBalance,
@@ -57,4 +58,13 @@ Deno.test("pickBalance prefers the booked balance", () => {
   assertEquals(pickBalance([balance("WEIRD"), balance("OTHR")])?.type, "OTHR");
   assertEquals(pickBalance([balance("WEIRD")])?.type, "WEIRD");
   assertEquals(pickBalance([]), null);
+});
+
+Deno.test("knownCurrency drops missing and XXX codes", () => {
+  assertEquals(knownCurrency("EUR"), "EUR");
+  assertEquals(knownCurrency(" usd "), "USD");
+  assertEquals(knownCurrency("XXX"), null);
+  assertEquals(knownCurrency("EURO"), null);
+  assertEquals(knownCurrency(null), null);
+  assertEquals(knownCurrency(undefined), null);
 });
