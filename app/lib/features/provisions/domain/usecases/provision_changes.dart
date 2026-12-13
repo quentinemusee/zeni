@@ -39,8 +39,7 @@ final class ProvisionChanges {
     required Money amount,
     required String? categoryId,
     required List<DueDate> dueDates,
-    required String? matchPattern,
-    required int tolerancePercent,
+    String? sourceTransactionId,
     String? provisionId,
   }) async {
     final trimmed = name.trim();
@@ -49,12 +48,9 @@ final class ProvisionChanges {
         trimmed.length > provisionNameMaxLength ||
         amount.cents <= 0 ||
         dueDates.isEmpty ||
-        months.length != dueDates.length ||
-        tolerancePercent < 0 ||
-        tolerancePercent > 100) {
+        months.length != dueDates.length) {
       return const Err(InvalidInputFailure());
     }
-    final pattern = matchPattern?.trim();
     return await _thenRefresh(
       _provisions.saveProvision(
         spaceId: spaceId,
@@ -62,8 +58,7 @@ final class ProvisionChanges {
         amount: amount,
         categoryId: categoryId,
         dueDates: [...dueDates]..sort(),
-        matchPattern: pattern == null || pattern.isEmpty ? null : pattern,
-        tolerancePercent: tolerancePercent,
+        sourceTransactionId: sourceTransactionId,
         provisionId: provisionId,
       ),
       spaceId,

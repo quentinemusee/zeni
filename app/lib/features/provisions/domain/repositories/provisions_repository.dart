@@ -26,15 +26,16 @@ abstract interface class ProvisionsRepository {
   /// Fetches everything of [spaceId], the provisions as of [month].
   Future<Result<void, Failure>> refresh(String spaceId, BudgetMonth month);
 
-  /// Creates a provision when [provisionId] is null, else updates it.
+  /// Creates a provision when [provisionId] is null, else updates it; a
+  /// [sourceTransactionId] gives its signature and pays the occurrence it
+  /// falls on.
   Future<Result<void, Failure>> saveProvision({
     required String spaceId,
     required String name,
     required Money amount,
     required String? categoryId,
     required List<DueDate> dueDates,
-    required String? matchPattern,
-    required int tolerancePercent,
+    String? sourceTransactionId,
     String? provisionId,
   });
 

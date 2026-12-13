@@ -74,8 +74,6 @@ class _ProvisionCard extends ConsumerWidget {
         amount: paid.paid,
         categoryId: provision.categoryId,
         dueDates: provision.dueDates,
-        matchPattern: provision.matchPattern,
-        tolerancePercent: provision.tolerancePercent,
       );
 
   @override

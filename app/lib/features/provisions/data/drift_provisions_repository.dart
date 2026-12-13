@@ -60,8 +60,7 @@ class DriftProvisionsRepository implements ProvisionsRepository {
     name: row.name,
     amount: _money(row.amountCents, row.currency),
     categoryId: row.categoryId,
-    matchPattern: row.matchPattern,
-    tolerancePercent: row.tolerancePercent,
+    signature: row.signature,
     dueDates: decodeDueDates(row.dueDates),
     share: _money(row.shareCents, row.currency),
     reserved: _money(row.reservedCents, row.currency),
@@ -165,8 +164,7 @@ class DriftProvisionsRepository implements ProvisionsRepository {
                     currency: dto.currency,
                     amountCents: dto.amountCents,
                     categoryId: Value(dto.categoryId),
-                    matchPattern: Value(dto.matchPattern),
-                    tolerancePercent: dto.matchTolerancePercent,
+                    signature: Value(dto.signature),
                     dueDates: encodeDueDates([
                       for (final date in dto.dueDates) DueDate.of(date),
                     ]),
@@ -227,8 +225,7 @@ class DriftProvisionsRepository implements ProvisionsRepository {
     required Money amount,
     required String? categoryId,
     required List<DueDate> dueDates,
-    required String? matchPattern,
-    required int tolerancePercent,
+    String? sourceTransactionId,
     String? provisionId,
   }) {
     final fields = <String, Object?>{
@@ -242,8 +239,7 @@ class DriftProvisionsRepository implements ProvisionsRepository {
             DateTime(2000, date.month, date.day),
           ),
       ],
-      'p_match_pattern': matchPattern,
-      'p_match_tolerance_percent': tolerancePercent,
+      'p_source_transaction_id': sourceTransactionId,
     };
     return guardRemote(
       () => provisionId == null

@@ -8,13 +8,26 @@ import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
+import 'package:zeni/features/provisions/domain/entities/provision_frequency.dart';
 import 'package:zeni/features/provisions/domain/usecases/provision_changes.dart';
+import 'package:zeni/features/provisions/presentation/past_payment_picker.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/category_picker.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
+
+/// The label of [frequency].
+String frequencyLabel(AppLocalizations l10n, ProvisionFrequency frequency) =>
+    switch (frequency) {
+      ProvisionFrequency.monthly => l10n.frequencyMonthly,
+      ProvisionFrequency.twoMonths => l10n.frequencyTwoMonths,
+      ProvisionFrequency.quarterly => l10n.frequencyQuarterly,
+      ProvisionFrequency.halfYearly => l10n.frequencyHalfYearly,
+      ProvisionFrequency.yearly => l10n.frequencyYearly,
+    };
 
 /// Creates a provision, or edits the one with [provisionId].
 class ProvisionPage extends ConsumerWidget {
@@ -59,10 +72,10 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   final _amount = TextEditingController();
-  late final TextEditingController _pattern;
-  late final TextEditingController _tolerance;
-  late List<DueDate> _dueDates;
+  late ProvisionFrequency _frequency;
+  DueDate? _anchor;
   String? _categoryId;
+  AccountTransaction? _source;
   bool _initialized = false;
 
   @override
@@ -70,12 +83,11 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
     super.initState();
     final provision = widget.provision;
     _name = TextEditingController(text: provision?.name);
-    _pattern = TextEditingController(text: provision?.matchPattern);
-    _tolerance = TextEditingController(
-      text:
-          '${provision?.tolerancePercent ?? Provision.defaultTolerancePercent}',
-    );
-    _dueDates = [...?provision?.dueDates];
+    final dueDates = provision?.dueDates ?? const <DueDate>[];
+    _frequency = ProvisionFrequency.of(dueDates) ?? ProvisionFrequency.yearly;
+    _anchor = dueDates.isEmpty
+        ? null
+        : dueDates.reduce((a, b) => b.day > a.day ? b : a);
     _categoryId = provision?.categoryId;
   }
 
@@ -84,35 +96,52 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
     super.didChangeDependencies();
     final provision = widget.provision;
     if (!_initialized && provision != null) {
-      _amount.text = provision.amount.toInputString(
-        decimalSeparator: decimalSeparatorOf(context),
-      );
+      _setAmount(provision.amount);
     }
     _initialized = true;
   }
+
+  void _setAmount(Money amount) => _amount.text = amount.toInputString(
+    decimalSeparator: decimalSeparatorOf(context),
+  );
 
   @override
   void dispose() {
     _name.dispose();
     _amount.dispose();
-    _pattern.dispose();
-    _tolerance.dispose();
     super.dispose();
   }
 
-  bool get _monthsDistinct =>
-      {for (final date in _dueDates) date.month}.length == _dueDates.length;
+  Future<void> _pickSource(String spaceId) async {
+    final picked = await pickPastPayment(context, spaceId);
+    if (picked == null || !mounted) return;
+    final category = ref.read(categoriesByIdProvider)[picked.categoryId];
+    setState(() {
+      _source = picked;
+      _anchor = DueDate.of(picked.bookedAt);
+      _setAmount(-picked.amount);
+      if (_name.text.trim().isEmpty) {
+        final label = (picked.counterparty ?? picked.rawLabel).trim();
+        _name.text = label.length > provisionNameMaxLength
+            ? label.substring(0, provisionNameMaxLength)
+            : label;
+      }
+      if (category != null && category.systemKind == null) {
+        _categoryId = category.id;
+      }
+    });
+  }
 
-  Future<void> _addDueDate() async {
+  Future<void> _pickDate() async {
     final now = ref.read(clockProvider);
+    final anchor = _anchor;
     final picked = await showDatePicker(
       context: context,
-      initialDate: now,
+      initialDate: anchor?.inYear(now.year) ?? now,
       firstDate: DateTime(now.year - 1),
       lastDate: DateTime(now.year + 2, 12, 31),
     );
-    if (picked == null) return;
-    setState(() => _dueDates = [..._dueDates, DueDate.of(picked)]..sort());
+    if (picked != null) setState(() => _anchor = DueDate.of(picked));
   }
 
   Future<void> _pickCategory(String spaceId) async {
@@ -131,9 +160,8 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false) ||
-        _dueDates.isEmpty ||
-        !_monthsDistinct) {
+    final anchor = _anchor;
+    if (!(_formKey.currentState?.validate() ?? false) || anchor == null) {
       return;
     }
     final saved = await ref
@@ -143,9 +171,8 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
           name: _name.text,
           amount: Money.tryParse(_amount.text, widget.currency)!,
           categoryId: _categoryId,
-          dueDates: _dueDates,
-          matchPattern: _pattern.text,
-          tolerancePercent: int.parse(_tolerance.text.trim()),
+          dueDates: _frequency.dueDates(anchor),
+          sourceTransactionId: _source?.id,
         );
     if (saved && mounted) Navigator.of(context).maybePop();
   }
@@ -167,10 +194,12 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final busy = ref.watch(provisionsControllerProvider).isLoading;
     final space = ref.watch(personalSpaceProvider).value;
     final category = ref.watch(categoriesByIdProvider)[_categoryId];
+    final source = _source;
+    final signature = widget.provision?.signature;
+    final anchor = _anchor;
 
     ref.listen(provisionsControllerProvider, (_, next) {
       if (next case AsyncError(:final Failure error)) {
@@ -195,6 +224,24 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: Text(
+                source != null
+                    ? '${source.counterparty ?? source.rawLabel} · '
+                          '${l10n.formatMoney(source.amount)}'
+                    : signature ?? l10n.provisionSourceNone,
+              ),
+              subtitle: Text(
+                source != null
+                    ? l10n.formatDate(source.bookedAt)
+                    : l10n.provisionSourceHelp,
+              ),
+              trailing: const Icon(Icons.search),
+              onTap: space == null ? null : () => _pickSource(space.id),
+            ),
+            const SizedBox(height: 8),
             TextFormField(
               controller: _name,
               decoration: InputDecoration(labelText: l10n.fieldName),
@@ -208,7 +255,32 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
               label: l10n.provisionAmount,
               currency: widget.currency,
             ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<ProvisionFrequency>(
+              initialValue: _frequency,
+              decoration: InputDecoration(labelText: l10n.provisionFrequency),
+              items: [
+                for (final frequency in ProvisionFrequency.values)
+                  DropdownMenuItem(
+                    value: frequency,
+                    child: Text(frequencyLabel(l10n, frequency)),
+                  ),
+              ],
+              onChanged: (value) =>
+                  setState(() => _frequency = value ?? _frequency),
+            ),
             const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_outlined),
+              title: Text(
+                anchor == null
+                    ? l10n.provisionChooseDate
+                    : l10n.formatDayOfYear(anchor.month, anchor.day),
+              ),
+              subtitle: Text(l10n.provisionDueDate),
+              onTap: _pickDate,
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CategoryAvatar(category: category),
@@ -227,57 +299,9 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
                     ),
               onTap: space == null ? null : () => _pickCategory(space.id),
             ),
-            const SizedBox(height: 8),
-            Text(l10n.provisionDueDates, style: theme.textTheme.titleSmall),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final date in _dueDates)
-                  InputChip(
-                    label: Text(l10n.formatDayOfYear(date.month, date.day)),
-                    onDeleted: () => setState(
-                      () => _dueDates = [..._dueDates]..remove(date),
-                    ),
-                  ),
-                ActionChip(
-                  avatar: const Icon(Icons.add),
-                  label: Text(l10n.provisionAddDueDate),
-                  onPressed: _addDueDate,
-                ),
-              ],
-            ),
-            if (!_monthsDistinct)
-              Text(
-                l10n.provisionOneDuePerMonth,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _pattern,
-              decoration: InputDecoration(
-                labelText: l10n.provisionPattern,
-                helperText: l10n.provisionPatternHelp,
-                helperMaxLines: 3,
-              ),
-              textCapitalization: TextCapitalization.characters,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _tolerance,
-              decoration: InputDecoration(labelText: l10n.provisionTolerance),
-              keyboardType: TextInputType.number,
-              validator: (value) {
-                final percent = int.tryParse((value ?? '').trim());
-                return percent == null || percent < 0 || percent > 100
-                    ? l10n.fieldInvalidPercent
-                    : null;
-              },
-            ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: busy || _dueDates.isEmpty || !_monthsDistinct
-                  ? null
-                  : _save,
+              onPressed: busy || anchor == null ? null : _save,
               child: Text(l10n.save),
             ),
           ],

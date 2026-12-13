@@ -46,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -84,6 +84,10 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(recurringSeriesTable);
         await migrator.createTable(balanceHeadersTable);
         await migrator.createTable(provisionLinksTable);
+      } else if (from < 8) {
+        // A cache: the provisions are fetched again.
+        await migrator.deleteTable(provisionsTable.actualTableName);
+        await migrator.createTable(provisionsTable);
       }
     },
   );

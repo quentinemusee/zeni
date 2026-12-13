@@ -39,8 +39,7 @@ void main() {
           'currency': 'EUR',
           'amount_cents': 120000,
           'category_id': 'c1',
-          'match_pattern': 'ASSURANCE',
-          'match_tolerance_percent': 10,
+          'signature': 'ASSURANCE',
           'due_dates': ['2000-06-15', '2000-12-15'],
           'share_cents': 20000,
           'reserved_cents': 100000,
@@ -57,7 +56,6 @@ void main() {
           'name': 'Tax',
           'currency': 'EUR',
           'amount_cents': 30000,
-          'match_tolerance_percent': 10,
           'due_dates': ['2000-10-15'],
           'share_cents': 0,
           'reserved_cents': 0,
@@ -159,8 +157,7 @@ void main() {
       amount: const Money.eur(30000),
       categoryId: null,
       dueDates: const [DueDate(2, 29)],
-      matchPattern: null,
-      tolerancePercent: 5,
+      sourceTransactionId: 't9',
       provisionId: id,
     );
 
@@ -175,7 +172,7 @@ void main() {
             ).captured.single
             as Map<String, Object?>;
     expect(fields['p_due_dates'], ['2000-02-29']);
-    expect(fields['p_match_tolerance_percent'], 5);
+    expect(fields['p_source_transaction_id'], 't9');
     verify(
       () => remote.updateProvision(
         provisionId: 'p2',

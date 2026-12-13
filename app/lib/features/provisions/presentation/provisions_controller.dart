@@ -47,8 +47,7 @@ class ProvisionsController extends _$ProvisionsController {
     required Money amount,
     required String? categoryId,
     required List<DueDate> dueDates,
-    required String? matchPattern,
-    required int tolerancePercent,
+    String? sourceTransactionId,
     String? provisionId,
   }) => _run(
     (spaceId, month) => ref
@@ -60,8 +59,7 @@ class ProvisionsController extends _$ProvisionsController {
           amount: amount,
           categoryId: categoryId,
           dueDates: dueDates,
-          matchPattern: matchPattern,
-          tolerancePercent: tolerancePercent,
+          sourceTransactionId: sourceTransactionId,
           provisionId: provisionId,
         ),
   );
