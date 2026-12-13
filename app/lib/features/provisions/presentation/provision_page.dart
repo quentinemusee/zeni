@@ -13,6 +13,7 @@ import 'package:zeni/features/provisions/domain/usecases/provision_changes.dart'
 import 'package:zeni/features/provisions/presentation/past_payment_picker.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -174,7 +175,10 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
           dueDates: _frequency.dueDates(anchor),
           sourceTransactionId: _source?.id,
         );
-    if (saved && mounted) Navigator.of(context).maybePop();
+    if (saved && mounted) {
+      notifyAgreement(context, ref);
+      Navigator.of(context).maybePop();
+    }
   }
 
   Future<void> _delete() async {
@@ -188,14 +192,17 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
     final deleted = await ref
         .read(provisionsControllerProvider.notifier)
         .delete(provision.id);
-    if (deleted && mounted) Navigator.of(context).maybePop();
+    if (deleted && mounted) {
+      notifyAgreement(context, ref);
+      Navigator.of(context).maybePop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(provisionsControllerProvider).isLoading;
-    final space = ref.watch(personalSpaceProvider).value;
+    final space = ref.watch(currentSpaceProvider).value;
     final category = ref.watch(categoriesByIdProvider)[_categoryId];
     final source = _source;
     final signature = widget.provision?.signature;

@@ -1,0 +1,380 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:zeni/core/config/app_config.dart';
+import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/budgets/presentation/amount_field.dart';
+import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
+import 'package:zeni/features/sharing/domain/entities/invitation.dart';
+import 'package:zeni/features/sharing/domain/entities/space_member.dart';
+import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/presentation/request_text.dart';
+import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
+import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/sharing/presentation/space_switcher.dart';
+import 'package:zeni/features/spaces/domain/entities/space.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
+
+/// Tells that a change of the current space waits for the other members,
+/// when it does.
+void notifyAgreement(BuildContext context, WidgetRef ref) {
+  final space = ref.read(currentSpaceProvider).value;
+  final me = ref.read(authUserIdProvider).value;
+  if (space == null || space.isPersonal || me == null) return;
+  final members = ref.read(spaceMembersProvider(space.id)).value ?? const [];
+  if (changeNeedsAgreement(members, me)) {
+    showMessage(context, context.l10n.agreementSent);
+  }
+}
+
+/// The current shared space: members, invitations, shared settings,
+/// requests and history.
+class SpacePage extends ConsumerWidget {
+  /// Creates the page.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final space = ref.watch(currentSpaceProvider).value;
+    final me = ref.watch(authUserIdProvider).value;
+    if (space == null || space.isPersonal || me == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final members = ref.watch(spaceMembersProvider(space.id)).value ?? const [];
+    final requests =
+        ref.watch(spaceRequestsProvider(space.id)).value ?? const [];
+    final categories = ref.watch(categoriesByIdProvider);
+    final busy = ref.watch(sharingControllerProvider).isLoading;
+    final controller = ref.read(sharingControllerProvider.notifier);
+    final mine = members.where((m) => m.userId == me).firstOrNull;
+    final names = {for (final m in members) m.userId: m.displayName};
+    final pending = [
+      for (final r in requests)
+        if (r.status == SpaceRequestStatus.pending) r,
+    ];
+    final history = [
+      for (final r in requests)
+        if (r.status != SpaceRequestStatus.pending) r,
+    ];
+    final combinedAsked = pending.any(
+      (r) => r.kind == SpaceRequestKind.combinedView,
+    );
+
+    ref.listen(sharingControllerProvider, (_, next) {
+      if (next case AsyncError(:final Failure error)) {
+        showFailure(context, error);
+      }
+    });
+
+    Widget requestTile(SpaceRequest request) {
+      final author = names[request.createdBy] ?? l10n.requestFormerMember;
+      return ListTile(
+        title: Text(requestText(l10n, request, categories)),
+        subtitle: Text(
+          l10n.requestBy(
+            author,
+            requestStatusLabel(l10n, request.status),
+            l10n.formatDate(request.createdAt),
+          ),
+        ),
+        trailing: Wrap(
+          spacing: 4,
+          children: [
+            if (request.awaits(me)) ...[
+              IconButton(
+                tooltip: l10n.requestRefuse,
+                icon: const Icon(Icons.close),
+                onPressed: busy
+                    ? null
+                    : () => controller.change(
+                        (s) => s.respond(request.id, accept: false),
+                      ),
+              ),
+              IconButton(
+                tooltip: l10n.requestAccept,
+                icon: const Icon(Icons.check),
+                onPressed: busy
+                    ? null
+                    : () => controller.change(
+                        (s) => s.respond(request.id, accept: true),
+                      ),
+              ),
+            ],
+            if (request.status == SpaceRequestStatus.pending &&
+                request.createdBy == me)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => controller.change((s) => s.cancel(request.id)),
+                child: Text(l10n.requestCancel),
+              ),
+            if (request.canRevert)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => controller.change((s) => s.revert(request.id)),
+                child: Text(l10n.requestUndo),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(spaceLabel(l10n, space)),
+        actions: [
+          IconButton(
+            tooltip: l10n.spaceRename,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final name = await askText(
+                context,
+                title: l10n.spaceRename,
+                label: l10n.spaceName,
+                initial: space.name,
+              );
+              if (name != null) await controller.rename(space.id, name);
+            },
+          ),
+        ],
+        bottom: busy
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
+      body: RefreshIndicator(
+        onRefresh: controller.refresh,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            _Header(l10n.spaceMembers),
+            for (final member in members)
+              ListTile(
+                leading: CircleAvatar(
+                  foregroundImage: member.avatarUrl == null
+                      ? null
+                      : NetworkImage(member.avatarUrl!),
+                  child: const Icon(Icons.person_outline),
+                ),
+                title: Text(
+                  member.userId == me
+                      ? l10n.spaceYou(member.displayName)
+                      : member.displayName,
+                ),
+                subtitle: member.isOwner ? Text(l10n.spaceOwner) : null,
+                trailing: member.trustAll
+                    ? Tooltip(
+                        message: l10n.spaceTrustAll,
+                        child: const Icon(Icons.verified_user_outlined),
+                      )
+                    : null,
+              ),
+            ListTile(
+              leading: const Icon(Icons.person_add_alt),
+              title: Text(l10n.spaceInvite),
+              onTap: busy ? null : () => _invite(context, ref, space),
+            ),
+            const Divider(),
+            SwitchListTile(
+              title: Text(l10n.spaceTrustAll),
+              subtitle: Text(l10n.spaceTrustAllHelp),
+              value: mine?.trustAll ?? false,
+              onChanged: busy || mine == null
+                  ? null
+                  : (trust) => controller.change(
+                      (s) => s.setTrustAll(space.id, trust: trust),
+                    ),
+            ),
+            SwitchListTile(
+              title: Text(l10n.spaceCombinedView),
+              subtitle: Text(
+                combinedAsked && !space.combinedView
+                    ? l10n.spaceCombinedViewWaiting
+                    : l10n.spaceCombinedViewHelp,
+              ),
+              value: space.combinedView || combinedAsked,
+              onChanged: busy
+                  ? null
+                  : (enabled) async {
+                      final done = await controller.change(
+                        (s) => s.setCombinedView(space.id, enabled: enabled),
+                      );
+                      if (done && enabled && context.mounted) {
+                        notifyAgreement(context, ref);
+                      }
+                    },
+            ),
+            ListTile(
+              title: Text(l10n.spaceExpenseMode),
+              subtitle: Text(expenseModeLabel(l10n, space.sharedExpenseMode)),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: busy ? null : () => _pickMode(context, ref, space),
+            ),
+            if (pending.isNotEmpty) ...[
+              const Divider(),
+              _Header(l10n.spacePending),
+              for (final request in pending) requestTile(request),
+            ],
+            const Divider(),
+            _Header(l10n.spaceHistory),
+            if (history.isEmpty) ListTile(title: Text(l10n.spaceHistoryEmpty)),
+            for (final request in history) requestTile(request),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: Text(l10n.spaceLeave),
+              onTap: busy
+                  ? null
+                  : () async {
+                      if (!await confirmDelete(
+                        context,
+                        l10n.spaceLeaveConfirm(spaceLabel(l10n, space)),
+                      )) {
+                        return;
+                      }
+                      final left = await controller.leave(space.id);
+                      if (left && context.mounted) {
+                        Navigator.of(context).maybePop();
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickMode(
+    BuildContext context,
+    WidgetRef ref,
+    Space space,
+  ) async {
+    final l10n = context.l10n;
+    final mode = await showDialog<SharedExpenseMode>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.spaceExpenseMode),
+        children: [
+          RadioGroup<SharedExpenseMode>(
+            groupValue: space.sharedExpenseMode,
+            onChanged: (mode) => Navigator.of(dialogContext).pop(mode),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final mode in SharedExpenseMode.values)
+                  RadioListTile<SharedExpenseMode>(
+                    value: mode,
+                    title: Text(expenseModeLabel(l10n, mode)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (mode == null || mode == space.sharedExpenseMode) return;
+    final done = await ref
+        .read(sharingControllerProvider.notifier)
+        .change((s) => s.setExpenseMode(space.id, mode));
+    if (done && context.mounted) notifyAgreement(context, ref);
+  }
+
+  Future<void> _invite(BuildContext context, WidgetRef ref, Space space) async {
+    final result = await ref
+        .read(sharingRepositoryProvider)
+        .createInvitation(space.id);
+    if (!context.mounted) return;
+    switch (result) {
+      case Err(:final failure):
+        showFailure(context, failure);
+      case Ok(:final value):
+        final link = invitationLink(value, dev: AppConfig.isDev).toString();
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => _InviteSheet(link: link),
+        );
+    }
+  }
+}
+
+class _Header extends StatelessWidget {
+  const new(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+  );
+}
+
+class _InviteSheet extends StatelessWidget {
+  const new({required this.link});
+
+  final String link;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.spaceInviteHelp, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ColoredBox(
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: QrImageView(data: link, size: 220),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SelectableText(link, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.copy),
+                  label: Text(l10n.spaceInviteCopy),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: link));
+                    if (context.mounted) {
+                      showMessage(context, l10n.spaceInviteCopied);
+                    }
+                  },
+                ),
+                FilledButton.icon(
+                  icon: const Icon(Icons.share),
+                  label: Text(l10n.spaceInviteShare),
+                  onPressed: () => unawaited(
+                    SharePlus.instance.share(ShareParams(text: link)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

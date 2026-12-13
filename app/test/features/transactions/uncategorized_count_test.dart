@@ -10,6 +10,8 @@ import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
+import '../../helpers/fakes.dart';
+
 AccountTransaction tx(String id, DateTime day, {String category = 'unc'}) =>
     AccountTransaction(
       id: id,
@@ -43,9 +45,10 @@ void main() {
   Future<ProviderContainer> container({bool spaceKnown = true}) async {
     final container = ProviderContainer(
       overrides: [
+        ...sharingOverrides(),
         transactionsProvider.overrideWith((ref) => Stream.value(transactions)),
         categoriesProvider.overrideWith((ref) => Stream.value(categories)),
-        personalSpaceProvider.overrideWith(
+        currentSpaceProvider.overrideWith(
           (ref) => spaceKnown
               ? Stream.value(const Space(id: 's1', kind: SpaceKind.personal))
               : const Stream.empty(),
@@ -56,7 +59,7 @@ void main() {
     addTearDown(container.dispose);
     container.listen(uncategorizedCountProvider, (_, _) {});
     if (spaceKnown) {
-      await container.read(personalSpaceProvider.future);
+      await container.read(currentSpaceProvider.future);
       await container.read(transactionsProvider.future);
       await container.read(categoriesProvider.future);
     }

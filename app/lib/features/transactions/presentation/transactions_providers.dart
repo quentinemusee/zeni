@@ -1,5 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
@@ -13,10 +15,32 @@ import 'package:zeni/features/transactions/domain/usecases/split_transaction.dar
 
 part 'transactions_providers.g.dart';
 
-/// The visible transactions, from the cache.
+/// The transactions the current space shows, from the cache: those of its
+/// accounts, and of the personal accounts its members show in full there.
 @riverpod
-Stream<List<AccountTransaction>> transactions(Ref ref) =>
-    ref.watch(transactionsRepositoryProvider).watchTransactions();
+Stream<List<AccountTransaction>> transactions(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  final visibilities =
+      ref.watch(accountVisibilitiesProvider).value ??
+      const <AccountVisibilityKey, AccountVisibility>{};
+  return ref
+      .watch(transactionsRepositoryProvider)
+      .watchTransactions()
+      .map(
+        (transactions) => [
+          if (space != null)
+            for (final transaction in transactions)
+              if (accountShownIn(
+                accountId: transaction.accountId,
+                accountSpaceId: transaction.spaceId,
+                spaceId: space.id,
+                visibilities: visibilities,
+                details: true,
+              ))
+                transaction,
+        ],
+      );
+}
 
 /// The categories of the user's spaces, from the cache.
 @riverpod
@@ -123,7 +147,7 @@ class TransactionPeriodOffset extends _$TransactionPeriodOffset {
 TransactionPeriod? shownTransactionPeriod(Ref ref) {
   final span = ref.watch(transactionPeriodSpanProvider);
   final current = ref.watch(currentBudgetMonthProvider);
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (span == null || current == null || space == null) return null;
   return TransactionPeriod.containing(
     current,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -42,9 +43,10 @@ class RulesPage extends ConsumerWidget {
     if (text == null || text.isEmpty || !context.mounted) return;
     final categoryId = await pickCategory(context, spaceId);
     if (categoryId == null) return;
-    await ref
+    final created = await ref
         .read(transactionsControllerProvider.notifier)
         .createRule(spaceId, text, categoryId);
+    if (created && context.mounted) notifyAgreement(context, ref);
   }
 
   Future<void> _delete(
@@ -69,17 +71,17 @@ class RulesPage extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed ?? false) {
-      await ref
-          .read(transactionsControllerProvider.notifier)
-          .deleteRule(rule.id);
-    }
+    if (!(confirmed ?? false)) return;
+    final deleted = await ref
+        .read(transactionsControllerProvider.notifier)
+        .deleteRule(rule.id);
+    if (deleted && context.mounted) notifyAgreement(context, ref);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final spaceId = ref.watch(personalSpaceProvider).value?.id;
+    final spaceId = ref.watch(currentSpaceProvider).value?.id;
     final rules = ref.watch(categorizationRulesProvider).value ?? [];
     final categories = ref.watch(categoriesByIdProvider);
     final busy = ref.watch(transactionsControllerProvider).isLoading;

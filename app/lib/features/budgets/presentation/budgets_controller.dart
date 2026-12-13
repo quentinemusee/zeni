@@ -17,7 +17,7 @@ class BudgetsController extends _$BudgetsController {
   FutureOr<void> build() {}
 
   ({String spaceId, BudgetMonth month})? get _target {
-    final space = ref.read(personalSpaceProvider).value;
+    final space = ref.read(currentSpaceProvider).value;
     final month = ref.read(shownBudgetMonthProvider);
     if (space == null || month == null) return null;
     return (spaceId: space.id, month: month);

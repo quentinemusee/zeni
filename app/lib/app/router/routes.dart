@@ -13,6 +13,8 @@ import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
+import 'package:zeni/features/sharing/presentation/join_page.dart';
+import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
 import 'package:zeni/features/transactions/presentation/categories_page.dart';
 import 'package:zeni/features/transactions/presentation/rules_page.dart';
@@ -47,6 +49,7 @@ class SignInRoute extends GoRouteData with $SignInRoute {
     TypedGoRoute<ProjectRoute>(path: 'project'),
     TypedGoRoute<ProvisionsRoute>(path: 'provisions'),
     TypedGoRoute<ProvisionRoute>(path: 'provision'),
+    TypedGoRoute<SpaceRoute>(path: 'space'),
     TypedGoRoute<TransactionsRoute>(
       path: 'transactions',
       routes: [
@@ -237,4 +240,36 @@ class DevBankReturnRoute extends GoRouteData with $DevBankReturnRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       BankReturnPage(code: code, state: this.state, error: error);
+}
+
+/// The current shared space.
+class SpaceRoute extends GoRouteData with $SpaceRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SpacePage();
+}
+
+/// The App Link of an invitation (prod flavor).
+@TypedGoRoute<InviteRoute>(path: '/invite')
+class InviteRoute extends GoRouteData with $InviteRoute {
+  const new({this.t});
+
+  /// The invitation token.
+  final String? t;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => JoinPage(token: t);
+}
+
+/// The App Link of an invitation (dev flavor).
+@TypedGoRoute<DevInviteRoute>(path: '/dev/invite')
+class DevInviteRoute extends GoRouteData with $DevInviteRoute {
+  const new({this.t});
+
+  /// The invitation token.
+  final String? t;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => JoinPage(token: t);
 }

@@ -153,7 +153,7 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(budgetsControllerProvider).isLoading;
-    final space = ref.watch(personalSpaceProvider).value;
+    final space = ref.watch(currentSpaceProvider).value;
     final accounts = [
       for (final account in ref.watch(accountsProvider).value ?? <Account>[])
         if (account.spaceId == space?.id &&

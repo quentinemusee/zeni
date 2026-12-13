@@ -22,7 +22,7 @@ class ProvisionsController extends _$ProvisionsController {
     Future<Result<void, Failure>> Function(String spaceId, BudgetMonth month)
     action,
   ) async {
-    final space = ref.read(personalSpaceProvider).value;
+    final space = ref.read(currentSpaceProvider).value;
     final month = ref.read(currentBudgetMonthProvider);
     if (space == null || month == null) return false;
     state = const AsyncLoading();

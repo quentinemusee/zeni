@@ -16,7 +16,7 @@ class BudgetMonthStartTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final space = ref.watch(personalSpaceProvider).value;
+    final space = ref.watch(currentSpaceProvider).value;
     final busy = ref.watch(budgetsControllerProvider).isLoading;
 
     ref.listen(budgetsControllerProvider, (_, next) {
