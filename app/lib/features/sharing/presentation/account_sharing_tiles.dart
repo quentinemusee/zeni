@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
-import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -17,6 +16,41 @@ String visibilityLabel(AppLocalizations l10n, AccountVisibility? level) =>
       AccountVisibility.balance => l10n.visibilityBalance,
       AccountVisibility.full => l10n.visibilityFull,
     };
+
+/// Asks what the members of [space] see of the personal account
+/// [accountId], [current] being the present level.
+Future<void> pickAccountVisibility(
+  BuildContext context,
+  WidgetRef ref,
+  String accountId,
+  Space space,
+  AccountVisibility? current,
+) async {
+  final l10n = context.l10n;
+  final levels = <AccountVisibility?>[null, ...AccountVisibility.values];
+  final picked = await showDialog<({AccountVisibility? level})>(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      title: Text(l10n.accountShownIn(spaceLabel(l10n, space))),
+      children: [
+        for (final level in levels)
+          ListTile(
+            leading: Icon(
+              level == current
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            title: Text(visibilityLabel(l10n, level)),
+            onTap: () => Navigator.of(dialogContext).pop((level: level)),
+          ),
+      ],
+    ),
+  );
+  if (picked == null || picked.level == current) return;
+  await ref
+      .read(sharingControllerProvider.notifier)
+      .setVisibility(accountId, space, picked.level);
+}
 
 /// The sharing actions on [account], for the account sheet: what each
 /// shared space sees of a personal account, and moving it to a space.
@@ -39,18 +73,15 @@ class AccountSharingTiles extends ConsumerWidget {
     final visibilities =
         ref.watch(accountVisibilitiesProvider).value ??
         const <AccountVisibilityKey, AccountVisibility>{};
-    final ownConnections = {
-      ...?ref.watch(bankConnectionsProvider).value?.map((c) => c.id),
-    };
     final shared = [
       for (final s in spaces)
         if (!s.isPersonal) s,
     ];
     final isMine = personal != null && account.spaceId == personal.id;
     final mySpaces = {for (final s in spaces) s.id};
-    final movable = account.connectionId == null
-        ? mySpaces.contains(account.spaceId)
-        : ownConnections.contains(account.connectionId);
+    // A bank account becomes common from the screen of the group.
+    final movable =
+        account.connectionId == null && mySpaces.contains(account.spaceId);
     final targets = [
       for (final s in spaces)
         if (s.id != account.spaceId) s,
@@ -72,9 +103,10 @@ class AccountSharingTiles extends ConsumerWidget {
               ),
               onTap: () async {
                 close();
-                await _pickVisibility(
+                await pickAccountVisibility(
                   context,
                   ref,
+                  account.id,
                   space,
                   visibilities[(accountId: account.id, spaceId: space.id)],
                 );
@@ -92,38 +124,6 @@ class AccountSharingTiles extends ConsumerWidget {
           ),
       ],
     );
-  }
-
-  Future<void> _pickVisibility(
-    BuildContext context,
-    WidgetRef ref,
-    Space space,
-    AccountVisibility? current,
-  ) async {
-    final l10n = context.l10n;
-    final levels = <AccountVisibility?>[null, ...AccountVisibility.values];
-    final picked = await showDialog<({AccountVisibility? level})>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.accountShownIn(spaceLabel(l10n, space))),
-        children: [
-          for (final level in levels)
-            ListTile(
-              leading: Icon(
-                level == current
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
-              title: Text(visibilityLabel(l10n, level)),
-              onTap: () => Navigator.of(dialogContext).pop((level: level)),
-            ),
-        ],
-      ),
-    );
-    if (picked == null || picked.level == current) return;
-    await ref
-        .read(sharingControllerProvider.notifier)
-        .setVisibility(account.id, space, picked.level);
   }
 
   Future<void> _pickSpace(

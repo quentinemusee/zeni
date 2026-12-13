@@ -336,5 +336,16 @@
   "visibilityBalance": "Solde",
   "visibilityFull": "Tout",
   "accountMove": "Déplacer vers un espace",
-  "accountMoveHelp": "Ses catégories choisies à la main restent quand l'espace a la même catégorie par défaut ; les autres y sont triées à nouveau."
+  "accountMoveHelp": "Ses catégories choisies à la main restent quand l'espace a la même catégorie par défaut ; les autres y sont triées à nouveau.",
+  "spaceAccounts": "Comptes du groupe",
+  "spaceAccountsHelp": "Activez vos comptes qui appartiennent aussi au groupe : ils deviennent des comptes communs. Un même compte importé par plusieurs membres n'apparaît qu'une fois. Touchez un compte perso pour choisir ce que le groupe en voit.",
+  "spaceAccountFeeders": "{count, plural, =1{Importé par 1 membre} other{Importé par {count} membres}}",
+  "spaceAccountManual": "Compte manuel",
+  "spaceAccountPersonal": "Perso, visible ici : {level}",
+  "spaceAccountUnshare": "Ne plus partager",
+  "spaceAccountUnshareConfirm": "Ne plus partager {name} ? Il reste dans le groupe tant qu'un autre membre l'importe, et votre banque le réimporte dans votre espace perso.",
+  "spaceAccountSameAs": "Même compte que…",
+  "spaceAccountSameAsQuestion": "{name} est-il le même compte qu'un compte déjà dans le groupe ? Sans IBAN, Zeni ne peut pas le savoir.",
+  "spaceAccountSameAsNo": "Non, un autre compte",
+  "spaceAccountMerged": "Déjà dans le groupe : réuni avec le compte commun, sans doublons"
 }

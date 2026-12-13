@@ -126,7 +126,41 @@ class SharingController extends _$SharingController {
     return result.isOk;
   }
 
-  /// Moves an account to [spaceId], then fetches the accounts again.
+  /// Marks a personal bank account as common in [spaceId]; returns the id of
+  /// the common account, null when it failed.
+  Future<String?> shareAccount(String accountId, String spaceId) async {
+    final result = await _run(
+      () =>
+          ref.read(sharingRepositoryProvider).shareAccount(accountId, spaceId),
+    );
+    if (result case Ok(:final value)) {
+      await refreshAll();
+      return value;
+    }
+    return null;
+  }
+
+  /// Says that the common account [accountId] is the same as [intoId].
+  Future<bool> mergeAccount(String accountId, String intoId) async {
+    final result = await _run(
+      () => ref
+          .read(sharingRepositoryProvider)
+          .mergeCommonAccount(accountId, intoId),
+    );
+    if (result.isOk) await refreshAll();
+    return result.isOk;
+  }
+
+  /// Stops the user's bank feeding the common account [accountId].
+  Future<bool> unshareAccount(String accountId) async {
+    final result = await _run(
+      () => ref.read(sharingRepositoryProvider).unshareAccount(accountId),
+    );
+    if (result.isOk) await refreshAll();
+    return result.isOk;
+  }
+
+  /// Moves a manual account to [spaceId], then fetches the accounts again.
   Future<bool> moveAccount(String accountId, String spaceId) async {
     final result = await _run(
       () => ref.read(sharingRepositoryProvider).moveAccount(accountId, spaceId),
