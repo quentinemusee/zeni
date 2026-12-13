@@ -12,8 +12,7 @@ class ProvisionsTable extends Table {
   TextColumn get currency => text()();
   IntColumn get amountCents => integer()();
   TextColumn get categoryId => text().nullable()();
-  TextColumn get matchPattern => text().nullable()();
-  IntColumn get tolerancePercent => integer()();
+  TextColumn get signature => text().nullable()();
 
   /// The due dates as `MM-DD`, comma separated, in calendar order.
   TextColumn get dueDates => text()();

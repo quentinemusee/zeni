@@ -87,7 +87,7 @@ void main() {
         ),
       );
       expect(provision.upcoming!.monthsLeft, 10);
-      expect(provision.tolerancePercent, Provision.defaultTolerancePercent);
+      expect(provision.signature, isNull);
     });
   });
 
@@ -142,8 +142,7 @@ void main() {
           amount: any(named: 'amount'),
           categoryId: any(named: 'categoryId'),
           dueDates: any(named: 'dueDates'),
-          matchPattern: any(named: 'matchPattern'),
-          tolerancePercent: any(named: 'tolerancePercent'),
+          sourceTransactionId: any(named: 'sourceTransactionId'),
           provisionId: any(named: 'provisionId'),
         ),
       ).thenAnswer((_) async => const Ok(null));
@@ -153,8 +152,7 @@ void main() {
       String name = ' Insurance ',
       int cents = 120000,
       List<DueDate> dueDates = const [DueDate(12, 15), DueDate(6, 15)],
-      String? pattern = ' assurance ',
-      int tolerance = 10,
+      String? source = 't1',
     }) => changes.save(
       spaceId: 's1',
       month: month,
@@ -162,8 +160,7 @@ void main() {
       amount: Money.eur(cents),
       categoryId: 'c1',
       dueDates: dueDates,
-      matchPattern: pattern,
-      tolerancePercent: tolerance,
+      sourceTransactionId: source,
     );
 
     test('saves a provision, then refreshes it and the budgets', () async {
@@ -175,28 +172,11 @@ void main() {
           amount: const Money.eur(120000),
           categoryId: 'c1',
           dueDates: const [DueDate(6, 15), DueDate(12, 15)],
-          matchPattern: 'assurance',
-          tolerancePercent: 10,
+          sourceTransactionId: 't1',
         ),
       ).called(1);
       verify(() => provisions.refresh('s1', month)).called(1);
       verify(() => budgets.refresh('s1', month)).called(1);
-    });
-
-    test('drops an empty pattern', () async {
-      await save(pattern: '  ');
-      await save(pattern: null);
-      verify(
-        () => provisions.saveProvision(
-          spaceId: any(named: 'spaceId'),
-          name: any(named: 'name'),
-          amount: any(named: 'amount'),
-          categoryId: any(named: 'categoryId'),
-          dueDates: any(named: 'dueDates'),
-          matchPattern: null,
-          tolerancePercent: any(named: 'tolerancePercent'),
-        ),
-      ).called(2);
     });
 
     test('refuses what the server would refuse', () async {
@@ -206,8 +186,6 @@ void main() {
         await save(cents: 0),
         await save(dueDates: const []),
         await save(dueDates: const [DueDate(3, 1), DueDate(3, 20)]),
-        await save(tolerance: -1),
-        await save(tolerance: 101),
       ];
       for (final result in refused) {
         expect(result.failureOrNull, isA<InvalidInputFailure>());

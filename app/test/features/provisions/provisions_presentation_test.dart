@@ -19,6 +19,7 @@ import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
+import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 
 import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
@@ -30,7 +31,7 @@ final _home = Provision(
   dueDates: const [DueDate(12, 15)],
   share: const Money.eur(10000),
   reserved: const Money.eur(110000),
-  matchPattern: 'ASSURANCE',
+  signature: 'ASSURANCE',
   upcoming: UpcomingOccurrence(
     dueOn: DateTime(2026, 12, 15),
     monthsLeft: 1,
@@ -84,18 +85,17 @@ void main() {
         amount: any(named: 'amount'),
         categoryId: any(named: 'categoryId'),
         dueDates: any(named: 'dueDates'),
-        matchPattern: any(named: 'matchPattern'),
-        tolerancePercent: any(named: 'tolerancePercent'),
+        sourceTransactionId: any(named: 'sourceTransactionId'),
         provisionId: any(named: 'provisionId'),
       ),
     ).thenAnswer((_) async => const Ok(null));
   });
 
-  List<Override> overrides() => [
+  List<Override> overrides([MockTransactionsRepository? transactions]) => [
     provisionsRepositoryProvider.overrideWithValue(provisions),
     budgetsRepositoryProvider.overrideWithValue(emptyBudgetsRepository()),
     transactionsRepositoryProvider.overrideWithValue(
-      emptyTransactionsRepository(),
+      transactions ?? emptyTransactionsRepository(),
     ),
     personalSpaceProvider.overrideWith(
       (ref) => Stream.value(const Space(id: 's1', kind: SpaceKind.personal)),
@@ -137,8 +137,6 @@ void main() {
         amount: const Money.eur(125000),
         categoryId: null,
         dueDates: const [DueDate(12, 15)],
-        matchPattern: 'ASSURANCE',
-        tolerancePercent: 10,
         provisionId: 'p1',
       ),
     ).called(1);
@@ -154,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('December 15'), findsOneWidget);
+    expect(find.text('Every year'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(1), '1300');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -164,42 +163,73 @@ void main() {
         amount: const Money.eur(130000),
         categoryId: null,
         dueDates: const [DueDate(12, 15)],
-        matchPattern: 'ASSURANCE',
-        tolerancePercent: 10,
         provisionId: 'p1',
       ),
     ).called(1);
   });
 
-  testWidgets('needs due dates in different months', (tester) async {
+  testWidgets('creates a quarterly provision from a past payment', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     addTearDown(tester.view.reset);
-    await tester.pumpApp(const ProvisionPage(), overrides: overrides());
+    final transactions = emptyTransactionsRepository();
+    when(transactions.watchTransactions).thenAnswer(
+      (_) => Stream.value([
+        AccountTransaction(
+          id: 't1',
+          accountId: 'a1',
+          spaceId: 's1',
+          bookedAt: DateTime(2026, 11, 3),
+          amount: const Money.eur(-4500),
+          rawLabel: 'PRLV WATER COMPANY',
+          normalizedLabel: 'WATER COMPANY',
+        ),
+        AccountTransaction(
+          id: 't2',
+          accountId: 'a1',
+          spaceId: 's1',
+          bookedAt: DateTime(2026, 11, 4),
+          amount: const Money.eur(-1200),
+          rawLabel: 'BAKERY',
+          normalizedLabel: 'BAKERY',
+        ),
+      ]),
+    );
+    await tester.pumpApp(
+      const ProvisionPage(),
+      overrides: overrides(transactions),
+    );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Tax');
-    await tester.enterText(find.byType(TextFormField).at(1), '300');
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.text('Add a due date'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('One due date per month at most'), findsOneWidget);
+    await tester.tap(find.text('Choose a past payment (optional)'));
+    await tester.pumpAndSettle();
+    expect(find.text('BAKERY'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'water');
+    await tester.pumpAndSettle();
+    expect(find.text('BAKERY'), findsNothing);
+    await tester.tap(find.text('PRLV WATER COMPANY'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Delete').first);
+    await tester.tap(find.text('Every year'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every quarter').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     verify(
       () => provisions.saveProvision(
         spaceId: 's1',
-        name: 'Tax',
-        amount: const Money.eur(30000),
+        name: 'PRLV WATER COMPANY',
+        amount: const Money.eur(4500),
         categoryId: null,
-        dueDates: const [DueDate(12, 10)],
-        matchPattern: null,
-        tolerancePercent: 10,
+        dueDates: const [
+          DueDate(2, 3),
+          DueDate(5, 3),
+          DueDate(8, 3),
+          DueDate(11, 3),
+        ],
+        sourceTransactionId: 't1',
       ),
     ).called(1);
   });

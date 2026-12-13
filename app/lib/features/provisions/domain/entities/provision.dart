@@ -60,14 +60,10 @@ final class Provision {
     required this.share,
     required this.reserved,
     this.categoryId,
-    this.matchPattern,
-    this.tolerancePercent = defaultTolerancePercent,
+    this.signature,
     this.upcoming,
     this.lastPaid,
   });
-
-  /// The tolerance proposed for a new provision.
-  static const defaultTolerancePercent = 10;
 
   /// The provision id.
   final String id;
@@ -84,11 +80,8 @@ final class Provision {
   /// The category its shares count in.
   final String? categoryId;
 
-  /// A label fragment that links a transaction automatically.
-  final String? matchPattern;
-
-  /// How far (in percent of [amount]) a linked transaction can be.
-  final int tolerancePercent;
+  /// The merchant signature whose transactions pay it automatically.
+  final String? signature;
 
   /// What it sets aside this month.
   final Money share;
