@@ -56,11 +56,13 @@ android {
             versionNameSuffix = "-dev"
             manifestPlaceholders["appName"] = "Zeni Dev"
             manifestPlaceholders["bankReturnPath"] = "/dev/bank/return"
+            manifestPlaceholders["invitePath"] = "/dev/invite"
         }
         create("prod") {
             dimension = "environment"
             manifestPlaceholders["appName"] = "Zeni"
             manifestPlaceholders["bankReturnPath"] = "/bank/return"
+            manifestPlaceholders["invitePath"] = "/invite"
         }
     }
 
