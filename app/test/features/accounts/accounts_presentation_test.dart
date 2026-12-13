@@ -132,8 +132,10 @@ void main() {
       expect(find.text('Reconnect'), findsOneWidget);
       expect(find.textContaining('Link valid until'), findsOneWidget);
       expect(find.textContaining('Updated'), findsOneWidget);
-      // Account and group header both show the expected balance.
-      expect(find.text('Upcoming: €1,400.00'), findsNWidgets(2));
+      // Account and group header both show the expected balance large,
+      // and the booked one next to it.
+      expect(find.text('€1,400.00'), findsNWidgets(2));
+      expect(find.text('Booked: €1,500.00'), findsNWidgets(2));
       verify(accounts.refresh).called(1);
     });
 
@@ -405,8 +407,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Total'), findsOneWidget);
-    expect(find.text(r'$9,500.00'), findsNothing);
-    expect(find.text('€9,500.00'), findsOneWidget);
+    expect(find.text(r'$9,400.00'), findsNothing);
+    // The total counts the expected balance; the booked one is beside it.
+    expect(find.text('€9,400.00'), findsOneWidget);
+    expect(find.text('Booked: €9,500.00'), findsOneWidget);
     expect(find.text('Investments'), findsOneWidget);
     expect(find.text('€0.00'), findsOneWidget);
     expect(find.textContaining('never count'), findsOneWidget);
