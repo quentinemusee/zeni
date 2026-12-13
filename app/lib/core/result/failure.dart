@@ -75,3 +75,10 @@ final class InvalidSplitFailure extends Failure {
   /// Creates an [InvalidSplitFailure].
   const new();
 }
+
+/// A value entered by the user is out of range (for example an amount that
+/// must be positive).
+final class InvalidInputFailure extends Failure {
+  /// Creates an [InvalidInputFailure].
+  const new();
+}

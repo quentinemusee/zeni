@@ -1,0 +1,64 @@
+import 'package:meta/meta.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
+import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
+import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
+
+/// Everything the home screen shows about a budget month of a space.
+@immutable
+final class BudgetOverview {
+  /// Creates an overview.
+  const new({
+    required this.spaceId,
+    required this.month,
+    required this.startsOn,
+    required this.endsOn,
+    this.summaries = const [],
+    this.budgets = const [],
+    this.goals = const [],
+  });
+
+  /// The space.
+  final String spaceId;
+
+  /// The budget month.
+  final BudgetMonth month;
+
+  /// Its first day.
+  final DateTime startsOn;
+
+  /// Its last day.
+  final DateTime endsOn;
+
+  /// Income, spending and savings, one per currency.
+  final List<MonthSummary> summaries;
+
+  /// The budgets active this month.
+  final List<BudgetProgress> budgets;
+
+  /// The monthly savings goal and the projects.
+  final List<SavingsGoalProgress> goals;
+
+  /// The budget of the month's total spending, if any.
+  BudgetProgress? get totalBudget =>
+      budgets.where((budget) => budget.isTotal).firstOrNull;
+
+  /// The budgets of categories.
+  List<BudgetProgress> get categoryBudgets => [
+    for (final budget in budgets)
+      if (!budget.isTotal) budget,
+  ];
+
+  /// The monthly savings goal, if any.
+  SavingsGoalProgress? get monthlyGoal =>
+      goals.where((goal) => !goal.isProject).firstOrNull;
+
+  /// The projects, soonest first.
+  List<SavingsGoalProgress> get projects => [
+    for (final goal in goals)
+      if (goal.isProject) goal,
+  ];
+
+  /// Whether there is no budget and no goal.
+  bool get hasNoTargets => budgets.isEmpty && goals.isEmpty;
+}
