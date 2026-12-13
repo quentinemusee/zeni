@@ -19,7 +19,10 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new is distinct from old then
+  -- normalized_label is generated after BEFORE triggers (null in new here);
+  -- it follows raw_label, which is compared.
+  if to_jsonb(new) - 'normalized_label' - 'version'
+     is distinct from to_jsonb(old) - 'normalized_label' - 'version' then
     new.version := nextval('private.transaction_version_seq');
   end if;
   return new;
