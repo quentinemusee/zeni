@@ -1,10 +1,13 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_day.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
 
@@ -79,20 +82,79 @@ class ToSortOnly extends _$ToSortOnly {
   void toggle() => state = !state;
 }
 
-/// The filtered transactions, by day.
+/// The span of the period shown; `null` shows every date.
+@riverpod
+class TransactionPeriodSpan extends _$TransactionPeriodSpan {
+  @override
+  PeriodSpan? build() => PeriodSpan.month;
+
+  /// Shows periods of [span] (every date when `null`), from the current one.
+  void set(PeriodSpan? span) {
+    state = span;
+    ref.read(transactionPeriodOffsetProvider.notifier).reset();
+  }
+}
+
+/// How many periods before (negative) the current one the list shows.
+@riverpod
+class TransactionPeriodOffset extends _$TransactionPeriodOffset {
+  @override
+  int build() => 0;
+
+  /// Moves [count] periods later (earlier when negative).
+  void move(int count) => state += count;
+
+  /// Back to the current period.
+  void reset() => state = 0;
+}
+
+/// The period shown; `null` for every date, or until the space is synced.
+@riverpod
+TransactionPeriod? shownTransactionPeriod(Ref ref) {
+  final span = ref.watch(transactionPeriodSpanProvider);
+  final current = ref.watch(currentBudgetMonthProvider);
+  final space = ref.watch(personalSpaceProvider).value;
+  if (span == null || current == null || space == null) return null;
+  return TransactionPeriod.containing(
+    current,
+    span,
+    startDay: space.budgetMonthStartDay,
+  ).shifted(ref.watch(transactionPeriodOffsetProvider));
+}
+
+/// The transactions passing the filter and the period, newest first.
+@riverpod
+List<AccountTransaction> transactionsInView(Ref ref) {
+  final filter = ref
+      .watch(transactionFilterStateProvider)
+      .copyWith(period: ref.watch(shownTransactionPeriodProvider));
+  final transactions = ref.watch(transactionsProvider).value ?? [];
+  return transactions.where(filter.matches).toList();
+}
+
+/// The transactions still to sort among the ones in view.
+@riverpod
+int toSortInViewCount(Ref ref) {
+  final ids = ref.watch(uncategorizedIdsProvider);
+  return ref
+      .watch(transactionsInViewProvider)
+      .where((t) => t.categoryId != null && t.categoryId == ids[t.spaceId])
+      .length;
+}
+
+/// The transactions in view, by day.
 @riverpod
 List<TransactionDay> transactionDays(Ref ref) {
-  final filter = ref.watch(transactionFilterStateProvider);
   final toSortOnly = ref.watch(toSortOnlyProvider);
   final ids = ref.watch(uncategorizedIdsProvider);
-  final transactions = ref.watch(transactionsProvider).value ?? [];
   return TransactionDay.group(
-    transactions.where(
-      (t) =>
-          filter.matches(t) &&
-          (!toSortOnly ||
-              (t.categoryId != null && t.categoryId == ids[t.spaceId])),
-    ),
+    ref
+        .watch(transactionsInViewProvider)
+        .where(
+          (t) =>
+              !toSortOnly ||
+              (t.categoryId != null && t.categoryId == ids[t.spaceId]),
+        ),
   );
 }
 

@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
@@ -10,6 +11,7 @@ import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_day.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
@@ -255,8 +257,11 @@ void main() {
         counterparty: 'Électricité de France',
         categoryId: 'u',
       );
-      expect(const TransactionFilter(accountId: 'a2').matches(tx), isFalse);
-      expect(const TransactionFilter(accountId: 'a1').matches(tx), isTrue);
+      expect(const TransactionFilter(accountIds: {'a2'}).matches(tx), isFalse);
+      expect(
+        const TransactionFilter(accountIds: {'a2', 'a1'}).matches(tx),
+        isTrue,
+      );
       expect(
         const TransactionFilter(uncategorizedId: 'x').matches(tx),
         isFalse,
@@ -268,6 +273,72 @@ void main() {
       expect(
         const TransactionFilter(query: 'gaz').matches(transaction('t2')),
         isFalse,
+      );
+    });
+  });
+
+  group('TransactionPeriod', () {
+    TransactionPeriod period(int year, int month, PeriodSpan span) =>
+        TransactionPeriod.containing(
+          BudgetMonth(year, month),
+          span,
+          startDay: 25,
+        );
+
+    test('aligns spans on the calendar', () {
+      expect(period(2026, 12, PeriodSpan.month).first, BudgetMonth(2026, 12));
+      expect(
+        period(2026, 12, PeriodSpan.twoMonths).first,
+        BudgetMonth(2026, 11),
+      );
+      expect(period(2026, 5, PeriodSpan.quarter).first, BudgetMonth(2026, 4));
+      expect(period(2026, 5, PeriodSpan.quarter).last, BudgetMonth(2026, 6));
+      expect(period(2026, 12, PeriodSpan.semester).first, BudgetMonth(2026, 7));
+      expect(period(2026, 12, PeriodSpan.year).last, BudgetMonth(2026, 12));
+    });
+
+    test('moves by whole periods across years', () {
+      final quarter = period(2026, 2, PeriodSpan.quarter);
+      expect(quarter.shifted(-1).first, BudgetMonth(2025, 10));
+      expect(quarter.shifted(4).first, BudgetMonth(2027, 1));
+      expect(quarter.shifted(0), quarter);
+      expect(quarter.shifted(0).hashCode, quarter.hashCode);
+      expect(quarter, isNot(period(2026, 2, PeriodSpan.month)));
+      expect(quarter.toString(), contains('quarter'));
+    });
+
+    test('holds the days of its budget months', () {
+      final december = period(2026, 12, PeriodSpan.month);
+      expect(december.containsDay(DateTime(2026, 12, 25)), isTrue);
+      expect(december.containsDay(DateTime(2027, 1, 24)), isTrue);
+      expect(december.containsDay(DateTime(2026, 12, 24)), isFalse);
+      expect(december.containsDay(DateTime(2027, 1, 25)), isFalse);
+      expect(december.contains(BudgetMonth(2026, 11)), isFalse);
+    });
+
+    test('filters transactions', () {
+      final december = period(2026, 12, PeriodSpan.month);
+      final filter = const TransactionFilter(query: 'cafe')
+          .copyWith(period: december);
+      expect(filter.query, 'cafe');
+      expect(
+        filter.matches(transaction('t1', bookedAt: DateTime(2026, 12, 26))),
+        isTrue,
+      );
+      expect(
+        filter.matches(transaction('t2', bookedAt: DateTime(2026, 12, 2))),
+        isFalse,
+      );
+      final everyDate = filter.copyWith(
+        period: null,
+        query: '',
+        accountIds: {'a1'},
+      );
+      expect(everyDate.period, isNull);
+      expect(everyDate.accountIds, {'a1'});
+      expect(
+        everyDate.matches(transaction('t3', bookedAt: DateTime(2020))),
+        isTrue,
       );
     });
   });

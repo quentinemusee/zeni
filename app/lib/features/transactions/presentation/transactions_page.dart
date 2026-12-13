@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
-import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_sheet.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
@@ -40,8 +42,8 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     final days = ref.watch(transactionDaysProvider);
     final filter = ref.watch(transactionFilterStateProvider);
     final toSortOnly = ref.watch(toSortOnlyProvider);
-    final toSort = ref.watch(uncategorizedCountProvider);
-    final accounts = ref.watch(accountsProvider).value ?? [];
+    final toSort = ref.watch(toSortInViewCountProvider);
+    final accounts = _syncedAccounts(ref.watch(accountsProvider).value);
     final empty = (ref.watch(transactionsProvider).value ?? []).isEmpty;
 
     ref.listen(transactionsControllerProvider, (_, next) {
@@ -66,7 +68,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(120),
+          preferredSize: const Size.fromHeight(168),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(
@@ -80,14 +82,9 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   ),
                   onChanged: (value) => ref
                       .read(transactionFilterStateProvider.notifier)
-                      .set(
-                        TransactionFilter(
-                          query: value,
-                          accountId: filter.accountId,
-                        ),
-                      ),
+                      .set(filter.copyWith(period: null, query: value)),
                 ),
-                const SizedBox(height: 8),
+                const _PeriodBar(),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -102,28 +99,17 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                             ref.read(toSortOnlyProvider.notifier).toggle(),
                       ),
                       const SizedBox(width: 8),
-                      DropdownButton<String?>(
-                        value: filter.accountId,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          DropdownMenuItem(
-                            child: Text(l10n.transactionsAllAccounts),
-                          ),
-                          for (final account in accounts)
-                            if (!account.isManual)
-                              DropdownMenuItem(
-                                value: account.id,
-                                child: Text(account.name),
-                              ),
-                        ],
-                        onChanged: (value) => ref
-                            .read(transactionFilterStateProvider.notifier)
-                            .set(
-                              TransactionFilter(
-                                query: filter.query,
-                                accountId: value,
-                              ),
-                            ),
+                      ActionChip(
+                        avatar: const Icon(Icons.account_balance_outlined),
+                        label: Text(
+                          _accountsLabel(l10n, filter.accountIds, accounts),
+                        ),
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          builder: (_) => const _AccountPicker(),
+                        ),
                       ),
                     ],
                   ),
@@ -176,6 +162,194 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             if (busy) const LinearProgressIndicator(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The accounts that have transactions: the synced ones.
+List<Account> _syncedAccounts(List<Account>? accounts) => [
+  for (final account in accounts ?? <Account>[])
+    if (!account.isManual) account,
+];
+
+String _accountsLabel(
+  AppLocalizations l10n,
+  Set<String> ids,
+  List<Account> accounts,
+) {
+  if (ids.isEmpty) return l10n.transactionsAllAccounts;
+  if (ids.length == 1) {
+    final account = accounts.where((a) => a.id == ids.first).firstOrNull;
+    if (account != null) return account.name;
+  }
+  return l10n.transactionsAccountsSelected(ids.length);
+}
+
+String _spanLabel(AppLocalizations l10n, PeriodSpan? span) => switch (span) {
+  null => l10n.transactionsPeriodAll,
+  PeriodSpan.month => l10n.transactionsPeriodMonth,
+  PeriodSpan.twoMonths => l10n.transactionsPeriodTwoMonths,
+  PeriodSpan.quarter => l10n.transactionsPeriodQuarter,
+  PeriodSpan.semester => l10n.transactionsPeriodSemester,
+  PeriodSpan.year => l10n.transactionsPeriodYear,
+};
+
+String _periodLabel(AppLocalizations l10n, TransactionPeriod? period) {
+  if (period == null) return l10n.transactionsPeriodAll;
+  String month(BudgetMonth month, {required bool withYear}) =>
+      (withYear
+              ? DateFormat.yMMMM(l10n.localeName)
+              : DateFormat.MMMM(l10n.localeName))
+          .format(month.key);
+  if (period.span == PeriodSpan.month) {
+    return month(period.first, withYear: true);
+  }
+  return l10n.transactionsPeriodRange(
+    month(period.first, withYear: period.first.year != period.last.year),
+    month(period.last, withYear: true),
+  );
+}
+
+/// The period shown, with arrows to move by whole periods and a menu to
+/// change its length.
+class _PeriodBar extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final span = ref.watch(transactionPeriodSpanProvider);
+    final offset = ref.watch(transactionPeriodOffsetProvider);
+    final period = ref.watch(shownTransactionPeriodProvider);
+    final move = ref.read(transactionPeriodOffsetProvider.notifier);
+    return Row(
+      children: [
+        IconButton(
+          tooltip: l10n.transactionsPeriodPrevious,
+          icon: const Icon(Icons.chevron_left),
+          onPressed: span == null ? null : () => move.move(-1),
+        ),
+        Expanded(
+          // A null value would read as a dismissed menu: wrap the choice.
+          child: PopupMenuButton<({PeriodSpan? span})>(
+            tooltip: l10n.transactionsPeriodSpan,
+            initialValue: (span: span),
+            onSelected: (choice) => ref
+                .read(transactionPeriodSpanProvider.notifier)
+                .set(choice.span),
+            itemBuilder: (context) => [
+              for (final choice in <PeriodSpan?>[...PeriodSpan.values, null])
+                PopupMenuItem(
+                  value: (span: choice),
+                  child: Text(_spanLabel(l10n, choice)),
+                ),
+            ],
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    _periodLabel(l10n, period),
+                    style: Theme.of(context).textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(Icons.arrow_drop_down),
+              ],
+            ),
+          ),
+        ),
+        if (offset != 0)
+          IconButton(
+            tooltip: l10n.transactionsPeriodCurrent,
+            icon: const Icon(Icons.today),
+            onPressed: move.reset,
+          ),
+        IconButton(
+          tooltip: l10n.transactionsPeriodNext,
+          icon: const Icon(Icons.chevron_right),
+          onPressed: span == null || offset >= 0 ? null : () => move.move(1),
+        ),
+      ],
+    );
+  }
+}
+
+/// Chooses the accounts shown, one by one or a whole bank at once.
+class _AccountPicker extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final accounts = _syncedAccounts(ref.watch(accountsProvider).value);
+    final filter = ref.watch(transactionFilterStateProvider);
+    final all = {for (final account in accounts) account.id};
+    // No choice means every account.
+    final chosen = filter.accountIds.isEmpty ? all : filter.accountIds;
+    void choose(Set<String> ids) => ref
+        .read(transactionFilterStateProvider.notifier)
+        .set(
+          filter.copyWith(
+            period: null,
+            accountIds: ids.isEmpty || ids.containsAll(all) ? {} : ids,
+          ),
+        );
+    final banks = <String, List<Account>>{};
+    for (final account in accounts) {
+      banks
+          .putIfAbsent(
+            account.institutionName ?? l10n.transactionsAccountsOtherBank,
+            () => [],
+          )
+          .add(account);
+    }
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(
+            title: Text(
+              l10n.transactionsAccountsTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            trailing: TextButton(
+              onPressed: filter.accountIds.isEmpty ? null : () => choose({}),
+              child: Text(l10n.transactionsAllAccounts),
+            ),
+          ),
+          for (final MapEntry(key: bank, value: members) in banks.entries) ...[
+            CheckboxListTile(
+              tristate: true,
+              title: Text(bank, style: Theme.of(context).textTheme.titleSmall),
+              value: members.every((a) => chosen.contains(a.id))
+                  ? true
+                  : members.any((a) => chosen.contains(a.id))
+                  ? null
+                  : false,
+              onChanged: (_) {
+                final ids = {for (final account in members) account.id};
+                choose(
+                  chosen.containsAll(ids)
+                      ? chosen.difference(ids)
+                      : chosen.union(ids),
+                );
+              },
+            ),
+            for (final account in members)
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                title: Text(account.name),
+                value: chosen.contains(account.id),
+                onChanged: (selected) => choose(
+                  selected ?? false
+                      ? chosen.union({account.id})
+                      : chosen.difference({account.id}),
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }
