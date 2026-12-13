@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(26);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has a current account, Bob a space of his own.
@@ -91,8 +91,7 @@ select set_config(
 
 select set_config('test.home', public.create_provision(
   current_setting('test.space')::uuid, 'Home insurance', 120000,
-  current_setting('test.insurance')::uuid, array['2026-12-15']::date[],
-  'assurance maison', 10
+  current_setting('test.insurance')::uuid, array['2026-12-15']::date[]
 )::text, true);
 
 select set_config('test.tax', public.create_provision(
@@ -162,9 +161,11 @@ select pg_temp.payload($$[
   {"fingerprint": "bread", "booked_at": "2026-12-11", "amount_cents": -3000,
    "raw_label": "BOULANGERIE"},
   {"fingerprint": "far", "booked_at": "2026-12-12", "amount_cents": -200000,
-   "raw_label": "ASSURANCE MAISON TRAVAUX"},
+   "raw_label": "GARAGE TRAVAUX"},
   {"fingerprint": "tax", "booked_at": "2026-11-05", "amount_cents": -30000,
-   "raw_label": "IMPOTS FONCIERS"}
+   "raw_label": "IMPOTS FONCIERS"},
+  {"fingerprint": "gift", "booked_at": "2026-11-28", "amount_cents": -20000,
+   "raw_label": "MAGASIN DE JOUETS"}
 ]$$::jsonb);
 set local role service_role;
 select public.bank_ingest_transactions(
@@ -175,6 +176,14 @@ reset role;
 select set_config('test.tx_home', pg_temp.tx('home')::text, true);
 select set_config('test.tx_tax', pg_temp.tx('tax')::text, true);
 select set_config('test.tx_bread', pg_temp.tx('bread')::text, true);
+select set_config('test.tx_gift', pg_temp.tx('gift')::text, true);
+
+-- The home insurance follows the signature of its payments.
+update public.provisions
+set signature = (select signature from public.transactions
+                 where fingerprint = 'home')
+where id = current_setting('test.home')::uuid;
+select private.match_provisions(current_setting('test.space')::uuid);
 
 set local role authenticated;
 
@@ -183,7 +192,7 @@ select is(
    where m.provision_id = current_setting('test.home')::uuid
      and m.kind = 'auto'),
   current_setting('test.tx_home')::uuid,
-  'the transaction matching the label and amount is linked'
+  'the transaction with the provision''s signature is linked'
 );
 
 select is(
@@ -256,6 +265,33 @@ select results_eq(
     order by m.kind$$,
   $$values (current_setting('test.tx_home')::uuid, 'rejected')$$,
   'an unlinked transaction is not linked again, and nothing else fits'
+);
+
+-- ---------------------------------------------------------------------------
+-- A provision made from a past transaction
+-- ---------------------------------------------------------------------------
+
+select set_config('test.gifts', public.create_provision(
+  current_setting('test.space')::uuid, 'Gifts', 20000, null,
+  array['2026-11-28']::date[], current_setting('test.tx_gift')::uuid
+)::text, true);
+
+select results_eq(
+  $$select p.signature = t.signature, p.starts_on
+    from public.provisions p, public.transactions t
+    where p.id = current_setting('test.gifts')::uuid
+      and t.id = current_setting('test.tx_gift')::uuid$$,
+  $$values (true, '2026-11-01'::date)$$,
+  'it follows the transaction''s signature from the transaction''s month'
+);
+
+select results_eq(
+  $$select last_transaction_id, last_paid_cents, last_shortfall_cents
+    from public.provision_progress(
+      current_setting('test.space')::uuid, '2026-11-01')
+    where provision_id = current_setting('test.gifts')::uuid$$,
+  $$values (current_setting('test.tx_gift')::uuid, 20000::bigint, 0::bigint)$$,
+  'the transaction pays the occurrence it falls on'
 );
 
 -- ---------------------------------------------------------------------------
