@@ -15,6 +15,7 @@ import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/balance_amount.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/accounts/presentation/open_consent.dart';
 
@@ -81,7 +82,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         icon: const Icon(Icons.add),
         label: Text(l10n.accountsAdd),
       ),
-      body: RefreshIndicator(
+      body: BankSyncRefreshIndicator(
         onRefresh: controller.sync,
         child: ListView(
           padding: const EdgeInsets.only(bottom: 96),

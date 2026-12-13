@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/result.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
@@ -106,13 +105,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                 title: Text(l10n.transactionsTitle),
                 subtitle: toSort == 0
                     ? null
-                    : BankSyncBlur(
-                        child: Text(l10n.transactionsToSort(toSort)),
-                      ),
+                    : Text(l10n.transactionsToSort(toSort)),
                 trailing: toSort == 0
                     ? const Icon(Icons.chevron_right)
                     : Badge(
-                        label: BankSyncBlur(child: Text('$toSort')),
+                        label: Text('$toSort'),
                         child: const Icon(Icons.chevron_right),
                       ),
                 onTap: () => const TransactionsRoute().go(context),
