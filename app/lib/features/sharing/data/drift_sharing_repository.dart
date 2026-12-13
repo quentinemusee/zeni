@@ -1,0 +1,275 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/sharing/data/sharing_remote_data_source.dart';
+import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/domain/entities/invitation.dart';
+import 'package:zeni/features/sharing/domain/entities/space_member.dart';
+import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
+import 'package:zeni/features/spaces/data/space_dto.dart';
+import 'package:zeni/features/spaces/domain/entities/space.dart';
+
+/// [SharingRepository] backed by the drift cache and Supabase.
+class DriftSharingRepository implements SharingRepository {
+  /// Creates the repository.
+  new(this._database, this._remote);
+
+  final AppDatabase _database;
+  final SharingRemoteDataSource _remote;
+
+  /// The Postgres name of [kind].
+  static String kindName(SpaceRequestKind kind) => switch (kind) {
+    SpaceRequestKind.combinedView => 'combined_view',
+    SpaceRequestKind.expenseMode => 'expense_mode',
+    SpaceRequestKind.budget => 'budget',
+    SpaceRequestKind.provision => 'provision',
+    SpaceRequestKind.rule => 'rule',
+  };
+
+  @override
+  Stream<List<SpaceMember>> watchMembers(String spaceId) =>
+      (_database.select(_database.spaceMembersTable)
+            ..where((row) => row.spaceId.equals(spaceId))
+            ..orderBy([(row) => OrderingTerm.asc(row.joinedAt)]))
+          .watch()
+          .map(
+            (rows) => [
+              for (final row in rows)
+                SpaceMember(
+                  userId: row.userId,
+                  displayName: row.displayName,
+                  avatarUrl: row.avatarUrl,
+                  isOwner: row.isOwner,
+                  trustAll: row.trustAll,
+                  joinedAt: row.joinedAt,
+                ),
+            ],
+          );
+
+  @override
+  Stream<List<SpaceRequest>> watchRequests(String spaceId) =>
+      (_database.select(_database.spaceRequestsTable)
+            ..where((row) => row.spaceId.equals(spaceId))
+            ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+          .watch()
+          .map((rows) => [for (final row in rows) _request(row)]);
+
+  SpaceRequest _request(SpaceRequestRow row) => SpaceRequest(
+    id: row.id,
+    spaceId: row.spaceId,
+    kind: SpaceRequestKind.values.firstWhere(
+      (kind) => kindName(kind) == row.kind,
+    ),
+    payload: jsonDecode(row.payload) as Map<String, Object?>,
+    previous: row.previous == null
+        ? null
+        : jsonDecode(row.previous!) as Map<String, Object?>,
+    status: SpaceRequestStatus.values.byName(row.status),
+    createdBy: row.createdBy,
+    decidedBy: row.decidedBy,
+    createdAt: row.createdAt,
+    votes: (jsonDecode(row.votes) as Map<String, Object?>).map(
+      (user, accepted) => MapEntry(user, accepted! as bool),
+    ),
+  );
+
+  @override
+  Stream<Map<AccountVisibilityKey, AccountVisibility>> watchVisibilities() =>
+      _database
+          .select(_database.accountVisibilitiesTable)
+          .watch()
+          .map(
+            (rows) => {
+              for (final row in rows)
+                (accountId: row.accountId, spaceId: row.spaceId):
+                    AccountVisibility.values.byName(row.level),
+            },
+          );
+
+  @override
+  Future<Result<void, Failure>> refresh(String spaceId) =>
+      guardRemote(() async {
+        final (members, requests, visibilities) = await (
+          _remote.fetchMembers(spaceId),
+          _remote.fetchRequests(spaceId),
+          _remote.fetchVisibilities(),
+        ).wait;
+        await _database.transaction(() async {
+          await (_database.delete(
+            _database.spaceMembersTable,
+          )..where((row) => row.spaceId.equals(spaceId))).go();
+          await (_database.delete(
+            _database.spaceRequestsTable,
+          )..where((row) => row.spaceId.equals(spaceId))).go();
+          await _database.delete(_database.accountVisibilitiesTable).go();
+          await _database.batch(
+            (batch) => batch
+              ..insertAll(_database.spaceMembersTable, [
+                for (final dto in members)
+                  SpaceMembersTableCompanion.insert(
+                    spaceId: spaceId,
+                    userId: dto.userId,
+                    displayName: dto.displayName,
+                    avatarUrl: Value(dto.avatarUrl),
+                    isOwner: dto.role == 'owner',
+                    trustAll: dto.trustAll,
+                    joinedAt: dto.joinedAt,
+                  ),
+              ])
+              ..insertAll(_database.spaceRequestsTable, [
+                for (final dto in requests)
+                  SpaceRequestsTableCompanion.insert(
+                    id: dto.id,
+                    spaceId: dto.spaceId,
+                    kind: dto.kind,
+                    payload: jsonEncode(dto.payload),
+                    previous: Value(
+                      dto.previous == null ? null : jsonEncode(dto.previous),
+                    ),
+                    status: dto.status,
+                    createdBy: Value(dto.createdBy),
+                    decidedBy: Value(dto.decidedBy),
+                    createdAt: dto.createdAt,
+                    votes: jsonEncode({
+                      for (final vote in dto.votes) vote.userId: vote.accepted,
+                    }),
+                  ),
+              ])
+              ..insertAll(_database.accountVisibilitiesTable, [
+                for (final dto in visibilities)
+                  AccountVisibilitiesTableCompanion.insert(
+                    accountId: dto.accountId,
+                    spaceId: dto.spaceId,
+                    level: dto.level,
+                  ),
+              ]),
+          );
+        });
+      });
+
+  @override
+  Future<Result<String, Failure>> createSharedSpace(String name) => guardRemote(
+    () => _remote.call<String>('create_shared_space', {'p_name': name}),
+  );
+
+  @override
+  Future<Result<void, Failure>> renameSpace(String spaceId, String name) =>
+      guardRemote(
+        () => _remote.call<void>('rename_space', {
+          'p_space_id': spaceId,
+          'p_name': name,
+        }),
+      );
+
+  @override
+  Future<Result<String, Failure>> createInvitation(String spaceId) =>
+      guardRemote(
+        () => _remote.call<String>('create_space_invitation', {
+          'p_space_id': spaceId,
+        }),
+      );
+
+  @override
+  Future<Result<InvitationPreview, Failure>> previewInvitation(String token) =>
+      guardRemote(() async {
+        final dto = await _remote.previewInvitation(token);
+        return InvitationPreview(
+          spaceId: dto.spaceId,
+          spaceName: dto.spaceName,
+          invitedBy: dto.invitedBy,
+          memberCount: dto.memberCount,
+          isMember: dto.isMember,
+        );
+      });
+
+  @override
+  Future<Result<String, Failure>> acceptInvitation(String token) => guardRemote(
+    () => _remote.call<String>('accept_space_invitation', {'p_token': token}),
+  );
+
+  @override
+  Future<Result<void, Failure>> leaveSpace(String spaceId) => guardRemote(
+    () => _remote.call<void>('leave_space', {'p_space_id': spaceId}),
+  );
+
+  @override
+  Future<Result<void, Failure>> setVisibility({
+    required String accountId,
+    required String spaceId,
+    required AccountVisibility? level,
+  }) => guardRemote(
+    () => _remote.call<void>('set_account_visibility', {
+      'p_account_id': accountId,
+      'p_space_id': spaceId,
+      'p_level': level?.name,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> moveAccount(String accountId, String spaceId) =>
+      guardRemote(
+        () => _remote.call<void>('move_account', {
+          'p_account_id': accountId,
+          'p_space_id': spaceId,
+        }),
+      );
+
+  @override
+  Future<Result<void, Failure>> setTrustAll(
+    String spaceId, {
+    required bool trust,
+  }) => guardRemote(
+    () => _remote.call<void>('set_trust_all', {
+      'p_space_id': spaceId,
+      'p_trust': trust,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> setCombinedView(
+    String spaceId, {
+    required bool enabled,
+  }) => guardRemote(
+    () => _remote.call<void>('set_combined_view', {
+      'p_space_id': spaceId,
+      'p_enabled': enabled,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> setExpenseMode(
+    String spaceId,
+    SharedExpenseMode mode,
+  ) => guardRemote(
+    () => _remote.call<void>('set_shared_expense_mode', {
+      'p_space_id': spaceId,
+      'p_mode': mode.dbName,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> respond(
+    String requestId, {
+    required bool accept,
+  }) => guardRemote(
+    () => _remote.call<void>('respond_to_request', {
+      'p_request_id': requestId,
+      'p_accept': accept,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> cancel(String requestId) => guardRemote(
+    () => _remote.call<void>('cancel_request', {'p_request_id': requestId}),
+  );
+
+  @override
+  Future<Result<void, Failure>> revert(String requestId) => guardRemote(
+    () => _remote.call<void>('revert_request', {'p_request_id': requestId}),
+  );
+}

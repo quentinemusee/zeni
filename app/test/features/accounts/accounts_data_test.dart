@@ -78,6 +78,7 @@ void main() {
         ],
         netWorth: [
           {
+            'space_id': 's1',
             'kind': 'checking',
             'currency': 'EUR',
             'balance_cents': 123456,
@@ -110,7 +111,7 @@ void main() {
         ),
       ]);
       expect(
-        await repository.watchNetWorth().first,
+        await repository.watchNetWorth('s1').first,
         isA<NetWorth>().having((n) => n.lines, 'lines', const [
           NetWorthLine(
             kind: AccountKind.checking,
@@ -125,7 +126,7 @@ void main() {
       expect((await repository.refresh()).isOk, isTrue);
       expect(await repository.watchAccounts().first, isEmpty);
       expect(await repository.watchConnections().first, isEmpty);
-      expect((await repository.watchNetWorth().first).isEmpty, isTrue);
+      expect((await repository.watchNetWorth('s1').first).isEmpty, isTrue);
     });
 
     test('turns server errors into failures', () async {

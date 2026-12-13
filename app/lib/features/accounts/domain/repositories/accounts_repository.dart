@@ -16,7 +16,7 @@ abstract interface class AccountsRepository {
   Stream<List<BankConnection>> watchConnections();
 
   /// Emits the cached net worth each time it changes.
-  Stream<NetWorth> watchNetWorth();
+  Stream<NetWorth> watchNetWorth(String spaceId);
 
   /// Fetches accounts, connections and net worth into the cache.
   Future<Result<void, Failure>> refresh();

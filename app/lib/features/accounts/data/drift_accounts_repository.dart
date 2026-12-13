@@ -33,10 +33,10 @@ class DriftAccountsRepository implements AccountsRepository {
           .map((rows) => [for (final row in rows) row.toEntity()]);
 
   @override
-  Stream<NetWorth> watchNetWorth() => _database
-      .select(_database.netWorthTable)
-      .watch()
-      .map(
+  Stream<NetWorth> watchNetWorth(String spaceId) =>
+      (_database.select(
+        _database.netWorthTable,
+      )..where((row) => row.spaceId.equals(spaceId))).watch().map(
         (rows) => NetWorth([
           for (final row in rows)
             NetWorthLine(
@@ -97,6 +97,7 @@ class DriftAccountsRepository implements AccountsRepository {
           ..insertAll(_database.netWorthTable, [
             for (final dto in netWorth)
               NetWorthTableCompanion.insert(
+                spaceId: dto.spaceId,
                 kind: dto.kind,
                 currency: dto.currency,
                 balanceCents: dto.balanceCents,

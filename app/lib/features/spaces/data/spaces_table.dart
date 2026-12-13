@@ -11,6 +11,10 @@ class SpacesTable extends Table {
   TextColumn get kind => textEnum<SpaceKind>()();
   TextColumn get name => text().nullable()();
   IntColumn get budgetMonthStartDay => integer()();
+  BoolColumn get combinedView => boolean().withDefault(const Constant(false))();
+  TextColumn get sharedExpenseMode => textEnum<SharedExpenseMode>().withDefault(
+    Constant(SharedExpenseMode.commonBalanced.name),
+  )();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

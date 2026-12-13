@@ -47,6 +47,7 @@ class NetWorthTable extends Table {
   @override
   String get tableName => 'net_worth';
 
+  TextColumn get spaceId => text()();
   TextColumn get kind => textEnum<AccountKind>()();
   TextColumn get currency => text()();
   IntColumn get balanceCents => integer()();
@@ -54,5 +55,5 @@ class NetWorthTable extends Table {
   IntColumn get expectedBalanceCents => integer().nullable()();
 
   @override
-  Set<Column<Object>> get primaryKey => {kind, currency};
+  Set<Column<Object>> get primaryKey => {spaceId, kind, currency};
 }
