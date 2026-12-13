@@ -97,7 +97,7 @@ void main() {
     transactionsRepositoryProvider.overrideWithValue(
       transactions ?? emptyTransactionsRepository(),
     ),
-    personalSpaceProvider.overrideWith(
+    currentSpaceProvider.overrideWith(
       (ref) => Stream.value(const Space(id: 's1', kind: SpaceKind.personal)),
     ),
     currentBudgetMonthProvider.overrideWithValue(BudgetMonth(2026, 12)),

@@ -12,7 +12,7 @@ part 'provisions_providers.g.dart';
 /// The cached provisions of the personal space.
 @riverpod
 Stream<List<Provision>> provisions(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return Stream.value(const []);
   return ref.watch(provisionsRepositoryProvider).watchProvisions(space.id);
 }
@@ -20,7 +20,7 @@ Stream<List<Provision>> provisions(Ref ref) {
 /// The cached recurring series of the personal space.
 @riverpod
 Stream<List<RecurringSeries>> recurringSeries(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return Stream.value(const []);
   return ref.watch(provisionsRepositoryProvider).watchRecurring(space.id);
 }
@@ -28,7 +28,7 @@ Stream<List<RecurringSeries>> recurringSeries(Ref ref) {
 /// The cached balance header of the personal space, one per currency.
 @riverpod
 Stream<List<BalanceHeader>> balanceHeader(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return Stream.value(const []);
   return ref.watch(provisionsRepositoryProvider).watchHeader(space.id);
 }
@@ -36,7 +36,7 @@ Stream<List<BalanceHeader>> balanceHeader(Ref ref) {
 /// The provision each linked transaction pays, by transaction id.
 @riverpod
 Stream<Map<String, String>> provisionLinks(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return Stream.value(const {});
   return ref.watch(provisionsRepositoryProvider).watchLinks(space.id);
 }

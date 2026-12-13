@@ -28,7 +28,7 @@ class BudgetMonthOffset extends _$BudgetMonthOffset {
 /// The budget month of the personal space today, `null` until synced.
 @riverpod
 BudgetMonth? currentBudgetMonth(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return null;
   return BudgetMonth.containing(
     ref.watch(clockProvider),
@@ -51,7 +51,7 @@ BudgetMonth? shownBudgetMonth(Ref ref) {
 /// The cached overview of the month shown in the personal space.
 @riverpod
 Stream<BudgetOverview?> budgetOverview(Ref ref) {
-  final space = ref.watch(personalSpaceProvider).value;
+  final space = ref.watch(currentSpaceProvider).value;
   final month = ref.watch(shownBudgetMonthProvider);
   if (space == null || month == null) return Stream.value(null);
   return ref.watch(budgetsRepositoryProvider).watchOverview(space.id, month);

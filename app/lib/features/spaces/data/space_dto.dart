@@ -11,11 +11,29 @@ abstract class SpaceDto with _$SpaceDto {
     required String id,
     required SpaceKind kind,
     required int budgetMonthStartDay,
+    @Default(false) bool combinedView,
+    @Default('common_balanced') String sharedExpenseMode,
     String? name,
   }) = _SpaceDto;
 
   factory fromJson(Map<String, Object?> json) => _$SpaceDtoFromJson(json);
 
   /// The columns to select.
-  static const columns = 'id, kind, name, budget_month_start_day';
+  static const columns =
+      'id, kind, name, budget_month_start_day, combined_view, '
+      'shared_expense_mode';
+}
+
+/// Converts [SharedExpenseMode] to and from its Postgres name.
+extension SharedExpenseModeCodec on SharedExpenseMode {
+  /// The Postgres enum value.
+  String get dbName => switch (this) {
+    SharedExpenseMode.commonBalanced => 'common_balanced',
+    SharedExpenseMode.commonUnbalanced => 'common_unbalanced',
+    SharedExpenseMode.ignore => 'ignore',
+  };
+
+  /// The mode named [name] in Postgres.
+  static SharedExpenseMode parse(String name) =>
+      SharedExpenseMode.values.firstWhere((mode) => mode.dbName == name);
 }

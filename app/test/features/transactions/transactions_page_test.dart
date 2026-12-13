@@ -61,7 +61,7 @@ void main() {
         ),
         transactionsProvider.overrideWith((ref) => Stream.value(transactions)),
         accountsProvider.overrideWith((ref) => Stream.value(accounts)),
-        personalSpaceProvider.overrideWith(
+        currentSpaceProvider.overrideWith(
           (ref) =>
               Stream.value(const Space(id: 's1', kind: SpaceKind.personal)),
         ),

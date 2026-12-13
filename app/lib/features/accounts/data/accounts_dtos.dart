@@ -56,6 +56,7 @@ abstract class BankConnectionDto with _$BankConnectionDto {
 @freezed
 abstract class NetWorthDto with _$NetWorthDto {
   const factory({
+    required String spaceId,
     required AccountKind kind,
     required String currency,
     required int balanceCents,
@@ -67,7 +68,8 @@ abstract class NetWorthDto with _$NetWorthDto {
 
   /// The columns to select.
   static const columns =
-      'kind, currency, balance_cents, account_count, expected_balance_cents';
+      'space_id, kind, currency, balance_cents, account_count, '
+      'expected_balance_cents';
 }
 
 /// A bank as returned by the `bank-institutions` function.

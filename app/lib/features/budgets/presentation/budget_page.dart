@@ -9,6 +9,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -111,7 +112,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
   }
 
   Future<void> _pickTarget() async {
-    final space = ref.read(personalSpaceProvider).value;
+    final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     final picked = await showModalBottomSheet<_Target>(
       context: context,
@@ -145,7 +146,10 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
           amount: Money.tryParse(_amount.text, widget.currency)!,
           rollover: _rollover,
         );
-    if (saved && mounted) Navigator.of(context).maybePop();
+    if (saved && mounted) {
+      notifyAgreement(context, ref);
+      Navigator.of(context).maybePop();
+    }
   }
 
   Future<void> _delete() async {
@@ -156,7 +160,10 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final deleted = await ref
         .read(budgetsControllerProvider.notifier)
         .deleteBudget(budget.budgetId);
-    if (deleted && mounted) Navigator.of(context).maybePop();
+    if (deleted && mounted) {
+      notifyAgreement(context, ref);
+      Navigator.of(context).maybePop();
+    }
   }
 
   @override

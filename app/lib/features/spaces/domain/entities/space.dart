@@ -5,8 +5,20 @@ enum SpaceKind {
   /// The user's own space, created at sign-up.
   personal,
 
-  /// A space shared by several members (milestone 6).
+  /// A space shared by several members.
   shared,
+}
+
+/// What a personal expense marked as common does in a shared space.
+enum SharedExpenseMode {
+  /// It counts in the common budget and creates a debt between members.
+  commonBalanced,
+
+  /// It counts in the common budget, without debt.
+  commonUnbalanced,
+
+  /// Only the common accounts feed the common budget.
+  ignore,
 }
 
 /// A space: everything (accounts, budgets, goals) belongs to one.
@@ -18,6 +30,8 @@ final class Space {
     required this.kind,
     this.name,
     this.budgetMonthStartDay = 1,
+    this.combinedView = false,
+    this.sharedExpenseMode = SharedExpenseMode.commonBalanced,
   });
 
   /// The space id.
@@ -33,6 +47,13 @@ final class Space {
   /// The day of the month on which the budget month starts.
   final int budgetMonthStartDay;
 
+  /// Whether every member agreed to add the accounts they show to the
+  /// space's balance.
+  final bool combinedView;
+
+  /// What a personal expense marked as common does.
+  final SharedExpenseMode sharedExpenseMode;
+
   /// Whether this is the user's personal space.
   bool get isPersonal => kind == SpaceKind.personal;
 
@@ -42,10 +63,19 @@ final class Space {
       other.id == id &&
       other.kind == kind &&
       other.name == name &&
-      other.budgetMonthStartDay == budgetMonthStartDay;
+      other.budgetMonthStartDay == budgetMonthStartDay &&
+      other.combinedView == combinedView &&
+      other.sharedExpenseMode == sharedExpenseMode;
 
   @override
-  int get hashCode => Object.hash(id, kind, name, budgetMonthStartDay);
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    name,
+    budgetMonthStartDay,
+    combinedView,
+    sharedExpenseMode,
+  );
 
   @override
   String toString() => 'Space($id, $kind, $name)';

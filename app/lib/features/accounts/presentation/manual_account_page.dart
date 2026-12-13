@@ -81,7 +81,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final space = ref.read(personalSpaceProvider).value;
+    final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     final currency = widget.account?.balance.currency ?? Currency.eur;
     final saved = await ref
@@ -102,7 +102,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     final l10n = context.l10n;
     final busy = ref.watch(accountsControllerProvider).isLoading;
     // Keeps the personal space loaded for _save.
-    ref.watch(personalSpaceProvider);
+    ref.watch(currentSpaceProvider);
     final currency = widget.account?.balance.currency ?? Currency.eur;
 
     ref.listen(accountsControllerProvider, (_, next) {

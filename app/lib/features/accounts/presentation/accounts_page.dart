@@ -18,6 +18,7 @@ import 'package:zeni/features/accounts/presentation/balance_amount.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/accounts/presentation/open_consent.dart';
+import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 
 /// The accounts, grouped by kind, with the bank links to renew.
 class AccountsPage extends ConsumerStatefulWidget {
@@ -219,6 +220,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 },
               ),
             ],
+            AccountSharingTiles(
+              account: account,
+              close: () => Navigator.of(sheetContext).pop(),
+            ),
             if (connection != null)
               ListTile(
                 leading: const Icon(Icons.link_off),

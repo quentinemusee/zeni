@@ -8,6 +8,7 @@ import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/budgets/data/budgets_tables.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/provisions/data/provisions_tables.dart';
+import 'package:zeni/features/sharing/data/sharing_tables.dart';
 import 'package:zeni/features/spaces/data/spaces_table.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/transactions/data/transactions_tables.dart';
@@ -38,6 +39,9 @@ part 'app_database.g.dart';
     RecurringSeriesTable,
     BalanceHeadersTable,
     ProvisionLinksTable,
+    SpaceMembersTable,
+    SpaceRequestsTable,
+    AccountVisibilitiesTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -46,7 +50,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -88,6 +92,16 @@ class AppDatabase extends _$AppDatabase {
         // A cache: the provisions are fetched again.
         await migrator.deleteTable(provisionsTable.actualTableName);
         await migrator.createTable(provisionsTable);
+      }
+      if (from < 9) {
+        // Caches: fetched again with their new columns.
+        await migrator.deleteTable(spacesTable.actualTableName);
+        await migrator.createTable(spacesTable);
+        await migrator.deleteTable(netWorthTable.actualTableName);
+        await migrator.createTable(netWorthTable);
+        await migrator.createTable(spaceMembersTable);
+        await migrator.createTable(spaceRequestsTable);
+        await migrator.createTable(accountVisibilitiesTable);
       }
     },
   );

@@ -3,6 +3,7 @@ import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/spaces/data/space_dto.dart';
 import 'package:zeni/features/spaces/data/spaces_remote_data_source.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
@@ -35,6 +36,10 @@ class DriftSpacesRepository implements SpacesRepository {
               kind: dto.kind,
               name: Value(dto.name),
               budgetMonthStartDay: dto.budgetMonthStartDay,
+              combinedView: Value(dto.combinedView),
+              sharedExpenseMode: Value(
+                SharedExpenseModeCodec.parse(dto.sharedExpenseMode),
+              ),
             ),
         ]),
       );
@@ -48,5 +53,7 @@ extension on SpaceRow {
     kind: kind,
     name: name,
     budgetMonthStartDay: budgetMonthStartDay,
+    combinedView: combinedView,
+    sharedExpenseMode: sharedExpenseMode,
   );
 }

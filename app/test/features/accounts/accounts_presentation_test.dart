@@ -84,7 +84,7 @@ void main() {
         ),
       ]),
     );
-    when(accounts.watchNetWorth).thenAnswer(
+    when(() => accounts.watchNetWorth(any())).thenAnswer(
       (_) => Stream.value(
         const NetWorth([
           NetWorthLine(
@@ -419,7 +419,7 @@ void main() {
   });
 
   testWidgets('NetWorthPage without accounts', (tester) async {
-    when(accounts.watchNetWorth)
+    when(() => accounts.watchNetWorth(any()))
         .thenAnswer((_) => Stream.value(const NetWorth([])));
     await tester.pumpApp(const NetWorthPage(), overrides: overrides());
     await tester.pumpAndSettle();
@@ -442,6 +442,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...sharingOverrides(),
             ...overrides(),
             authRepositoryProvider.overrideWithValue(auth),
             profileRepositoryProvider.overrideWithValue(profile),

@@ -20,7 +20,7 @@ class CategoriesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final spaceId = ref.watch(personalSpaceProvider).value?.id;
+    final spaceId = ref.watch(currentSpaceProvider).value?.id;
     final busy = ref.watch(transactionsControllerProvider).isLoading;
     final tree = CategoryTree(
       (ref.watch(categoriesProvider).value ?? []).where(

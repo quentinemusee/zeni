@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/result.dart';
@@ -11,6 +12,11 @@ import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
+import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
+import 'package:zeni/features/sharing/data/sharing_realtime.dart';
+import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
+import 'package:zeni/features/spaces/data/selected_space_store.dart';
+import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
@@ -75,3 +81,41 @@ void registerFallbacks() {
   registerFallbackValue(BudgetMonth(2026, 1));
   registerFallbackValue(DateTime(2026));
 }
+
+class MockSharingRepository extends Mock implements SharingRepository;
+
+/// A sharing repository with no member, request or visibility.
+MockSharingRepository emptySharingRepository() {
+  final repository = MockSharingRepository();
+  when(() => repository.watchMembers(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchRequests(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(repository.watchVisibilities).thenAnswer((_) => Stream.value(const {}));
+  when(() => repository.refresh(any())).thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
+/// No Realtime change ever comes.
+class FakeSharingRealtime implements SharingRealtime {
+  @override
+  Stream<void> changes() => const Stream.empty();
+}
+
+/// Remembers nothing.
+class FakeSelectedSpaceStore implements SelectedSpaceStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String spaceId) async {}
+}
+
+/// Sharing without a server: no member, request, visibility or change.
+List<Override> sharingOverrides([SharingRepository? sharing]) => [
+  sharingRepositoryProvider.overrideWithValue(
+    sharing ?? emptySharingRepository(),
+  ),
+  sharingRealtimeProvider.overrideWithValue(FakeSharingRealtime()),
+  selectedSpaceStoreProvider.overrideWithValue(FakeSelectedSpaceStore()),
+];
