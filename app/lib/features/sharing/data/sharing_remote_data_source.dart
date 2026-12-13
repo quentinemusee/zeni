@@ -39,6 +39,14 @@ class SharingRemoteDataSource {
     return rows.map(AccountVisibilityDto.fromJson).toList();
   }
 
+  /// The other sources of the common accounts of the user's spaces.
+  Future<List<AccountSourceDto>> fetchAccountSources() async {
+    final rows = await _client
+        .from('account_sources')
+        .select(AccountSourceDto.columns);
+    return rows.map(AccountSourceDto.fromJson).toList();
+  }
+
   /// The preview of the invitation with [token].
   Future<InvitationPreviewDto> previewInvitation(String token) async {
     final rows = await _client.rpc<List<dynamic>>(

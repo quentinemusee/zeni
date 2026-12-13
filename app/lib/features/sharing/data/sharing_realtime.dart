@@ -15,6 +15,7 @@ class SharingRealtime {
     'spaces',
     'space_members',
     'account_visibilities',
+    'account_sources',
     'space_requests',
     'space_request_votes',
   ];

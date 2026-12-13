@@ -1,6 +1,7 @@
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/domain/entities/common_account.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -17,7 +18,11 @@ abstract interface class SharingRepository {
   /// The levels at which accounts are shown in the user's shared spaces.
   Stream<Map<AccountVisibilityKey, AccountVisibility>> watchVisibilities();
 
-  /// Fetches the members and requests of [spaceId] and every visibility.
+  /// The other sources of the common accounts of the user's spaces.
+  Stream<List<AccountSource>> watchAccountSources();
+
+  /// Fetches the members and requests of [spaceId], every visibility and
+  /// every account source.
   Future<Result<void, Failure>> refresh(String spaceId);
 
   /// Creates a shared space; returns its id.
@@ -45,8 +50,24 @@ abstract interface class SharingRepository {
     required AccountVisibility? level,
   });
 
-  /// Moves an account to [spaceId].
+  /// Moves a manual account to [spaceId].
   Future<Result<void, Failure>> moveAccount(String accountId, String spaceId);
+
+  /// Marks a personal bank account as common in [spaceId]; returns the id of
+  /// the common account, another one when it was the same account.
+  Future<Result<String, Failure>> shareAccount(
+    String accountId,
+    String spaceId,
+  );
+
+  /// Says that the common account [accountId] is the same as [intoId].
+  Future<Result<void, Failure>> mergeCommonAccount(
+    String accountId,
+    String intoId,
+  );
+
+  /// Stops the user's bank feeding the common account [accountId].
+  Future<Result<void, Failure>> unshareAccount(String accountId);
 
   /// Trusts all the changes of the other members of [spaceId], or stops.
   Future<Result<void, Failure>> setTrustAll(

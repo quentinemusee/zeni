@@ -92,6 +92,8 @@ MockSharingRepository emptySharingRepository() {
   when(() => repository.watchRequests(any()))
       .thenAnswer((_) => Stream.value(const []));
   when(repository.watchVisibilities).thenAnswer((_) => Stream.value(const {}));
+  when(repository.watchAccountSources)
+      .thenAnswer((_) => Stream.value(const []));
   when(() => repository.refresh(any())).thenAnswer((_) async => const Ok(null));
   return repository;
 }

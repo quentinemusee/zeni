@@ -71,6 +71,19 @@ abstract class AccountVisibilityDto with _$AccountVisibilityDto {
   static const columns = 'account_id, space_id, level';
 }
 
+/// A `public.account_sources` row (the columns members may read).
+@freezed
+abstract class AccountSourceDto with _$AccountSourceDto {
+  const factory({required String accountId, required String ownerId}) =
+      _AccountSourceDto;
+
+  factory fromJson(Map<String, Object?> json) =>
+      _$AccountSourceDtoFromJson(json);
+
+  /// The columns to select.
+  static const columns = 'account_id, owner_id';
+}
+
 /// A `public.invitation_preview` row.
 @freezed
 abstract class InvitationPreviewDto with _$InvitationPreviewDto {
