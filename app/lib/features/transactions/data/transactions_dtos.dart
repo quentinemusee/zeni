@@ -20,6 +20,7 @@ abstract class TransactionDto with _$TransactionDto {
     required String status,
     required int splitCount,
     required bool manuallyCategorized,
+    required int version,
     String? counterparty,
     String? transferPairId,
     String? categoryId,
@@ -31,7 +32,7 @@ abstract class TransactionDto with _$TransactionDto {
   static const columns =
       'id, account_id, space_id, booked_at, amount_cents, currency, '
       'raw_label, normalized_label, counterparty, status, transfer_pair_id, '
-      'split_count, category_id, manually_categorized';
+      'split_count, category_id, manually_categorized, version';
 }
 
 /// A `public.transaction_splits` row as returned by Supabase.

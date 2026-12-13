@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zeni/features/transactions/data/transactions_dtos.dart';
 
@@ -25,16 +27,67 @@ class TransactionsRemoteDataSource {
     }
   }
 
-  /// The visible transactions.
-  Future<List<TransactionDto>> fetchTransactions() async => (await _all(
+  /// Ids per request when fetching rows by id (keeps the URL short).
+  static const idsPerRequest = 100;
+
+  /// The version of every visible transaction, by id
+  /// (see `public.transaction_versions`).
+  Future<Map<String, int>> fetchTransactionVersions() async {
+    final data = await _client.rpc<List<dynamic>>('transaction_versions');
+    return {
+      for (final pair in data.cast<List<dynamic>>())
+        pair[0] as String: (pair[1] as num).toInt(),
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> _byIds(
+    String table,
+    String columns,
+    String column,
+    List<String> ids,
+  ) async {
+    final pages = await Future.wait([
+      for (var from = 0; from < ids.length; from += idsPerRequest)
+        _client
+            .from(table)
+            .select(columns)
+            .inFilter(
+              column,
+              ids.sublist(from, min(from + idsPerRequest, ids.length)),
+            ),
+    ]);
+    return [for (final page in pages) ...page];
+  }
+
+  /// Every visible transaction.
+  Future<List<TransactionDto>> fetchAllTransactions() async => (await _all(
     'v_transactions',
     TransactionDto.columns,
   )).map(TransactionDto.fromJson).toList();
 
-  /// The visible splits.
-  Future<List<TransactionSplitDto>> fetchSplits() async => (await _all(
+  /// Every visible split.
+  Future<List<TransactionSplitDto>> fetchAllSplits() async => (await _all(
     'transaction_splits',
     TransactionSplitDto.columns,
+  )).map(TransactionSplitDto.fromJson).toList();
+
+  /// The visible transactions among [ids].
+  Future<List<TransactionDto>> fetchTransactions(List<String> ids) async =>
+      (await _byIds(
+        'v_transactions',
+        TransactionDto.columns,
+        'id',
+        ids,
+      )).map(TransactionDto.fromJson).toList();
+
+  /// The visible splits of the transactions [transactionIds].
+  Future<List<TransactionSplitDto>> fetchSplits(
+    List<String> transactionIds,
+  ) async => (await _byIds(
+    'transaction_splits',
+    TransactionSplitDto.columns,
+    'transaction_id',
+    transactionIds,
   )).map(TransactionSplitDto.fromJson).toList();
 
   /// The categories of the user's spaces.
