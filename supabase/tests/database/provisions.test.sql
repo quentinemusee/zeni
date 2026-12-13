@@ -144,7 +144,7 @@ select results_eq(
 );
 
 select is(
-  (select sum(share_cents) from public.provision_shares(
+  (select sum(share_cents)::bigint from public.provision_shares(
      current_setting('test.space')::uuid, '2027-01-01')
    where provision_id = current_setting('test.home')::uuid),
   10000::bigint,
