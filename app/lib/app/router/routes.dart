@@ -7,6 +7,9 @@ import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
 import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
+import 'package:zeni/features/budgets/presentation/budget_page.dart';
+import 'package:zeni/features/budgets/presentation/project_page.dart';
+import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
 import 'package:zeni/features/transactions/presentation/categories_page.dart';
@@ -37,6 +40,9 @@ class SignInRoute extends GoRouteData with $SignInRoute {
       ],
     ),
     TypedGoRoute<NetWorthRoute>(path: 'net-worth'),
+    TypedGoRoute<BudgetRoute>(path: 'budget'),
+    TypedGoRoute<SavingsGoalRoute>(path: 'savings-goal'),
+    TypedGoRoute<ProjectRoute>(path: 'project'),
     TypedGoRoute<TransactionsRoute>(
       path: 'transactions',
       routes: [
@@ -110,6 +116,37 @@ class NetWorthRoute extends GoRouteData with $NetWorthRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const NetWorthPage();
+}
+
+/// Creates a budget, or edits the one with [id].
+class BudgetRoute extends GoRouteData with $BudgetRoute {
+  const new({this.id});
+
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BudgetPage(budgetId: id);
+}
+
+/// Sets the monthly savings goal.
+class SavingsGoalRoute extends GoRouteData with $SavingsGoalRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SavingsGoalPage();
+}
+
+/// Creates a project, or edits the one with [id].
+class ProjectRoute extends GoRouteData with $ProjectRoute {
+  const new({this.id});
+
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ProjectPage(projectId: id);
 }
 
 class TransactionsRoute extends GoRouteData with $TransactionsRoute {

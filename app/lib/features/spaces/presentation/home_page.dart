@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/budgets/presentation/budget_overview_section.dart';
+import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
@@ -26,9 +31,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _sync() async {
     final result = await ref.read(syncUserDataProvider)();
-    // The transactions feed the "to sort" counter; their failure shows on
-    // the transactions screen.
+    // The transactions feed the "to sort" counter and the budget names;
+    // their failure shows on the transactions screen.
     await ref.read(transactionsRepositoryProvider).refresh();
+    // A budget failure shows through the controller's state.
+    if (mounted) await ref.read(budgetsControllerProvider.notifier).refresh();
     if (!mounted) return;
     if (result case Err(:final failure)) {
       final l10n = context.l10n;
@@ -50,6 +57,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     final profile = ref.watch(currentProfileProvider).value;
     final space = ref.watch(personalSpaceProvider).value;
     final toSort = ref.watch(uncategorizedCountProvider);
+
+    // Keeps the budget actions alive while the home screen is shown; a
+    // network failure already shows through the sync above.
+    ref.watch(budgetsControllerProvider);
+
+    // Fetch each month shown (another month, or a new start day).
+    ref.listen(shownBudgetMonthProvider, (previous, next) {
+      if (next != null && next != previous) {
+        unawaited(ref.read(budgetsControllerProvider.notifier).refresh());
+      }
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -90,7 +108,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ],
               ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
+            const BudgetOverviewSection(),
+            const SizedBox(height: 24),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.account_balance_wallet_outlined),
@@ -122,12 +142,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => const NetWorthRoute().go(context),
               ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              l10n.homeEmptyState,
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
             ),
           ],
         ),

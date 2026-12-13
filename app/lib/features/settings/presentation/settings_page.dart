@@ -6,6 +6,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/budgets/presentation/budget_month_start_tile.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -58,6 +59,17 @@ class SettingsPage extends ConsumerWidget {
               ],
             ),
           ),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.settingsBudget,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          const BudgetMonthStartTile(),
           const Divider(height: 32),
           ListTile(
             leading: const Icon(Icons.logout),

@@ -26,6 +26,7 @@ import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
 import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
+import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 
@@ -112,6 +113,7 @@ void main() {
     transactionsRepositoryProvider.overrideWithValue(
       emptyTransactionsRepository(),
     ),
+    budgetsRepositoryProvider.overrideWithValue(emptyBudgetsRepository()),
   ];
 
   group('AccountsPage', () {

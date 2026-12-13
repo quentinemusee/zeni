@@ -8,6 +8,8 @@ import 'package:zeni/features/accounts/domain/repositories/bank_link_repository.
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
@@ -33,10 +35,24 @@ MockTransactionsRepository emptyTransactionsRepository() {
   return repository;
 }
 
+class MockBudgetsRepository extends Mock implements BudgetsRepository;
+
+/// A budgets repository with no budget: every month is empty.
+MockBudgetsRepository emptyBudgetsRepository() {
+  final repository = MockBudgetsRepository();
+  when(() => repository.watchOverview(any(), any()))
+      .thenAnswer((_) => Stream.value(null));
+  when(() => repository.refresh(any(), any()))
+      .thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
 /// Registers fallback values for `any()` matchers.
 void registerFallbacks() {
   registerFallbackValue(AppLanguage.system);
   registerFallbackValue(AccountKind.checking);
   registerFallbackValue(const Money.eur(0));
   registerFallbackValue(const Institution(name: 'x', country: 'FR'));
+  registerFallbackValue(BudgetMonth(2026, 1));
+  registerFallbackValue(DateTime(2026));
 }
