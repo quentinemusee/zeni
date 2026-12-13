@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice and Carol bank at Mock Bank, Bob at Other Bank, whose
@@ -297,6 +297,85 @@ select is(
   pg_temp.tx_cat('b2'),
   pg_temp.cat('22222222-2222-2222-2222-222222222222', 'sport'),
   'sync keeps the shared defaults'
+);
+
+-- ---------------------------------------------------------------------------
+-- On a tie, the category that reached it first keeps the default
+-- ---------------------------------------------------------------------------
+
+insert into auth.users (id, email, raw_user_meta_data)
+values ('77777777-7777-7777-7777-777777777777', 'dave@example.com', '{}');
+
+insert into public.bank_connections
+  (id, owner_id, provider, institution_name, institution_country,
+   consent_expires_at)
+values
+  ('88888888-8888-8888-8888-888888888888',
+   '77777777-7777-7777-7777-777777777777', 'enable_banking', 'Mock Bank',
+   'FR', now() + interval '180 days');
+
+insert into public.accounts
+  (id, owner_space_id, connection_id, provider_account_ref, kind, name,
+   currency, is_card)
+values
+  ('a0000000-0000-0000-0000-000000000004',
+   pg_temp.space('77777777-7777-7777-7777-777777777777'),
+   '88888888-8888-8888-8888-888888888888', 'ref-4', 'checking', 'Dave',
+   'EUR', false);
+
+set local role service_role;
+select public.bank_ingest_transactions(
+  'a0000000-0000-0000-0000-000000000004', null,
+  $$[{"fingerprint": "d1", "booked_at": "2026-11-04", "amount_cents": -555,
+      "currency": "EUR", "raw_label": "CARTE 04/11 MERCHANTB CB*2222",
+      "status": "booked"}]$$::jsonb
+);
+reset role;
+
+select set_config('test.v1', (pg_temp.tx('d1'))::text, true);
+select set_config('test.v2', (pg_temp.cat('77777777-7777-7777-7777-777777777777', 'groceries'))::text, true);
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub": "77777777-7777-7777-7777-777777777777", "role": "authenticated"}',
+  true
+);
+select public.set_transaction_category(
+  current_setting('test.v1')::uuid,
+  current_setting('test.v2')::uuid
+);
+reset role;
+
+select set_config('test.v1', (pg_temp.tx('a1'))::text, true);
+select set_config('test.v2', (pg_temp.cat('11111111-1111-1111-1111-111111111111', 'restaurants'))::text, true);
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
+  true
+);
+select public.set_transaction_category(
+  current_setting('test.v1')::uuid,
+  current_setting('test.v2')::uuid
+);
+reset role;
+
+-- Restaurants is voted first (Bob), groceries reaches two votes (Carol,
+-- Dave), then restaurants catches up (Alice, changing her vote).
+update public.transaction_splits s
+set created_at = now() - v.age
+from (values
+  ('b1', interval '3 days'), ('c1', interval '2 days'),
+  ('d1', interval '1 day'), ('a1', interval '0 days')
+) as v (fingerprint, age)
+where s.transaction_id = pg_temp.tx(v.fingerprint);
+
+select is(
+  private.shared_category(
+    pg_temp.space('22222222-2222-2222-2222-222222222222'), 'MERCHANTB'
+  ),
+  pg_temp.cat('22222222-2222-2222-2222-222222222222', 'groceries'),
+  'on a tie, the category that reached it first keeps the default'
 );
 
 -- ---------------------------------------------------------------------------
