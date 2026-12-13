@@ -102,7 +102,11 @@ class SpaceSwitcher extends ConsumerWidget {
       label: l10n.spaceName,
     );
     if (name == null) return;
-    await ref.read(sharingControllerProvider.notifier).create(name);
+    final created = await ref
+        .read(sharingControllerProvider.notifier)
+        .create(name);
+    // A new group opens on its screen: inviting and its accounts come first.
+    if (created && context.mounted) const SpaceRoute().go(context);
   }
 
   Future<void> _join(BuildContext context) async {

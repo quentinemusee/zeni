@@ -42,6 +42,7 @@ part 'app_database.g.dart';
     SpaceMembersTable,
     SpaceRequestsTable,
     AccountVisibilitiesTable,
+    AccountSourcesTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -50,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,6 +103,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(spaceMembersTable);
         await migrator.createTable(spaceRequestsTable);
         await migrator.createTable(accountVisibilitiesTable);
+      }
+      if (from < 10) {
+        await migrator.createTable(accountSourcesTable);
       }
     },
   );

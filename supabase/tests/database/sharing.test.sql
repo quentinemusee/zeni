@@ -420,16 +420,16 @@ select is(
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
-  $$select public.move_account('a0000000-0000-0000-0000-000000000002',
+  $$select public.share_account('a0000000-0000-0000-0000-000000000002',
     current_setting('test.shared')::uuid)$$,
   '42501', null,
-  'only the person who linked a bank account moves it'
+  'only the person who linked a bank account shares it'
 );
 
 select set_config('request.jwt.claims',
   '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
   true);
-select public.move_account('a0000000-0000-0000-0000-000000000002',
+select public.share_account('a0000000-0000-0000-0000-000000000002',
   current_setting('test.shared')::uuid);
 select set_config('request.jwt.claims',
   '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}',

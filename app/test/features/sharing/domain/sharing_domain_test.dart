@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/domain/entities/common_account.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -71,6 +72,27 @@ void main() {
     expect(shown('x', 'p', details: true), isFalse);
     expect(shown('y', 'p', details: true), isTrue);
     expect(shown('z', 'p'), isFalse);
+  });
+
+  test('a common account is fed by its connection and its sources', () {
+    const sources = [
+      (accountId: 'joint', ownerId: 'bob'),
+      (accountId: 'joint', ownerId: 'carol'),
+    ];
+    bool feeds(String user, {String? connection}) => feedsAccount(
+      accountId: 'joint',
+      connectionId: connection,
+      ownConnections: const {'alice-bank'},
+      sources: sources,
+      userId: user,
+    );
+    expect(feeds('alice', connection: 'alice-bank'), isTrue);
+    expect(feeds('bob', connection: 'other-bank'), isTrue);
+    expect(feeds('dan', connection: 'other-bank'), isFalse);
+    expect(feeds('dan'), isFalse);
+    expect(feederCount('joint', sources), 3);
+    expect(hasOneSource('joint', sources), isFalse);
+    expect(hasOneSource('alone', sources), isTrue);
   });
 
   group('requests', () {

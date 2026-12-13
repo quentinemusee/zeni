@@ -45,6 +45,19 @@ class SpaceRequestsTable extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Cached other sources of the common accounts.
+@DataClassName('AccountSourceRow')
+class AccountSourcesTable extends Table {
+  @override
+  String get tableName => 'account_sources';
+
+  TextColumn get accountId => text()();
+  TextColumn get ownerId => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {accountId, ownerId};
+}
+
 /// Cached levels at which personal accounts show in shared spaces.
 @DataClassName('AccountVisibilityRow')
 class AccountVisibilitiesTable extends Table {

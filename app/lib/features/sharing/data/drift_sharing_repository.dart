@@ -7,6 +7,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
 import 'package:zeni/features/sharing/data/sharing_remote_data_source.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/domain/entities/common_account.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -92,12 +93,24 @@ class DriftSharingRepository implements SharingRepository {
           );
 
   @override
+  Stream<List<AccountSource>> watchAccountSources() => _database
+      .select(_database.accountSourcesTable)
+      .watch()
+      .map(
+        (rows) => [
+          for (final row in rows)
+            (accountId: row.accountId, ownerId: row.ownerId),
+        ],
+      );
+
+  @override
   Future<Result<void, Failure>> refresh(String spaceId) =>
       guardRemote(() async {
-        final (members, requests, visibilities) = await (
+        final (members, requests, visibilities, sources) = await (
           _remote.fetchMembers(spaceId),
           _remote.fetchRequests(spaceId),
           _remote.fetchVisibilities(),
+          _remote.fetchAccountSources(),
         ).wait;
         await _database.transaction(() async {
           await (_database.delete(
@@ -107,6 +120,7 @@ class DriftSharingRepository implements SharingRepository {
             _database.spaceRequestsTable,
           )..where((row) => row.spaceId.equals(spaceId))).go();
           await _database.delete(_database.accountVisibilitiesTable).go();
+          await _database.delete(_database.accountSourcesTable).go();
           await _database.batch(
             (batch) => batch
               ..insertAll(_database.spaceMembersTable, [
@@ -140,6 +154,13 @@ class DriftSharingRepository implements SharingRepository {
                     }),
                   ),
               ])
+              ..insertAll(_database.accountSourcesTable, [
+                for (final dto in sources)
+                  AccountSourcesTableCompanion.insert(
+                    accountId: dto.accountId,
+                    ownerId: dto.ownerId,
+                  ),
+              ], mode: InsertMode.insertOrIgnore)
               ..insertAll(_database.accountVisibilitiesTable, [
                 for (final dto in visibilities)
                   AccountVisibilitiesTableCompanion.insert(
@@ -218,6 +239,33 @@ class DriftSharingRepository implements SharingRepository {
           'p_space_id': spaceId,
         }),
       );
+
+  @override
+  Future<Result<String, Failure>> shareAccount(
+    String accountId,
+    String spaceId,
+  ) => guardRemote(
+    () => _remote.call<String>('share_account', {
+      'p_account_id': accountId,
+      'p_space_id': spaceId,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> mergeCommonAccount(
+    String accountId,
+    String intoId,
+  ) => guardRemote(
+    () => _remote.call<void>('merge_common_account', {
+      'p_account_id': accountId,
+      'p_into': intoId,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> unshareAccount(String accountId) => guardRemote(
+    () => _remote.call<void>('unshare_account', {'p_account_id': accountId}),
+  );
 
   @override
   Future<Result<void, Failure>> setTrustAll(

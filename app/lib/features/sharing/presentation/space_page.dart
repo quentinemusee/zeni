@@ -19,6 +19,7 @@ import 'package:zeni/features/sharing/domain/entities/space_request.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/sharing/presentation/space_accounts_section.dart';
 import 'package:zeni/features/sharing/presentation/space_switcher.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -187,6 +188,8 @@ class SpacePage extends ConsumerWidget {
               title: Text(l10n.spaceInvite),
               onTap: busy ? null : () => _invite(context, ref, space),
             ),
+            const Divider(),
+            SpaceAccountsSection(space: space, me: me),
             const Divider(),
             SwitchListTile(
               title: Text(l10n.spaceTrustAll),

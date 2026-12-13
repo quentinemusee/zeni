@@ -29,6 +29,11 @@ export interface BankAccount {
   name: string;
   kind: AccountKind;
   ibanMasked: string | null;
+  /**
+   * Full IBAN, only passed to the database to compute the account identity
+   * (an HMAC); never stored, logged or reported.
+   */
+  iban: string | null;
   /** Null when the bank gives none (or XXX): taken later from the amounts. */
   currency: string | null;
   /**
@@ -117,6 +122,8 @@ export interface BankDataProvider {
     query: TransactionQuery,
     psu?: PsuHeaders,
   ): Promise<BankTransaction[]>;
+  /** Full IBAN of an account, null when the bank gives none. */
+  accountIban(accountUid: string, psu?: PsuHeaders): Promise<string | null>;
   /** Closes the session at the provider; best effort. */
   revoke(sessionId: string): Promise<void>;
 }

@@ -5,8 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
+import 'package:zeni/features/accounts/domain/entities/account.dart';
+import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
+import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
@@ -24,8 +28,39 @@ import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
 const _space = Space(id: 's1', kind: SpaceKind.shared, name: 'Home');
+const _personal = Space(id: 'p', kind: SpaceKind.personal);
+const _accounts = [
+  Account(
+    id: 'joint',
+    spaceId: 'p',
+    connectionId: 'c1',
+    kind: AccountKind.checking,
+    name: 'Joint',
+    balance: Money.eur(0),
+  ),
+  Account(
+    id: 'sam',
+    spaceId: 's1',
+    connectionId: 'c9',
+    kind: AccountKind.checking,
+    name: 'Sam joint',
+    balance: Money.eur(0),
+  ),
+  Account(
+    id: 'cash',
+    spaceId: 's1',
+    kind: AccountKind.checking,
+    name: 'Cash',
+    balance: Money.eur(0),
+  ),
+];
 const _token =
     '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+Finder _switchOf(String account) => find.descendant(
+  of: find.widgetWithText(ListTile, account),
+  matching: find.byType(Switch),
+);
 
 void main() {
   late MockSharingRepository sharing;
@@ -39,8 +74,21 @@ void main() {
     spaces = MockSpacesRepository();
     accounts = MockAccountsRepository();
     when(accounts.refresh).thenAnswer((_) async => const Ok(null));
+    when(accounts.watchAccounts).thenAnswer((_) => Stream.value(_accounts));
+    when(accounts.watchConnections).thenAnswer(
+      (_) => Stream.value([
+        BankConnection(
+          id: 'c1',
+          institutionName: 'Bank',
+          institutionCountry: 'FR',
+          consentExpiresAt: DateTime(2027),
+          status: BankConnectionStatus.active,
+        ),
+      ]),
+    );
     when(spaces.refresh).thenAnswer((_) async => const Ok(null));
-    when(spaces.watchSpaces).thenAnswer((_) => Stream.value(const [_space]));
+    when(spaces.watchSpaces)
+        .thenAnswer((_) => Stream.value(const [_personal, _space]));
     when(() => sharing.watchMembers('s1')).thenAnswer(
       (_) => Stream.value([
         SpaceMember(
@@ -108,6 +156,73 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => sharing.respond('r1', accept: true)).called(1);
     verify(() => sharing.refresh('s1')).called(greaterThan(0));
+  });
+
+  testWidgets('a personal account becomes common, then joins the same one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    when(() => sharing.shareAccount('joint', 's1'))
+        .thenAnswer((_) async => const Ok('joint'));
+    when(() => sharing.mergeCommonAccount('joint', 'sam'))
+        .thenAnswer((_) async => const Ok(null));
+    await tester.pumpApp(
+      const SpacePage(),
+      overrides: overrides(),
+      sharing: sharing,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Imported by 1 member'), findsOneWidget);
+    expect(find.text('Manual account'), findsOneWidget);
+    expect(find.text('Personal, shown here: Hidden'), findsOneWidget);
+
+    await tester.tap(_switchOf('Joint'));
+    await tester.pumpAndSettle();
+    verify(() => sharing.shareAccount('joint', 's1')).called(1);
+    expect(
+      find.text(
+        'Is Joint the same account as one already in the group? '
+        'Without an IBAN, Zeni cannot tell.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sam joint').last);
+    await tester.pumpAndSettle();
+    verify(() => sharing.mergeCommonAccount('joint', 'sam')).called(1);
+    expect(
+      find.text(
+        'Already in the group: joined with the common account, '
+        'without duplicates',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a member stops sharing an account their bank feeds', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    when(sharing.watchAccountSources).thenAnswer(
+      (_) => Stream.value(const [(accountId: 'sam', ownerId: 'u1')]),
+    );
+    when(() => sharing.unshareAccount('sam'))
+        .thenAnswer((_) async => const Ok(null));
+    await tester.pumpApp(
+      const SpacePage(),
+      overrides: overrides(),
+      sharing: sharing,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Imported by 2 members'), findsOneWidget);
+    await tester.tap(_switchOf('Sam joint'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop sharing'));
+    await tester.pumpAndSettle();
+    verify(() => sharing.unshareAccount('sam')).called(1);
   });
 
   testWidgets('an invitation joins its space', (tester) async {

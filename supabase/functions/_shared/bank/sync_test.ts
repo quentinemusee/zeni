@@ -44,6 +44,8 @@ class FakeStore implements SyncStore {
   ingested: { accountId: string; since: string | null; count: number }[] = [];
   limitReached = false;
   lastBooked: string | null = null;
+  identified = true;
+  ibans: { uid: string; iban: string }[] = [];
 
   beginSync(): Promise<string> {
     if (this.limitReached) return Promise.reject(new SyncLimitError());
@@ -58,9 +60,13 @@ class FakeStore implements SyncStore {
   }
   accounts() {
     return Promise.resolve([
-      { id: "acc-1", uid: "uid-1", name: "Courant" },
-      { id: "acc-2", uid: "uid-2", name: "Livret" },
+      { id: "acc-1", uid: "uid-1", name: "Courant", identified: this.identified },
+      { id: "acc-2", uid: "uid-2", name: "Livret", identified: true },
     ]);
+  }
+  setIban(_connectionId: string, uid: string, iban: string) {
+    this.ibans.push({ uid, iban });
+    return Promise.resolve();
   }
   lastBookedAt() {
     return Promise.resolve(this.lastBooked);
@@ -95,6 +101,7 @@ function fakeProvider(
     /** PSU headers seen by each fetch (undefined when none). */
     psuSeen?: (string | undefined)[];
     rejectPsu?: boolean;
+    ibanFails?: boolean;
   } = {},
 ): BankDataProvider {
   return {
@@ -117,6 +124,10 @@ function fakeProvider(
         { type: "CLBD", cents: uid === "uid-1" ? 150000 : 800000, currency, at: null },
         { type: "XPCD", cents: uid === "uid-1" ? 140000 : 800000, currency, at: null },
       ]);
+    },
+    accountIban: (uid) => {
+      if (options.ibanFails) return Promise.reject(new Error("boom"));
+      return Promise.resolve(uid === "uid-1" ? "FR7630006000011234567890189" : null);
     },
     fetchTransactions: (_uid, query) => {
       options.sinceSeen?.push(query.since);
@@ -158,6 +169,7 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     balance_types: ["ITAV", "CLBD", "XPCD"],
     chosen_balance: "CLBD",
     attended: false,
+    identified: true,
     currency: "EUR",
     transactions: 2,
     inserted: 2,
@@ -370,4 +382,32 @@ Deno.test("mapConcurrent keeps order, bounds concurrency and collects failures",
     "fulfilled",
   ]);
   assertEquals(await mapConcurrent([], 4, () => Promise.resolve()), []);
+});
+
+Deno.test("an account linked without identity gets it when the user is present", async () => {
+  const psu = { "Psu-Ip-Address": "1.2.3.4" };
+  const store = new FakeStore();
+  store.identified = false;
+  await syncConnection(store, fakeProvider(), connection, "scheduled", NOW);
+  assertEquals(store.ibans, []);
+  await syncConnection(store, fakeProvider(), connection, "manual", NOW, new Map(), psu);
+  assertEquals(store.ibans, [{ uid: "uid-1", iban: "FR7630006000011234567890189" }]);
+  const report = store.finished.at(-1)!.report as { accounts: { identified: boolean }[] };
+  assertEquals(report.accounts.map((account) => account.identified), [true, true]);
+  // Never logged nor reported: only the store sees the IBAN.
+  assertEquals(JSON.stringify(report).includes("FR76"), false);
+
+  const failing = new FakeStore();
+  failing.identified = false;
+  const outcome = await syncConnection(
+    failing,
+    fakeProvider({ ibanFails: true }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    psu,
+  );
+  assertEquals(outcome, "ok");
+  assertEquals(failing.ibans, []);
 });

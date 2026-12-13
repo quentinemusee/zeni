@@ -73,15 +73,19 @@ export class SupabaseSyncStore implements SyncStore {
   }
 
   async accounts(connectionId: string): Promise<StoredAccount[]> {
-    const rows = check(
-      await this.db
-        .from("accounts")
-        .select("id, provider_account_uid, name")
-        .eq("connection_id", connectionId),
-    ) as { id: string; provider_account_uid: string | null; name: string }[];
-    return rows
-      .filter((row) => row.provider_account_uid !== null)
-      .map((row) => ({ id: row.id, uid: row.provider_account_uid!, name: row.name }));
+    return check(
+      await this.db.rpc("bank_connection_accounts", { p_connection_id: connectionId }),
+    ) as StoredAccount[];
+  }
+
+  async setIban(connectionId: string, uid: string, iban: string): Promise<void> {
+    check(
+      await this.db.rpc("bank_set_account_iban", {
+        p_connection_id: connectionId,
+        p_account_uid: uid,
+        p_iban: iban,
+      }),
+    );
   }
 
   async lastBookedAt(accountId: string): Promise<string | null> {
@@ -154,6 +158,7 @@ export class SupabaseSyncStore implements SyncStore {
         p_iban_masked: account.ibanMasked,
         p_currency: account.currency,
         p_is_card: account.isCard,
+        p_iban: account.iban,
       }),
     ) as string;
   }
