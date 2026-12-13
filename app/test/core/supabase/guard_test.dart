@@ -37,6 +37,10 @@ void main() {
       failureFromError(const PostgrestException(message: '', code: '42501')),
       isA<UnauthorizedFailure>(),
     );
+    expect(
+      failureFromError(const PostgrestException(message: '', code: '22023')),
+      isA<InvalidInputFailure>(),
+    );
     expect(failureFromError(StateError('x')), isA<UnexpectedFailure>());
   });
 }

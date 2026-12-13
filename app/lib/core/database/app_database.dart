@@ -5,6 +5,8 @@ import 'package:zeni/features/accounts/data/accounts_tables.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/data/profiles_table.dart';
+import 'package:zeni/features/budgets/data/budgets_tables.dart';
+import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/spaces/data/spaces_table.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/transactions/data/transactions_tables.dart';
@@ -27,6 +29,10 @@ part 'app_database.g.dart';
     TransactionSplitsTable,
     CategoriesTable,
     CategorizationRulesTable,
+    BudgetMonthsTable,
+    MonthSummariesTable,
+    BudgetProgressTable,
+    SavingsGoalProgressTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -35,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +67,12 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(categorizationRulesTable);
       } else if (from < 5) {
         await migrator.addColumn(transactionsTable, transactionsTable.version);
+      }
+      if (from < 6) {
+        await migrator.createTable(budgetMonthsTable);
+        await migrator.createTable(monthSummariesTable);
+        await migrator.createTable(budgetProgressTable);
+        await migrator.createTable(savingsGoalProgressTable);
       }
     },
   );

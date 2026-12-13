@@ -29,5 +29,7 @@ Failure failureFromError(Object error) => switch (error) {
   PostgrestException(code: 'PGRST116') => const NotFoundFailure(),
   // RLS or privilege violation.
   PostgrestException(code: '42501') => const UnauthorizedFailure(),
+  // A value the server rejects (invalid_parameter_value).
+  PostgrestException(code: '22023') => const InvalidInputFailure(),
   _ => UnexpectedFailure(error),
 };

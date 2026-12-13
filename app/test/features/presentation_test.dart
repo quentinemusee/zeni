@@ -8,6 +8,7 @@ import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
+import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -54,6 +55,7 @@ void main() {
     transactionsRepositoryProvider.overrideWithValue(
       emptyTransactionsRepository(),
     ),
+    budgetsRepositoryProvider.overrideWithValue(emptyBudgetsRepository()),
   ];
 
   group('SignInPage', () {
