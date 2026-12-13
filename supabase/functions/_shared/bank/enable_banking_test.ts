@@ -2,6 +2,7 @@ import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import {
   EnableBankingProvider,
   errorFromResponse,
+  filledPaths,
   joinCode,
   merchantCategoryCode,
   toBankAccount,
@@ -292,6 +293,22 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
       merchantCategoryCode: "5812",
       bankTransactionCode: "CCRD-POSD",
       proprietaryCode: "12",
+      filledFields: [
+        "bank_transaction_code.code",
+        "bank_transaction_code.sub_code",
+        "booking_date",
+        "credit_debit_indicator",
+        "creditor.name",
+        "entry_reference",
+        "merchant_category_code",
+        "proprietary_bank_transaction_code.code",
+        "remittance_information[]",
+        "status",
+        "transaction_amount.amount",
+        "transaction_amount.currency",
+        "value_date",
+      ],
+      remittanceLines: 2,
     },
     {
       providerTxId: null,
@@ -305,6 +322,15 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
       merchantCategoryCode: null,
       bankTransactionCode: null,
       proprietaryCode: null,
+      filledFields: [
+        "credit_debit_indicator",
+        "debtor.name",
+        "status",
+        "transaction_amount.amount",
+        "transaction_amount.currency",
+        "transaction_date",
+      ],
+      remittanceLines: 0,
     },
   ]);
   assertEquals(new URL(calls[0].url).searchParams.get("strategy"), "longest");
@@ -430,4 +456,11 @@ Deno.test("joinCode joins the parts the bank gives", () => {
   assertEquals(joinCode({ sub_code: "ICDT" }), "ICDT");
   assertEquals(joinCode({ code: " ", sub_code: null }), null);
   assertEquals(joinCode(null), null);
+});
+
+Deno.test("filledPaths lists the filled leaves without their values", () => {
+  assertEquals(
+    filledPaths({ a: { b: "x", c: " " }, d: ["y", null], e: null, f: 0, g: [] }),
+    ["a.b", "d[]", "f"],
+  );
 });

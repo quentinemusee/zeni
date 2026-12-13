@@ -165,6 +165,8 @@ Deno.test("a sync stores balances and transactions and reports them", async () =
     with_mcc: 0,
     with_bank_code: 0,
     with_proprietary_code: 0,
+    filled_fields: {},
+    remittance_lines: { "0": 2 },
     oldest: "2026-12-01",
     newest: "2026-12-11",
     error: null,

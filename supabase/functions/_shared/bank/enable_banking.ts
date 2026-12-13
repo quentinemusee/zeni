@@ -185,7 +185,32 @@ export function toBankTransaction(tx: EbTransaction): BankTransaction | null {
     merchantCategoryCode: merchantCategoryCode(tx.merchant_category_code),
     bankTransactionCode: joinCode(tx.bank_transaction_code),
     proprietaryCode: joinCode(tx.proprietary_bank_transaction_code),
+    filledFields: filledPaths(tx),
+    remittanceLines: (tx.remittance_information ?? [])
+      .filter((line) => line.trim().length > 0).length,
   };
+}
+
+/**
+ * Paths of the non-empty leaves of [value], sorted, without the values:
+ * `{a: {b: "x"}, c: ["y"]}` gives `["a.b", "c[]"]`.
+ */
+export function filledPaths(value: unknown, prefix = ""): string[] {
+  const paths = new Set<string>();
+  const walk = (node: unknown, path: string) => {
+    if (node === null || node === undefined) return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, `${path}[]`);
+    } else if (typeof node === "object") {
+      for (const [key, child] of Object.entries(node)) {
+        walk(child, path === "" ? key : `${path}.${key}`);
+      }
+    } else if (typeof node !== "string" || node.trim() !== "") {
+      paths.add(path);
+    }
+  };
+  walk(value, prefix);
+  return [...paths].sort();
 }
 
 /** A four-digit ISO 18245 code, or null. */

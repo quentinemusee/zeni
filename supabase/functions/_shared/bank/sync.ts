@@ -149,11 +149,21 @@ interface AccountReport {
   with_mcc?: number;
   with_bank_code?: number;
   with_proprietary_code?: number;
+  /** How many transactions fill each field (names only, no values). */
+  filled_fields?: Record<string, number>;
+  /** How many transactions have each number of remittance lines. */
+  remittance_lines?: Record<string, number>;
   oldest: string | null;
   newest: string | null;
   error: string | null;
   /** Raw account descriptors, known only right after a consent. */
   details?: Record<string, unknown>;
+}
+
+function countBy(keys: string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const key of [...keys].sort()) counts[key] = (counts[key] ?? 0) + 1;
+  return counts;
 }
 
 function errorCode(error: unknown): string {
@@ -271,6 +281,10 @@ export async function syncConnection(
         report.with_proprietary_code = stored.filter((tx) => tx.proprietary_code !== null)
           .length;
         const dates = stored.map((tx) => tx.booked_at).sort();
+        report.filled_fields = countBy(transactions.flatMap((tx) => tx.filledFields ?? []));
+        report.remittance_lines = countBy(
+          transactions.map((tx) => String(tx.remittanceLines ?? 0)),
+        );
         report.oldest = dates[0] ?? null;
         report.newest = dates.at(-1) ?? null;
         report.inserted = await store.ingestTransactions(account.id, since, stored);
