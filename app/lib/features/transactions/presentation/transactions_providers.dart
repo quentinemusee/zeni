@@ -50,13 +50,23 @@ Map<String, String> uncategorizedIds(Ref ref) => {
       category.spaceId: category.id,
 };
 
-/// The transactions still to sort.
+/// The transactions still to sort in the period shown (whatever the accounts
+/// or the search chosen); none until that period is known.
 @riverpod
 int uncategorizedCount(Ref ref) {
+  final period = ref.watch(shownTransactionPeriodProvider);
+  if (period == null && ref.watch(transactionPeriodSpanProvider) != null) {
+    return 0;
+  }
   final ids = ref.watch(uncategorizedIdsProvider);
   final transactions = ref.watch(transactionsProvider).value ?? [];
   return transactions
-      .where((t) => t.categoryId != null && t.categoryId == ids[t.spaceId])
+      .where(
+        (t) =>
+            t.categoryId != null &&
+            t.categoryId == ids[t.spaceId] &&
+            (period == null || period.containsDay(t.bookedAt)),
+      )
       .length;
 }
 
