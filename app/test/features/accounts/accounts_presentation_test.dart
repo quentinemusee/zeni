@@ -132,8 +132,8 @@ void main() {
       expect(find.text('Reconnect'), findsOneWidget);
       expect(find.textContaining('Link valid until'), findsOneWidget);
       expect(find.textContaining('Updated'), findsOneWidget);
-      // Account and group header both show the lower expected balance
-      // large, and the booked one next to it.
+      // Account and group header both show the expected balance large,
+      // and the booked one next to it.
       expect(find.text('€1,400.00'), findsNWidgets(2));
       expect(find.text('Booked: €1,500.00'), findsNWidgets(2));
       verify(accounts.refresh).called(1);

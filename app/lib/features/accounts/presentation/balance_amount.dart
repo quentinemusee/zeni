@@ -2,11 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 
-/// A balance and, when the bank gives one, its expected balance (booked plus
-/// the day's and not yet booked operations).
-///
-/// The lower of the two is the amount to rely on: it is shown large, the
-/// other one small on its right, named.
+/// A balance: the expected one large when the bank gives one (booked plus
+/// the day's and not yet booked operations), with the booked one small on
+/// its right; else the booked one alone.
 class BalanceAmount extends StatelessWidget {
   /// Creates the amount.
   const new({required this.balance, this.expected, this.style, super.key});
@@ -25,16 +23,11 @@ class BalanceAmount extends StatelessWidget {
     final l10n = context.l10n;
     const figures = [FontFeature.tabularFigures()];
     final expected = this.expected;
-    final comparable =
-        expected != null && expected.currency == balance.currency;
-    // Shown large: the expected balance unless it is above the booked one.
-    final expectedFirst = comparable && expected.cents <= balance.cents;
-    final main = expectedFirst ? expected : balance;
     final amount = Text(
-      l10n.formatMoney(main),
+      l10n.formatMoney(expected ?? balance),
       style: (style ?? const TextStyle()).copyWith(fontFeatures: figures),
     );
-    if (!comparable || expected.cents == balance.cents) return amount;
+    if (expected == null || expected == balance) return amount;
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -43,9 +36,7 @@ class BalanceAmount extends StatelessWidget {
         Flexible(child: amount),
         const SizedBox(width: 8),
         Text(
-          expectedFirst
-              ? l10n.balanceBooked(l10n.formatMoney(balance))
-              : l10n.balanceUpcoming(l10n.formatMoney(expected)),
+          l10n.balanceBooked(l10n.formatMoney(balance)),
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(fontFeatures: figures),
         ),

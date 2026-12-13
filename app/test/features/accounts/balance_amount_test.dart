@@ -13,16 +13,16 @@ void main() {
         ),
       );
 
-  testWidgets('the lower expected balance comes first', (tester) async {
+  testWidgets('the expected balance comes first', (tester) async {
     await pump(tester, const Money.eur(150000), const Money.eur(140000));
     expect(find.text('€1,400.00'), findsOneWidget);
     expect(find.text('Booked: €1,500.00'), findsOneWidget);
   });
 
-  testWidgets('a higher expected balance stays second', (tester) async {
+  testWidgets('a higher expected balance comes first too', (tester) async {
     await pump(tester, const Money.eur(150000), const Money.eur(160000));
-    expect(find.text('€1,500.00'), findsOneWidget);
-    expect(find.text('Upcoming: €1,600.00'), findsOneWidget);
+    expect(find.text('€1,600.00'), findsOneWidget);
+    expect(find.text('Booked: €1,500.00'), findsOneWidget);
   });
 
   testWidgets('one amount when both are equal or unknown', (tester) async {
