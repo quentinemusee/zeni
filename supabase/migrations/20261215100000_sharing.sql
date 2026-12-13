@@ -121,7 +121,7 @@ as $$
     where a.id = target_account_id
       and m.user_id = (select auth.uid())
   )
-  or public.account_shared_level(target_account_id) = 'full';
+  or coalesce(public.account_shared_level(target_account_id) = 'full', false);
 $$;
 
 create or replace function public.can_see_transaction(
@@ -141,7 +141,7 @@ $$;
 
 -- Whether the caller sees every detail of an account of p_space_id, so its
 -- categories name the transactions they see.
-create function private.sees_space_details(p_space_id uuid)
+create function public.sees_space_details(p_space_id uuid)
 returns boolean
 language sql
 stable
@@ -171,7 +171,7 @@ drop policy categories_select_member on public.categories;
 create policy categories_select_visible on public.categories
 for select to authenticated
 using (
-  public.is_space_member(space_id) or private.sees_space_details(space_id)
+  public.is_space_member(space_id) or public.sees_space_details(space_id)
 );
 
 -- The progress of a personal project shows with the account it follows.
@@ -642,7 +642,8 @@ begin
     select jsonb_build_object(
       'category_id', b.category_id,
       'amount_cents', v.amount_cents,
-      'rollover', v.rollover
+      'rollover', v.rollover,
+      'currency', b.currency
     ) into result
     from public.budgets b
     cross join lateral (
@@ -658,12 +659,14 @@ begin
         (p_payload ->> 'category_id')::uuid
       and v.amount_cents is not null;
     result := coalesce(result, jsonb_build_object(
-      'category_id', p_payload -> 'category_id', 'deleted', true));
+      'category_id', p_payload -> 'category_id', 'deleted', true,
+      'currency', private.space_currency(p_space_id)));
   when 'provision' then
     select jsonb_build_object(
       'provision_id', p.id,
       'name', p.name,
       'amount_cents', p.amount_cents,
+      'currency', p.currency,
       'category_id', p.category_id,
       'due_dates', (
         select jsonb_agg(make_date(2000, d.due_month, d.due_day)
@@ -884,6 +887,7 @@ begin
       p_space_id, p_category_id, p_amount_cents, p_rollover);
   end if;
   select * into change from private.request_change(p_space_id, 'budget', jsonb_build_object(
+    'currency', private.space_currency(p_space_id),
     'category_id', p_category_id,
     'amount_cents', p_amount_cents,
     'rollover', p_rollover
@@ -912,7 +916,8 @@ begin
     return;
   end if;
   perform private.request_change(budget.space_id, 'budget',
-    jsonb_build_object('category_id', budget.category_id, 'deleted', true));
+    jsonb_build_object('category_id', budget.category_id, 'deleted', true,
+      'currency', budget.currency));
 end;
 $$;
 
@@ -938,6 +943,7 @@ begin
   end if;
   select * into change from private.request_change(p_space_id, 'provision',
     jsonb_build_object(
+      'currency', private.space_currency(p_space_id),
       'name', p_name,
       'amount_cents', p_amount_cents,
       'category_id', p_category_id,
@@ -971,6 +977,7 @@ begin
     return;
   end if;
   perform private.request_change(space, 'provision', jsonb_build_object(
+    'currency', private.space_currency(space),
     'provision_id', p_provision_id,
     'name', p_name,
     'amount_cents', p_amount_cents,
@@ -996,7 +1003,9 @@ begin
     return;
   end if;
   perform private.request_change(space, 'provision', jsonb_build_object(
-    'provision_id', p_provision_id, 'deleted', true));
+    'provision_id', p_provision_id, 'deleted', true,
+    'name', (select p.name from public.provisions p
+             where p.id = p_provision_id)));
 end;
 $$;
 
@@ -1038,7 +1047,9 @@ begin
     return;
   end if;
   perform private.request_change(space, 'rule', jsonb_build_object(
-    'rule_id', p_rule_id, 'deleted', true));
+    'rule_id', p_rule_id, 'deleted', true,
+    'pattern', (select r.pattern from public.categorization_rules r
+                where r.id = p_rule_id)));
 end;
 $$;
 
@@ -1290,6 +1301,46 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Net worth by space
+-- ---------------------------------------------------------------------------
+
+-- The accounts each space of the caller shows (its own, and the personal
+-- accounts its members made visible there), by kind and currency: the
+-- "Total" of a space is what it shows, the same for every member.
+drop view public.v_net_worth;
+create view public.v_net_worth
+with (security_invoker = true)
+as
+with shown as (
+  select a.owner_space_id as space_id, a.kind, a.currency, a.balance_cents,
+    a.expected_balance_cents, a.is_card
+  from public.accounts a
+  where public.is_space_member(a.owner_space_id)
+  union all
+  select v.space_id, a.kind, a.currency, a.balance_cents,
+    a.expected_balance_cents, a.is_card
+  from public.accounts a
+  join public.account_visibilities v on v.account_id = a.id
+  where public.is_space_member(v.space_id)
+)
+select
+  s.space_id,
+  s.kind,
+  s.currency,
+  sum(s.balance_cents)::bigint as balance_cents,
+  count(*)::integer as account_count,
+  case
+    when bool_or(s.expected_balance_cents is not null)
+      then sum(coalesce(s.expected_balance_cents, s.balance_cents))::bigint
+  end as expected_balance_cents
+from shown s
+where not s.is_card and s.currency is not null
+group by s.space_id, s.kind, s.currency;
+
+revoke all on public.v_net_worth from anon, authenticated;
+grant select on public.v_net_worth to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Privileges and RLS
 -- ---------------------------------------------------------------------------
 
@@ -1330,7 +1381,6 @@ grant select on public.account_visibilities, public.space_invitations,
 to authenticated;
 
 revoke execute on function
-  private.sees_space_details(uuid),
   private.move_account(uuid, uuid),
   private.check_space_name(text),
   private.valid_invitation(text),
@@ -1343,6 +1393,7 @@ from public, anon, authenticated;
 
 revoke execute on function
   public.account_shared_level(uuid),
+  public.sees_space_details(uuid),
   public.set_account_visibility(uuid, uuid, public.account_visibility),
   public.move_account(uuid, uuid),
   public.create_shared_space(text),
@@ -1370,6 +1421,7 @@ from public, anon;
 
 grant execute on function
   public.account_shared_level(uuid),
+  public.sees_space_details(uuid),
   public.set_account_visibility(uuid, uuid, public.account_visibility),
   public.move_account(uuid, uuid),
   public.create_shared_space(text),
