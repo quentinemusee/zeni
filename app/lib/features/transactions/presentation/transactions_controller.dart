@@ -2,7 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';

@@ -5,7 +5,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
@@ -133,7 +133,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
           ),
         ),
       ),
-      body: RefreshIndicator(
+      body: BankSyncRefreshIndicator(
         onRefresh: controller.sync,
         child: Stack(
           children: [
@@ -211,13 +211,11 @@ class TransactionTile extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(subtitle),
-      trailing: BankSyncBlur(
-        child: Text(
-          l10n.formatMoney(transaction.amount),
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: transaction.amount.isNegative ? null : Colors.green.shade700,
-            fontStyle: transaction.isPending ? FontStyle.italic : null,
-          ),
+      trailing: Text(
+        l10n.formatMoney(transaction.amount),
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: transaction.amount.isNegative ? null : Colors.green.shade700,
+          fontStyle: transaction.isPending ? FontStyle.italic : null,
         ),
       ),
       onTap: () => showTransactionSheet(context, transaction.id),

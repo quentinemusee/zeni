@@ -6,7 +6,7 @@ import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 
 part 'accounts_controller.g.dart';
 
