@@ -9,6 +9,8 @@ import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/budget_overview_section.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/provisions/presentation/balance_header_card.dart';
+import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
@@ -36,6 +38,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     await ref.read(transactionsRepositoryProvider).refresh();
     // A budget failure shows through the controller's state.
     if (mounted) await ref.read(budgetsControllerProvider.notifier).refresh();
+    if (mounted) {
+      await ref.read(provisionsControllerProvider.notifier).refresh();
+    }
     if (!mounted) return;
     if (result case Err(:final failure)) {
       final l10n = context.l10n;
@@ -60,7 +65,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     // Keeps the budget actions alive while the home screen is shown; a
     // network failure already shows through the sync above.
-    ref.watch(budgetsControllerProvider);
+    ref
+      ..watch(budgetsControllerProvider)
+      ..watch(provisionsControllerProvider);
 
     // Fetch each month shown (another month, or a new start day).
     ref.listen(shownBudgetMonthProvider, (previous, next) {
@@ -109,6 +116,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ],
               ),
             const SizedBox(height: 24),
+            const BalanceHeaderCard(),
+            const SizedBox(height: 16),
             const BudgetOverviewSection(),
             const SizedBox(height: 24),
             Card(
@@ -133,6 +142,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                         child: const Icon(Icons.chevron_right),
                       ),
                 onTap: () => const TransactionsRoute().go(context),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.event_repeat_outlined),
+                title: Text(l10n.provisionsTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => const ProvisionsRoute().go(context),
               ),
             ),
             Card(

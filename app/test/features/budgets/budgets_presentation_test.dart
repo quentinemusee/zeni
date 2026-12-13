@@ -24,6 +24,7 @@ import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
+import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -155,6 +156,9 @@ void main() {
       accountsRepositoryProvider.overrideWithValue(accounts),
       transactionsRepositoryProvider.overrideWithValue(transactions),
       budgetsRepositoryProvider.overrideWithValue(budgets),
+      provisionsRepositoryProvider.overrideWithValue(
+        emptyProvisionsRepository(),
+      ),
       clockProvider.overrideWithValue(now),
     ];
   }

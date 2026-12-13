@@ -7,6 +7,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/budgets/data/budgets_tables.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
+import 'package:zeni/features/provisions/data/provisions_tables.dart';
 import 'package:zeni/features/spaces/data/spaces_table.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/transactions/data/transactions_tables.dart';
@@ -33,6 +34,10 @@ part 'app_database.g.dart';
     MonthSummariesTable,
     BudgetProgressTable,
     SavingsGoalProgressTable,
+    ProvisionsTable,
+    RecurringSeriesTable,
+    BalanceHeadersTable,
+    ProvisionLinksTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -41,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +78,12 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(monthSummariesTable);
         await migrator.createTable(budgetProgressTable);
         await migrator.createTable(savingsGoalProgressTable);
+      }
+      if (from < 7) {
+        await migrator.createTable(provisionsTable);
+        await migrator.createTable(recurringSeriesTable);
+        await migrator.createTable(balanceHeadersTable);
+        await migrator.createTable(provisionLinksTable);
       }
     },
   );

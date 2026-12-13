@@ -25,6 +25,10 @@ extension L10nFormatting on AppLocalizations {
   String formatDate(DateTime date) =>
       DateFormat.yMMMd(localeName).format(date.toLocal());
 
+  /// Formats a day of the year ([month] and [day], every year).
+  String formatDayOfYear(int month, int day) =>
+      DateFormat.MMMMd(localeName).format(DateTime(2000, month, day));
+
   /// The user-facing message for [failure].
   String failureMessage(Failure failure) => switch (failure) {
     NetworkFailure() => failureNetwork,
