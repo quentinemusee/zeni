@@ -77,6 +77,14 @@ export interface BankTransaction {
   bankTransactionCode: string | null;
   /** The bank's own transaction code, when given. */
   proprietaryCode: string | null;
+  /**
+   * Paths of the fields the bank filled in ("creditor.name",
+   * "remittance_information[]"...), without their values: tells which
+   * fields a bank gives.
+   */
+  filledFields?: string[];
+  /** How many remittance lines the bank gave. */
+  remittanceLines?: number;
 }
 
 export interface StartAuthorizationRequest {
