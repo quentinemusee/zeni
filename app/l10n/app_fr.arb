@@ -219,5 +219,19 @@
   "settingsMonthStart": "Début du mois budgétaire",
   "settingsMonthStartDay": "Le {day}",
   "settingsMonthStartHelp": "Dans les mois plus courts, un jour trop tardif devient le dernier jour du mois.",
-  "failureInvalidInput": "Vérifiez les valeurs saisies."
+  "failureInvalidInput": "Vérifiez les valeurs saisies.",
+  "transactionsPeriodMonth": "Mois",
+  "transactionsPeriodTwoMonths": "2 mois",
+  "transactionsPeriodQuarter": "Trimestre",
+  "transactionsPeriodSemester": "Semestre",
+  "transactionsPeriodYear": "Année",
+  "transactionsPeriodAll": "Toutes les dates",
+  "transactionsPeriodRange": "{from} – {to}",
+  "transactionsPeriodPrevious": "Période précédente",
+  "transactionsPeriodNext": "Période suivante",
+  "transactionsPeriodCurrent": "Période en cours",
+  "transactionsPeriodSpan": "Durée de la période",
+  "transactionsAccountsSelected": "{count, plural, =1{1 compte} other{{count} comptes}}",
+  "transactionsAccountsTitle": "Comptes affichés",
+  "transactionsAccountsOtherBank": "Autres"
 }
