@@ -47,8 +47,8 @@ Deno.serve(handler(async (request) => {
   }
 
   const provider = bankProvider();
-  const results: { connection_id: string; outcome: SyncOutcome }[] = [];
-  for (const connection of connections) {
+  // Connections are different banks: sync them all at the same time.
+  const results = await Promise.all(connections.map(async (connection) => {
     let outcome: SyncOutcome;
     try {
       outcome = await syncConnection(
@@ -68,7 +68,7 @@ Deno.serve(handler(async (request) => {
         outcome = "rate_limited";
       }
     }
-    results.push({ connection_id: connection.id, outcome });
-  }
+    return { connection_id: connection.id, outcome };
+  }));
   return json({ results });
 }));

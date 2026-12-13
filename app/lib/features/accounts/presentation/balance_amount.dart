@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
 
-/// A balance, with the expected one under it when the bank gives one.
+/// A balance, with the expected one under it when the bank gives one;
+/// blurred while a manual bank sync runs.
 class BalanceAmount extends StatelessWidget {
   /// Creates the amount.
   const new({required this.balance, this.expected, this.style, super.key});
@@ -17,7 +19,9 @@ class BalanceAmount extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BankSyncBlur(child: _figures(context));
+
+  Widget _figures(BuildContext context) {
     final l10n = context.l10n;
     const figures = [FontFeature.tabularFigures()];
     final amount = Text(

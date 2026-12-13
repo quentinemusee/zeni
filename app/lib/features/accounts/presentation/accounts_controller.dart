@@ -6,6 +6,7 @@ import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
 
 part 'accounts_controller.g.dart';
 
@@ -19,7 +20,11 @@ class AccountsController extends _$AccountsController {
   Future<void> refresh() => _run(ref.read(accountsRepositoryProvider).refresh);
 
   /// Syncs the banks, then refreshes the cache.
-  Future<void> sync() => _run(ref.read(syncBanksProvider).call);
+  Future<void> sync() => _run(
+    () => ref
+        .read(bankSyncsRunningProvider.notifier)
+        .track(ref.read(syncBanksProvider).call),
+  );
 
   /// Changes the kind of an account.
   Future<void> setKind(String accountId, AccountKind kind) => _run(() async {

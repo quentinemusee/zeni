@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/money/money.dart';
@@ -18,6 +20,19 @@ class DriftTransactionsRepository implements TransactionsRepository {
 
   final AppDatabase _database;
   final TransactionsRemoteDataSource _remote;
+
+  /// SQLite limits the number of variables in one statement.
+  static const _idsPerStatement = 500;
+
+  Future<Map<String, int>> _localVersions() async {
+    final table = _database.transactionsTable;
+    final query = _database.selectOnly(table)
+      ..addColumns([table.id, table.version]);
+    final rows = await query.get();
+    return {
+      for (final row in rows) row.read(table.id)!: row.read(table.version)!,
+    };
+  }
 
   @override
   Stream<List<AccountTransaction>> watchTransactions() =>
@@ -75,17 +90,51 @@ class DriftTransactionsRepository implements TransactionsRepository {
 
   @override
   Future<Result<void, Failure>> refresh() => guardRemote(() async {
-    final (transactions, splits, categories, rules) = await (
-      _remote.fetchTransactions(),
-      _remote.fetchSplits(),
+    final (versions, categories, rules, local) = await (
+      _remote.fetchTransactionVersions(),
       _remote.fetchCategories(),
       _remote.fetchRules(),
+      _localVersions(),
     ).wait;
+    // Only the transactions whose version changed are fetched; the ones the
+    // server no longer lists are gone.
+    final stale = [
+      for (final MapEntry(:key, :value) in versions.entries)
+        if (local[key] != value) key,
+    ];
+    final gone = [
+      for (final id in local.keys)
+        if (!versions.containsKey(id)) id,
+    ];
+    // Past a page of changes, paging through everything is fewer requests.
+    final everything = stale.length > TransactionsRemoteDataSource.pageSize;
+    final (transactions, splits) = everything
+        ? await (_remote.fetchAllTransactions(), _remote.fetchAllSplits()).wait
+        : await (
+            _remote.fetchTransactions(stale),
+            _remote.fetchSplits(stale),
+          ).wait;
     final currencies = {for (final dto in transactions) dto.id: dto.currency};
-    // Replace whole sets: removed rows must disappear.
+    final replaced = [...gone, ...stale];
     await _database.transaction(() async {
-      await _database.delete(_database.transactionsTable).go();
-      await _database.delete(_database.transactionSplitsTable).go();
+      if (everything) {
+        await _database.delete(_database.transactionsTable).go();
+        await _database.delete(_database.transactionSplitsTable).go();
+      } else {
+        for (var from = 0; from < replaced.length; from += _idsPerStatement) {
+          final chunk = replaced.sublist(
+            from,
+            min(from + _idsPerStatement, replaced.length),
+          );
+          await (_database.delete(
+            _database.transactionsTable,
+          )..where((table) => table.id.isIn(chunk))).go();
+          await (_database.delete(
+            _database.transactionSplitsTable,
+          )..where((table) => table.transactionId.isIn(chunk))).go();
+        }
+      }
+      // Categories and rules are small: replace the whole sets.
       await _database.delete(_database.categoriesTable).go();
       await _database.delete(_database.categorizationRulesTable).go();
       await _database.batch((batch) {
@@ -107,8 +156,9 @@ class DriftTransactionsRepository implements TransactionsRepository {
                 splitCount: dto.splitCount,
                 categoryId: Value(dto.categoryId),
                 manuallyCategorized: dto.manuallyCategorized,
+                version: Value(dto.version),
               ),
-          ])
+          ], mode: InsertMode.insertOrReplace)
           ..insertAll(_database.transactionSplitsTable, [
             for (final dto in splits)
               if (currencies[dto.transactionId] case final currency?)
@@ -119,7 +169,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
                   amountCents: dto.amountCents,
                   currency: currency,
                 ),
-          ])
+          ], mode: InsertMode.insertOrReplace)
           ..insertAll(_database.categoriesTable, [
             for (final dto in categories)
               CategoriesTableCompanion.insert(

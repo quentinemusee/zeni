@@ -7,6 +7,7 @@ import {
 } from "./provider.ts";
 import {
   addDays,
+  mapConcurrent,
   type StoredTransaction,
   syncConnection,
   SyncLimitError,
@@ -230,7 +231,10 @@ Deno.test("missing PSU headers fall back to an unattended fetch", async () => {
     { "Psu-Ip-Address": "203.0.113.7" },
   );
   assertEquals(outcome, "ok");
-  assertEquals(psuSeen, ["203.0.113.7", undefined, "203.0.113.7", undefined]);
+  // Each of the two accounts tries with the headers, then without; the
+  // accounts run concurrently, so only the counts are fixed.
+  assertEquals(psuSeen.filter((ip) => ip === "203.0.113.7").length, 2);
+  assertEquals(psuSeen.filter((ip) => ip === undefined).length, 2);
   const report = store.finished[0].report as { accounts: { attended: boolean }[] };
   assertEquals(report.accounts[0].attended, false);
 });
@@ -342,4 +346,28 @@ Deno.test("identical transactions get distinct fingerprints", async () => {
 Deno.test("addDays handles month boundaries", () => {
   assertEquals(addDays("2026-03-05", -10), "2026-02-23");
   assertEquals(addDays("2026-12-31", 1), "2027-01-01");
+});
+
+Deno.test("mapConcurrent keeps order, bounds concurrency and collects failures", async () => {
+  let running = 0;
+  let peak = 0;
+  const seen: number[] = [];
+  const results = await mapConcurrent([0, 1, 2, 3, 4], 2, async (item, index) => {
+    running++;
+    peak = Math.max(peak, running);
+    await new Promise((resolve) => setTimeout(resolve, (5 - item) * 2));
+    running--;
+    seen[index] = item;
+    if (item === 3) throw new Error("boom");
+  });
+  assertEquals(peak, 2);
+  assertEquals(seen, [0, 1, 2, 3, 4]);
+  assertEquals(results.map((result) => result.status), [
+    "fulfilled",
+    "fulfilled",
+    "fulfilled",
+    "rejected",
+    "fulfilled",
+  ]);
+  assertEquals(await mapConcurrent([], 4, () => Promise.resolve()), []);
 });

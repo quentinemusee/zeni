@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_blur.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
@@ -19,11 +20,13 @@ class TransactionsController extends _$TransactionsController {
       _run(ref.read(transactionsRepositoryProvider).refresh);
 
   /// Syncs the banks, then refreshes the transactions.
-  Future<bool> sync() => _run(() async {
-    final synced = await ref.read(syncBanksProvider)();
-    if (synced case Err(:final failure)) return Err<void, Failure>(failure);
-    return await ref.read(transactionsRepositoryProvider).refresh();
-  });
+  Future<bool> sync() => _run(
+    () => ref.read(bankSyncsRunningProvider.notifier).track(() async {
+      final synced = await ref.read(syncBanksProvider)();
+      if (synced case Err(:final failure)) return Err<void, Failure>(failure);
+      return await ref.read(transactionsRepositoryProvider).refresh();
+    }),
+  );
 
   /// Puts a transaction in a category and learns its label.
   Future<bool> setCategory(

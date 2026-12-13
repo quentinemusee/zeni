@@ -23,6 +23,9 @@ class TransactionsTable extends Table {
   TextColumn get categoryId => text().nullable()();
   BoolColumn get manuallyCategorized => boolean()();
 
+  /// Server version (see `public.transaction_versions`); 0 forces a fetch.
+  IntColumn get version => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
