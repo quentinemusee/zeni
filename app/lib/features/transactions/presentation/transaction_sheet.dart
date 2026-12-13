@@ -4,6 +4,8 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
+import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -72,6 +74,47 @@ class TransactionSheet extends ConsumerWidget {
     }
   }
 
+  Future<void> _changeProvision(
+    BuildContext context,
+    WidgetRef ref,
+    String? linkedId,
+  ) async {
+    final l10n = context.l10n;
+    final provisions = ref.read(provisionsProvider).value ?? const [];
+    final picked = await showModalBottomSheet<({String? id})>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            if (linkedId != null)
+              ListTile(
+                leading: const Icon(Icons.link_off),
+                title: Text(l10n.transactionUnlinkProvision),
+                onTap: () => Navigator.of(context).pop((id: null)),
+              ),
+            for (final provision in provisions)
+              ListTile(
+                leading: Icon(
+                  provision.id == linkedId
+                      ? Icons.check
+                      : Icons.event_repeat_outlined,
+                ),
+                title: Text(provision.name),
+                trailing: Text(l10n.formatMoney(provision.amount)),
+                onTap: () => Navigator.of(context).pop((id: provision.id)),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked.id == linkedId || !context.mounted) return;
+    await ref
+        .read(provisionsControllerProvider.notifier)
+        .link(transactionId, picked.id);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -89,6 +132,10 @@ class TransactionSheet extends ConsumerWidget {
         ? ref.watch(transactionSplitsProvider(transaction.id)).value ?? []
         : const <TransactionSplit>[];
     final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final provisions = ref.watch(provisionsProvider).value ?? const [];
+    final linkedId = ref.watch(provisionLinksProvider).value?[transaction.id];
+    final linked = provisions.where((p) => p.id == linkedId).firstOrNull;
+    final linking = ref.watch(provisionsControllerProvider).isLoading;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -143,6 +190,17 @@ class TransactionSheet extends ConsumerWidget {
                 trailing: const Icon(Icons.edit_outlined),
                 enabled: !busy,
                 onTap: () => _changeCategory(context, ref, transaction),
+              ),
+            if (!transaction.isTransfer &&
+                (provisions.isNotEmpty || linkedId != null))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_repeat_outlined),
+                title: Text(l10n.transactionProvision),
+                subtitle: Text(linked?.name ?? l10n.transactionNoProvision),
+                trailing: const Icon(Icons.edit_outlined),
+                enabled: !linking,
+                onTap: () => _changeProvision(context, ref, linkedId),
               ),
             ListTile(
               contentPadding: EdgeInsets.zero,

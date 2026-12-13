@@ -10,6 +10,8 @@ import 'package:zeni/features/auth/presentation/sign_in_page.dart';
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
+import 'package:zeni/features/provisions/presentation/provision_page.dart';
+import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
 import 'package:zeni/features/transactions/presentation/categories_page.dart';
@@ -43,6 +45,8 @@ class SignInRoute extends GoRouteData with $SignInRoute {
     TypedGoRoute<BudgetRoute>(path: 'budget'),
     TypedGoRoute<SavingsGoalRoute>(path: 'savings-goal'),
     TypedGoRoute<ProjectRoute>(path: 'project'),
+    TypedGoRoute<ProvisionsRoute>(path: 'provisions'),
+    TypedGoRoute<ProvisionRoute>(path: 'provision'),
     TypedGoRoute<TransactionsRoute>(
       path: 'transactions',
       routes: [
@@ -147,6 +151,26 @@ class ProjectRoute extends GoRouteData with $ProjectRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       ProjectPage(projectId: id);
+}
+
+/// The provisions and the recurring series.
+class ProvisionsRoute extends GoRouteData with $ProvisionsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ProvisionsPage();
+}
+
+/// Creates a provision, or edits the one with [id].
+class ProvisionRoute extends GoRouteData with $ProvisionRoute {
+  const new({this.id});
+
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ProvisionPage(provisionId: id);
 }
 
 class TransactionsRoute extends GoRouteData with $TransactionsRoute {

@@ -10,6 +10,7 @@ import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
+import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
@@ -42,6 +43,24 @@ MockBudgetsRepository emptyBudgetsRepository() {
   final repository = MockBudgetsRepository();
   when(() => repository.watchOverview(any(), any()))
       .thenAnswer((_) => Stream.value(null));
+  when(() => repository.refresh(any(), any()))
+      .thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
+class MockProvisionsRepository extends Mock implements ProvisionsRepository;
+
+/// A provisions repository with nothing: no provision, no series, no header.
+MockProvisionsRepository emptyProvisionsRepository() {
+  final repository = MockProvisionsRepository();
+  when(() => repository.watchProvisions(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchRecurring(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchHeader(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchLinks(any()))
+      .thenAnswer((_) => Stream.value(const {}));
   when(() => repository.refresh(any(), any()))
       .thenAnswer((_) async => const Ok(null));
   return repository;
