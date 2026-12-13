@@ -1,5 +1,10 @@
 {
   "@@locale": "en",
+  "balanceBooked": "Booked: {amount}",
+  "@balanceBooked": {
+    "description": "Booked balance shown small next to a lower expected balance.",
+    "placeholders": {"amount": {"type": "String"}}
+  },
   "balanceUpcoming": "Upcoming: {amount}",
   "@balanceUpcoming": {
     "description": "Expected balance shown under a booked balance: booked plus the day's and not yet booked operations.",
