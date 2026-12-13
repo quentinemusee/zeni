@@ -160,6 +160,35 @@ interface AccountReport {
   details?: Record<string, unknown>;
 }
 
+/** How many accounts of one connection are fetched at the same time. */
+export const ACCOUNT_CONCURRENCY = 4;
+
+/**
+ * Runs [task] on every item, at most [limit] at a time, and waits for all of
+ * them; the results keep the items' order.
+ */
+export async function mapConcurrent<T>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T, index: number) => Promise<void>,
+): Promise<PromiseSettledResult<void>[]> {
+  const results: PromiseSettledResult<void>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        await task(items[index], index);
+        results[index] = { status: "fulfilled", value: undefined };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 function countBy(keys: string[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const key of [...keys].sort()) counts[key] = (counts[key] ?? 0) + 1;
@@ -210,7 +239,8 @@ export async function syncConnection(
       return "expired";
     }
 
-    for (const account of await store.accounts(connection.id)) {
+    const accounts = await store.accounts(connection.id);
+    for (const account of accounts) {
       const report: AccountReport = {
         name: account.name,
         balance_types: [],
@@ -226,13 +256,21 @@ export async function syncConnection(
       const details = accountDetails.get(account.uid);
       if (details !== undefined) report.details = details;
       reports.push(report);
+    }
+    // Accounts are independent: fetch a few at a time, so that the bank's
+    // latency is paid once per batch instead of once per account.
+    const settled = await mapConcurrent(accounts, ACCOUNT_CONCURRENCY, async (account, i) => {
+      const report = reports[i];
       try {
         const lastBooked = await store.lastBookedAt(account.id);
         const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
-        const fetchAll = async (headers?: PsuHeaders) => ({
-          balances: await provider.fetchBalances(account.uid, headers),
-          transactions: await provider.fetchTransactions(account.uid, { since }, headers),
-        });
+        const fetchAll = async (headers?: PsuHeaders) => {
+          const [balances, transactions] = await Promise.all([
+            provider.fetchBalances(account.uid, headers),
+            provider.fetchTransactions(account.uid, { since }, headers),
+          ]);
+          return { balances, transactions };
+        };
         // A bank that needs PSU headers we cannot give gets an unattended
         // fetch instead, which counts in its daily limit.
         let fetched;
@@ -294,7 +332,10 @@ export async function syncConnection(
         }
         report.error = errorCode(error);
       }
-    }
+    });
+    // An expired session ends the run, once every account has settled.
+    const rejected = settled.find((result) => result.status === "rejected");
+    if (rejected !== undefined) throw rejected.reason;
 
     const failed = reports.length > 0 && reports.every((report) => report.error !== null);
     const rateLimited = failed && reports.every((report) => report.error === "rate_limited");
