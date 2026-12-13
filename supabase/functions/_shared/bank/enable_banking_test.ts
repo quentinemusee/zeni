@@ -154,6 +154,7 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
       name: "M. DUPONT",
       kind: "checking",
       ibanMasked: "FR76 •••• 0189",
+      iban: "FR7630006000011234567890189",
       currency: "EUR",
       isCard: false,
       cashAccountType: "CACC",
@@ -165,6 +166,7 @@ Deno.test("completeAuthorization maps the session and its accounts", async () =>
       name: "LIVRET A",
       kind: "savings",
       ibanMasked: null,
+      iban: null,
       currency: null,
       isCard: false,
       cashAccountType: "CACC",
@@ -209,6 +211,17 @@ Deno.test("consentExpiry maps session states", async () => {
     "GET /sessions/s": () => ({ body: { status: "AUTHORIZED" } }),
   });
   assertEquals((await provider.consentExpiry("s")).expiresAt, null);
+});
+
+Deno.test("accountIban reads the account details", async () => {
+  const { provider } = fakeApi({
+    "GET /accounts/uid-1/details": () => ({
+      body: { uid: "uid-1", account_id: { iban: " FR7630006000011234567890189 " } },
+    }),
+    "GET /accounts/uid-2/details": () => ({ body: { uid: "uid-2" } }),
+  });
+  assertEquals(await provider.accountIban("uid-1"), "FR7630006000011234567890189");
+  assertEquals(await provider.accountIban("uid-2"), null);
 });
 
 Deno.test("fetchBalances converts amounts to cents", async () => {

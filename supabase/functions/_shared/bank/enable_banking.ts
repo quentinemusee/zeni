@@ -134,6 +134,7 @@ export function toBankAccount(account: EbAccount): BankAccount {
     name,
     kind: guessAccountKind(cashAccountType, product, account.name ?? null, account.details ?? null),
     ibanMasked: maskIban(account.account_id?.iban),
+    iban: account.account_id?.iban?.trim() || null,
     currency: knownCurrency(account.currency),
     isCard: cashAccountType?.toUpperCase() === "CARD",
     cashAccountType,
@@ -332,6 +333,16 @@ export class EnableBankingProvider implements BankDataProvider {
       psu,
     );
     return body.balances.map(toBalance);
+  }
+
+  async accountIban(accountUid: string, psu?: PsuHeaders): Promise<string | null> {
+    const body = await this.#request<EbAccount>(
+      "GET",
+      `/accounts/${encodeURIComponent(accountUid)}/details`,
+      undefined,
+      psu,
+    );
+    return body.account_id?.iban?.trim() || null;
   }
 
   async fetchTransactions(

@@ -18,9 +18,12 @@ import {
 export type SyncTrigger = "link" | "manual" | "scheduled";
 
 export interface StoredAccount {
+  /** The account written to: a common account for a source of it. */
   id: string;
   uid: string;
   name: string;
+  /** Whether the account identity (IBAN fingerprint) is known. */
+  identified: boolean;
 }
 
 export interface StoredTransaction {
@@ -53,7 +56,10 @@ export interface SyncStore {
     },
   ): Promise<void>;
   sessionId(connectionId: string): Promise<string>;
+  /** The accounts a connection feeds, common accounts included. */
   accounts(connectionId: string): Promise<StoredAccount[]>;
+  /** Sets the identity of the account the connection fetches by [uid]. */
+  setIban(connectionId: string, uid: string, iban: string): Promise<void>;
   /** Latest booked date of an account, or null if it has none. */
   lastBookedAt(accountId: string): Promise<string | null>;
   /** Also sets the account currency when [currency] is known. */
@@ -155,6 +161,8 @@ interface AccountReport {
   remittance_lines?: Record<string, number>;
   oldest: string | null;
   newest: string | null;
+  /** Whether the account identity is known, after this sync. */
+  identified?: boolean;
   error: string | null;
   /** Raw account descriptors, known only right after a consent. */
   details?: Record<string, unknown>;
@@ -262,6 +270,20 @@ export async function syncConnection(
     const settled = await mapConcurrent(accounts, ACCOUNT_CONCURRENCY, async (account, i) => {
       const report = reports[i];
       try {
+        report.identified = account.identified;
+        // The identity of an account linked before it existed, fetched once
+        // with the user present (it would count in the unattended limit).
+        if (!account.identified && psu !== null) {
+          try {
+            const iban = await provider.accountIban(account.uid, psu);
+            if (iban !== null) {
+              await store.setIban(connection.id, account.uid, iban);
+              report.identified = true;
+            }
+          } catch {
+            // Best effort: the account stays unidentified until next time.
+          }
+        }
         const lastBooked = await store.lastBookedAt(account.id);
         const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
         const fetchAll = async (headers?: PsuHeaders) => {
