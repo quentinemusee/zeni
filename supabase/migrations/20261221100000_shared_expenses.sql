@@ -271,14 +271,14 @@ as $$
   ),
   exact as (
     select w.user_id,
-      abs(p_amount) * w.weight / sum(w.weight) over () as base,
-      abs(p_amount) * w.weight % sum(w.weight) over () as remainder
+      abs(p_amount) * w.weight / (sum(w.weight) over ())::bigint as base,
+      abs(p_amount) * w.weight % (sum(w.weight) over ())::bigint as remainder
     from weights w
   ),
   ranked as (
     select e.user_id, e.base,
       row_number() over (order by e.remainder desc, e.user_id) as rank,
-      abs(p_amount) - sum(e.base) over () as left_over
+      abs(p_amount) - (sum(e.base) over ())::bigint as left_over
     from exact e
   )
   select r.user_id,

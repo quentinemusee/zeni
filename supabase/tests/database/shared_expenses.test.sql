@@ -72,8 +72,11 @@ select public.bank_ingest_transactions(
 );
 reset role;
 
-select set_config('test.' || fingerprint, id::text, true)
-from public.transactions;
+select set_config('test.' || lower(raw_label), id::text, true)
+from public.transactions
+where account_id in (
+  'a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002',
+  'b0000000-0000-0000-0000-000000000001');
 
 select set_config('test.a_space', id::text, true) from public.spaces
 where personal_owner_id = '11111111-1111-1111-1111-111111111111';
@@ -101,12 +104,12 @@ select set_config('request.jwt.claims',
   true);
 
 select is_empty(
-  $$select 1 from public.transactions where id = current_setting('test.c1')::uuid$$,
+  $$select 1 from public.transactions where id = current_setting('test.courses')::uuid$$,
   'Bob does not see Alice''s hidden personal transactions'
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.home')::uuid)$$,
   '42501', null,
   'only the account holder shares an expense'
@@ -117,35 +120,35 @@ select set_config('request.jwt.claims',
   true);
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.p1')::uuid,
+  $$select public.share_expense(current_setting('test.wait')::uuid,
     current_setting('test.home')::uuid)$$,
   '22023', null,
   'a pending transaction cannot be shared'
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.s1')::uuid,
+  $$select public.share_expense(current_setting('test.epargne')::uuid,
     current_setting('test.home')::uuid)$$,
   '22023', null,
   'only current accounts pay shared expenses'
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.a_space')::uuid)$$,
   '42501', null,
   'an expense is shared with a shared space only'
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.home')::uuid, -9001)$$,
   '22023', null,
   'the shared part stays within the transaction'
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.home')::uuid, null, null,
     '[{"user_id": "11111111-1111-1111-1111-111111111111", "amount_cents": -9000},
       {"user_id": "44444444-4444-4444-4444-444444444444", "amount_cents": 0}]')$$,
@@ -154,7 +157,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.home')::uuid, null, null,
     '[{"user_id": "11111111-1111-1111-1111-111111111111", "amount_cents": -4000}]')$$,
   '22023', null,
@@ -162,14 +165,14 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$select public.share_expense(current_setting('test.c1')::uuid,
+  $$select public.share_expense(current_setting('test.courses')::uuid,
     current_setting('test.home')::uuid)$$,
   'Alice shares her groceries with Home'
 );
 
 select results_eq(
   $$select user_id, amount_cents from public.shared_expense_shares
-    where transaction_id = current_setting('test.c1')::uuid order by user_id$$,
+    where transaction_id = current_setting('test.courses')::uuid order by user_id$$,
   $$values ('11111111-1111-1111-1111-111111111111'::uuid, -4500::bigint),
            ('22222222-2222-2222-2222-222222222222'::uuid, -4500::bigint)$$,
   'by default, members get equal shares'
@@ -177,7 +180,7 @@ select results_eq(
 
 select is_empty(
   $$select 1 from public.v_budget_flows
-    where transaction_id = current_setting('test.c1')::uuid
+    where transaction_id = current_setting('test.courses')::uuid
       and space_id = current_setting('test.a_space')::uuid$$,
   'the shared part leaves Alice''s personal budget'
 );
@@ -192,7 +195,7 @@ select set_config('request.jwt.claims',
 
 select results_eq(
   $$select space_id, shared_space_id, paid_by from public.v_transactions
-    where id = current_setting('test.c1')::uuid$$,
+    where id = current_setting('test.courses')::uuid$$,
   $$select current_setting('test.home')::uuid, current_setting('test.home')::uuid,
     '11111111-1111-1111-1111-111111111111'::uuid$$,
   'Bob sees the shared expense in Home, paid by Alice'
@@ -205,7 +208,7 @@ select is_empty(
 );
 
 select is_empty(
-  $$select 1 from public.transactions where id = current_setting('test.r1')::uuid$$,
+  $$select 1 from public.transactions where id = current_setting('test.resto')::uuid$$,
   'nor her other transactions'
 );
 
@@ -233,7 +236,7 @@ select results_eq(
 );
 
 select lives_ok(
-  $$select public.set_shared_expense_category(current_setting('test.c1')::uuid,
+  $$select public.set_shared_expense_category(current_setting('test.courses')::uuid,
     (select id from public.categories
      where space_id = current_setting('test.home')::uuid
        and system_kind = 'uncategorized'))$$,
@@ -241,13 +244,13 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$select public.set_shared_expense_shares(current_setting('test.c1')::uuid, null)$$,
+  $$select public.set_shared_expense_shares(current_setting('test.courses')::uuid, null)$$,
   '42501', null,
   'only the payer divides the expense'
 );
 
 select throws_ok(
-  $$select public.unshare_expense(current_setting('test.c1')::uuid)$$,
+  $$select public.unshare_expense(current_setting('test.courses')::uuid)$$,
   '42501', null,
   'only the payer takes it back'
 );
@@ -255,7 +258,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.shared_expenses
     (transaction_id, space_id, amount_cents, payer_id, balanced)
-    values (current_setting('test.t1')::uuid, current_setting('test.home')::uuid,
+    values (current_setting('test.taxi')::uuid, current_setting('test.home')::uuid,
       -3000, '22222222-2222-2222-2222-222222222222', true)$$,
   '42501', null,
   'members do not write shared expenses directly'
@@ -266,7 +269,7 @@ select set_config('request.jwt.claims',
   true);
 
 select is_empty(
-  $$select 1 from public.transactions where id = current_setting('test.c1')::uuid$$,
+  $$select 1 from public.transactions where id = current_setting('test.courses')::uuid$$,
   'Carol, outside the space, sees nothing'
 );
 
@@ -323,7 +326,7 @@ select set_config('request.jwt.claims',
   true);
 
 select lives_ok(
-  $$select public.share_expense(current_setting('test.r1')::uuid,
+  $$select public.share_expense(current_setting('test.resto')::uuid,
     current_setting('test.home')::uuid, -1001)$$,
   'Alice shares a part of her dinner'
 );
@@ -331,7 +334,7 @@ select lives_ok(
 select results_eq(
   $$select space_id = current_setting('test.home')::uuid, amount_cents
     from public.transaction_splits
-    where transaction_id = current_setting('test.r1')::uuid
+    where transaction_id = current_setting('test.resto')::uuid
     order by amount_cents$$,
   $$values (false, -2000::bigint), (true, -1001::bigint)$$,
   'the transaction is split between her and Home'
@@ -339,14 +342,14 @@ select results_eq(
 
 select results_eq(
   $$select user_id, amount_cents from public.shared_expense_shares
-    where transaction_id = current_setting('test.r1')::uuid order by user_id$$,
+    where transaction_id = current_setting('test.resto')::uuid order by user_id$$,
   $$values ('11111111-1111-1111-1111-111111111111'::uuid, -501::bigint),
            ('22222222-2222-2222-2222-222222222222'::uuid, -500::bigint)$$,
   'the cent left goes to the first member by id'
 );
 
 select lives_ok(
-  $$select public.set_transaction_category(current_setting('test.r1')::uuid,
+  $$select public.set_transaction_category(current_setting('test.resto')::uuid,
     (select id from public.categories
      where space_id = current_setting('test.a_space')::uuid
        and system_kind = 'uncategorized'), false)$$,
@@ -356,14 +359,14 @@ select lives_ok(
 select results_eq(
   $$select count(*)::integer, sum(amount_cents)::bigint
     from public.transaction_splits
-    where transaction_id = current_setting('test.r1')::uuid
+    where transaction_id = current_setting('test.resto')::uuid
       and space_id = current_setting('test.home')::uuid$$,
   $$values (1, -1001::bigint)$$,
   'the shared part stays as it was'
 );
 
 select throws_ok(
-  $$select public.split_transaction(current_setting('test.r1')::uuid,
+  $$select public.split_transaction(current_setting('test.resto')::uuid,
     jsonb_build_array(jsonb_build_object('category_id',
       (select id from public.categories
        where space_id = current_setting('test.a_space')::uuid
@@ -373,7 +376,7 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$select public.set_shared_expense_shares(current_setting('test.r1')::uuid,
+  $$select public.set_shared_expense_shares(current_setting('test.resto')::uuid,
     '[{"user_id": "11111111-1111-1111-1111-111111111111", "amount_cents": 0},
       {"user_id": "22222222-2222-2222-2222-222222222222", "amount_cents": -1001}]')$$,
   'the payer divides freely'
@@ -453,12 +456,12 @@ select set_config('request.jwt.claims',
   '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
   true);
 
-select public.share_expense(current_setting('test.h1')::uuid,
+select public.share_expense(current_setting('test.hotel')::uuid,
   current_setting('test.home')::uuid);
 
 select results_eq(
   $$select user_id, amount_cents from public.shared_expense_shares
-    where transaction_id = current_setting('test.h1')::uuid order by user_id$$,
+    where transaction_id = current_setting('test.hotel')::uuid order by user_id$$,
   $$values ('11111111-1111-1111-1111-111111111111'::uuid, -6300::bigint),
            ('22222222-2222-2222-2222-222222222222'::uuid, -2700::bigint)$$,
   'once agreed, the default split applies'
@@ -469,12 +472,12 @@ update public.spaces set shared_expense_mode = 'common_unbalanced'
 where id = current_setting('test.home')::uuid;
 set local role authenticated;
 
-select public.share_expense(current_setting('test.e1')::uuid,
+select public.share_expense(current_setting('test.cinema')::uuid,
   current_setting('test.home')::uuid);
 
 select is(
   (select balanced from public.shared_expenses
-   where transaction_id = current_setting('test.e1')::uuid),
+   where transaction_id = current_setting('test.cinema')::uuid),
   false,
   'without balance, an expense creates no debt'
 );
@@ -485,7 +488,7 @@ where id = current_setting('test.home')::uuid;
 set local role authenticated;
 
 select throws_ok(
-  $$select public.share_expense(current_setting('test.x1')::uuid,
+  $$select public.share_expense(current_setting('test.musee')::uuid,
     current_setting('test.home')::uuid)$$,
   '22023', null,
   'a space that ignores shared expenses takes none'
@@ -497,19 +500,19 @@ select throws_ok(
 
 reset role;
 delete from public.shared_expenses
-where transaction_id = current_setting('test.h1')::uuid;
+where transaction_id = current_setting('test.hotel')::uuid;
 insert into public.shared_expenses
   (transaction_id, space_id, amount_cents, payer_id, balanced)
 values
-  (current_setting('test.h1')::uuid, current_setting('test.trip')::uuid,
+  (current_setting('test.hotel')::uuid, current_setting('test.trip')::uuid,
    -9000, '11111111-1111-1111-1111-111111111111', true),
-  (current_setting('test.t1')::uuid, current_setting('test.trip')::uuid,
+  (current_setting('test.taxi')::uuid, current_setting('test.trip')::uuid,
    -3000, '22222222-2222-2222-2222-222222222222', true);
 insert into public.shared_expense_shares (transaction_id, user_id, amount_cents)
-select current_setting('test.h1')::uuid, m.user_id, -3000
+select current_setting('test.hotel')::uuid, m.user_id, -3000
 from public.space_members m where m.space_id = current_setting('test.trip')::uuid
 union all
-select current_setting('test.t1')::uuid, m.user_id, -1000
+select current_setting('test.taxi')::uuid, m.user_id, -1000
 from public.space_members m where m.space_id = current_setting('test.trip')::uuid;
 
 select results_eq(
@@ -531,12 +534,12 @@ select set_config('request.jwt.claims',
   '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
   true);
 
-select public.unshare_expense(current_setting('test.c1')::uuid);
+select public.unshare_expense(current_setting('test.courses')::uuid);
 
 select results_eq(
   $$select space_id = current_setting('test.a_space')::uuid, amount_cents
     from public.transaction_splits
-    where transaction_id = current_setting('test.c1')::uuid$$,
+    where transaction_id = current_setting('test.courses')::uuid$$,
   $$values (true, -9000::bigint)$$,
   'taken back, the expense returns whole to Alice''s space'
 );
@@ -546,14 +549,14 @@ select set_config('request.jwt.claims',
   true);
 
 select is_empty(
-  $$select 1 from public.transactions where id = current_setting('test.c1')::uuid$$,
+  $$select 1 from public.transactions where id = current_setting('test.courses')::uuid$$,
   'and Bob no longer sees it'
 );
 
 select public.leave_space(current_setting('test.home')::uuid);
 
 select is_empty(
-  $$select 1 from public.transactions where id = current_setting('test.r1')::uuid$$,
+  $$select 1 from public.transactions where id = current_setting('test.resto')::uuid$$,
   'after leaving, Bob no longer sees the expenses of the space'
 );
 
