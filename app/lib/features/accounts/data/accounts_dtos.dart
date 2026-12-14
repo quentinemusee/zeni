@@ -20,6 +20,7 @@ abstract class AccountDto with _$AccountDto {
     String? ibanMasked,
     DateTime? balanceAt,
     int? expectedBalanceCents,
+    @Default(false) bool isCard,
   }) = _AccountDto;
 
   factory fromJson(Map<String, Object?> json) => _$AccountDtoFromJson(json);
@@ -28,7 +29,7 @@ abstract class AccountDto with _$AccountDto {
   static const columns =
       'id, owner_space_id, connection_id, kind, name, institution_name, '
       'iban_masked, currency, balance_cents, balance_at, '
-      'expected_balance_cents';
+      'expected_balance_cents, is_card';
 }
 
 /// A `public.bank_connections` row as returned by Supabase.

@@ -152,6 +152,42 @@ void main() {
     expect(find.text('Expense shared'), findsOneWidget);
   });
 
+  testWidgets('a card transaction shows its card and can be shared', (
+    tester,
+  ) async {
+    when(accounts.watchAccounts).thenAnswer(
+      (_) => Stream.value(const [
+        _account,
+        Account(
+          id: 'k1',
+          spaceId: 'p',
+          connectionId: 'c1',
+          kind: AccountKind.checking,
+          name: 'Visa',
+          balance: Money.eur(0),
+          isCard: true,
+        ),
+      ]),
+    );
+    final transaction = _tx();
+    await pumpSheet(
+      tester,
+      _personal,
+      AccountTransaction(
+        id: transaction.id,
+        accountId: 'k1',
+        spaceId: transaction.spaceId,
+        bookedAt: transaction.bookedAt,
+        amount: transaction.amount,
+        rawLabel: transaction.rawLabel,
+        normalizedLabel: transaction.normalizedLabel,
+      ),
+    );
+
+    expect(find.text('Visa'), findsOneWidget);
+    expect(find.text('Shared expense'), findsOneWidget);
+  });
+
   testWidgets('free amounts must add up to the shared amount', (tester) async {
     await pumpSheet(tester, _personal, _tx());
     await tester.tap(find.text('Shared expense'));

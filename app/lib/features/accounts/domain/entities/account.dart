@@ -17,6 +17,7 @@ final class Account {
     this.ibanMasked,
     this.balanceAt,
     this.expectedBalance,
+    this.isCard = false,
   });
 
   /// The account id.
@@ -50,6 +51,10 @@ final class Account {
   /// When the balance was last known: last sync, or last manual update.
   final DateTime? balanceAt;
 
+  /// Whether it is a payment card some banks expose as an account: kept for
+  /// its transactions, never listed with the accounts.
+  final bool isCard;
+
   /// Whether the balance is typed by hand.
   bool get isManual => connectionId == null;
 
@@ -65,7 +70,8 @@ final class Account {
       other.ibanMasked == ibanMasked &&
       other.balance == balance &&
       other.balanceAt == balanceAt &&
-      other.expectedBalance == expectedBalance;
+      other.expectedBalance == expectedBalance &&
+      other.isCard == isCard;
 
   @override
   int get hashCode => Object.hash(
@@ -79,6 +85,7 @@ final class Account {
     balance,
     balanceAt,
     expectedBalance,
+    isCard,
   );
 
   @override

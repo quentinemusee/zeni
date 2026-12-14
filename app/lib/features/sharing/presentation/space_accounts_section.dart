@@ -41,11 +41,14 @@ class SpaceAccountsSection extends ConsumerWidget {
     };
     final common = [
       for (final account in accounts)
-        if (account.spaceId == space.id) account,
+        if (account.spaceId == space.id && !account.isCard) account,
     ];
     final mine = [
       for (final account in accounts)
-        if (personal != null && account.spaceId == personal.id) account,
+        if (personal != null &&
+            account.spaceId == personal.id &&
+            !account.isCard)
+          account,
     ];
 
     bool feeds(Account account) => feedsAccount(
