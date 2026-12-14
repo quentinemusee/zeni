@@ -18,6 +18,9 @@ class SharingRealtime {
     'account_sources',
     'space_requests',
     'space_request_votes',
+    'shared_expenses',
+    'shared_expense_shares',
+    'settlements',
   ];
 
   /// Emits each time one of [tables] changes, until cancelled.

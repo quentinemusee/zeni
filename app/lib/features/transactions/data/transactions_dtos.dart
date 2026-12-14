@@ -24,6 +24,8 @@ abstract class TransactionDto with _$TransactionDto {
     String? counterparty,
     String? transferPairId,
     String? categoryId,
+    String? sharedSpaceId,
+    String? paidBy,
   }) = _TransactionDto;
 
   factory fromJson(Map<String, Object?> json) => _$TransactionDtoFromJson(json);
@@ -32,7 +34,8 @@ abstract class TransactionDto with _$TransactionDto {
   static const columns =
       'id, account_id, space_id, booked_at, amount_cents, currency, '
       'raw_label, normalized_label, counterparty, status, transfer_pair_id, '
-      'split_count, category_id, manually_categorized, version';
+      'split_count, category_id, manually_categorized, version, '
+      'shared_space_id, paid_by';
 }
 
 /// A `public.transaction_splits` row as returned by Supabase.

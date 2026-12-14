@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -40,6 +42,9 @@ class DriftSpacesRepository implements SpacesRepository {
               sharedExpenseMode: Value(
                 SharedExpenseModeCodec.parse(dto.sharedExpenseMode),
               ),
+              expenseSplit: Value(
+                dto.expenseSplit == null ? null : jsonEncode(dto.expenseSplit),
+              ),
             ),
         ]),
       );
@@ -55,5 +60,10 @@ extension on SpaceRow {
     budgetMonthStartDay: budgetMonthStartDay,
     combinedView: combinedView,
     sharedExpenseMode: sharedExpenseMode,
+    expenseSplit: expenseSplit == null
+        ? null
+        : (jsonDecode(expenseSplit!) as Map<String, Object?>).map(
+            (user, percent) => MapEntry(user, (percent! as num).toInt()),
+          ),
   );
 }

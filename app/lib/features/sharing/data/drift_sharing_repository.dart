@@ -30,6 +30,7 @@ class DriftSharingRepository implements SharingRepository {
     SpaceRequestKind.budget => 'budget',
     SpaceRequestKind.provision => 'provision',
     SpaceRequestKind.rule => 'rule',
+    SpaceRequestKind.expenseSplit => 'expense_split',
   };
 
   @override
@@ -297,6 +298,17 @@ class DriftSharingRepository implements SharingRepository {
     () => _remote.call<void>('set_shared_expense_mode', {
       'p_space_id': spaceId,
       'p_mode': mode.dbName,
+    }),
+  );
+
+  @override
+  Future<Result<void, Failure>> setExpenseSplit(
+    String spaceId,
+    Map<String, int>? split,
+  ) => guardRemote(
+    () => _remote.call<void>('set_expense_split', {
+      'p_space_id': spaceId,
+      'p_split': split,
     }),
   );
 

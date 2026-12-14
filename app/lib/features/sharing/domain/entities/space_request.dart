@@ -16,6 +16,9 @@ enum SpaceRequestKind {
 
   /// A categorization rule.
   rule,
+
+  /// The default split of shared expenses.
+  expenseSplit,
 }
 
 /// Where a request stands.

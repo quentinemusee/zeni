@@ -23,6 +23,12 @@ class TransactionsTable extends Table {
   TextColumn get categoryId => text().nullable()();
   BoolColumn get manuallyCategorized => boolean()();
 
+  /// The shared space it is a shared expense of, if any.
+  TextColumn get sharedSpaceId => text().nullable()();
+
+  /// Who paid it, when it is a shared expense.
+  TextColumn get paidBy => text().nullable()();
+
   /// Server version (see `public.transaction_versions`); 0 forces a fetch.
   IntColumn get version => integer().withDefault(const Constant(0))();
 
