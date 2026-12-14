@@ -156,6 +156,8 @@ class DriftTransactionsRepository implements TransactionsRepository {
                 splitCount: dto.splitCount,
                 categoryId: Value(dto.categoryId),
                 manuallyCategorized: dto.manuallyCategorized,
+                sharedSpaceId: Value(dto.sharedSpaceId),
+                paidBy: Value(dto.paidBy),
                 version: Value(dto.version),
               ),
           ], mode: InsertMode.insertOrReplace)
@@ -307,6 +309,8 @@ extension on TransactionRow {
     splitCount: splitCount,
     categoryId: categoryId,
     manuallyCategorized: manuallyCategorized,
+    sharedSpaceId: sharedSpaceId,
+    paidBy: paidBy,
   );
 }
 

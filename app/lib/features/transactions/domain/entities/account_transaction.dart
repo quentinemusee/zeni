@@ -19,6 +19,8 @@ final class AccountTransaction {
     this.splitCount = 1,
     this.categoryId,
     this.manuallyCategorized = false,
+    this.sharedSpaceId,
+    this.paidBy,
   });
 
   /// The transaction id.
@@ -27,7 +29,8 @@ final class AccountTransaction {
   /// The account it belongs to.
   final String accountId;
 
-  /// The space of that account.
+  /// The space of that account; for a shared expense of an account the user
+  /// cannot see, the shared space.
   final String spaceId;
 
   /// The booking date (a day, without time).
@@ -60,6 +63,15 @@ final class AccountTransaction {
   /// Whether a member chose its category.
   final bool manuallyCategorized;
 
+  /// The shared space it is a shared expense of, if any.
+  final String? sharedSpaceId;
+
+  /// The member who paid it, when it is a shared expense.
+  final String? paidBy;
+
+  /// Whether it is a shared expense.
+  bool get isShared => sharedSpaceId != null;
+
   /// Whether it is split into several categories.
   bool get isSplit => splitCount > 1;
 
@@ -78,7 +90,9 @@ final class AccountTransaction {
       other.isTransfer == isTransfer &&
       other.splitCount == splitCount &&
       other.categoryId == categoryId &&
-      other.manuallyCategorized == manuallyCategorized;
+      other.manuallyCategorized == manuallyCategorized &&
+      other.sharedSpaceId == sharedSpaceId &&
+      other.paidBy == paidBy;
 
   @override
   int get hashCode => Object.hash(
@@ -95,6 +109,8 @@ final class AccountTransaction {
     splitCount,
     categoryId,
     manuallyCategorized,
+    sharedSpaceId,
+    paidBy,
   );
 
   @override

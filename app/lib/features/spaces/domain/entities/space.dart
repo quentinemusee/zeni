@@ -32,6 +32,7 @@ final class Space {
     this.budgetMonthStartDay = 1,
     this.combinedView = false,
     this.sharedExpenseMode = SharedExpenseMode.commonBalanced,
+    this.expenseSplit,
   });
 
   /// The space id.
@@ -54,6 +55,10 @@ final class Space {
   /// What a personal expense marked as common does.
   final SharedExpenseMode sharedExpenseMode;
 
+  /// The agreed percentage of each member in a shared expense, by user id;
+  /// null for equal parts.
+  final Map<String, int>? expenseSplit;
+
   /// Whether this is the user's personal space.
   bool get isPersonal => kind == SpaceKind.personal;
 
@@ -65,7 +70,8 @@ final class Space {
       other.name == name &&
       other.budgetMonthStartDay == budgetMonthStartDay &&
       other.combinedView == combinedView &&
-      other.sharedExpenseMode == sharedExpenseMode;
+      other.sharedExpenseMode == sharedExpenseMode &&
+      sameSplit(other.expenseSplit, expenseSplit);
 
   @override
   int get hashCode => Object.hash(
@@ -75,8 +81,16 @@ final class Space {
     budgetMonthStartDay,
     combinedView,
     sharedExpenseMode,
+    expenseSplit?.length,
   );
 
   @override
   String toString() => 'Space($id, $kind, $name)';
+}
+
+/// Whether two default splits give every member the same part.
+bool sameSplit(Map<String, int>? a, Map<String, int>? b) {
+  if (a == null || b == null) return a == b;
+  return a.length == b.length &&
+      a.entries.every((entry) => b[entry.key] == entry.value);
 }

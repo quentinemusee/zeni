@@ -87,6 +87,13 @@ abstract interface class SharingRepository {
     SharedExpenseMode mode,
   );
 
+  /// Asks to divide the shared expenses of [spaceId] by [split] (the
+  /// percentage of each member, by user id), or in equal parts when null.
+  Future<Result<void, Failure>> setExpenseSplit(
+    String spaceId,
+    Map<String, int>? split,
+  );
+
   /// Accepts or refuses a request.
   Future<Result<void, Failure>> respond(
     String requestId, {

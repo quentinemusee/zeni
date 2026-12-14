@@ -23,6 +23,27 @@ void main() {
       expect(personal, isNot(shared));
       expect(shared.toString(), contains('Home'));
     });
+
+    test('compares default splits by member and part', () {
+      const split = Space(
+        id: 's2',
+        kind: SpaceKind.shared,
+        name: 'Home',
+        expenseSplit: {'u1': 70, 'u2': 30},
+      );
+      const same = Space(
+        id: 's2',
+        kind: SpaceKind.shared,
+        name: 'Home',
+        expenseSplit: {'u2': 30, 'u1': 70},
+      );
+      expect(split, same);
+      expect(split, isNot(shared));
+      expect(sameSplit(null, null), isTrue);
+      expect(sameSplit({'u1': 100}, null), isFalse);
+      expect(sameSplit({'u1': 100}, {'u1': 100, 'u2': 0}), isFalse);
+      expect(sameSplit({'u1': 60, 'u2': 40}, {'u1': 70, 'u2': 30}), isFalse);
+    });
   });
 
   group('WatchPersonalSpace', () {

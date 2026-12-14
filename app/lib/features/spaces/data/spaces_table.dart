@@ -16,6 +16,10 @@ class SpacesTable extends Table {
     Constant(SharedExpenseMode.commonBalanced.name),
   )();
 
+  /// JSON object: the percentage of each member, by user id; null for
+  /// equal parts.
+  TextColumn get expenseSplit => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

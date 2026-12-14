@@ -8,6 +8,7 @@ import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/budgets/data/budgets_tables.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/provisions/data/provisions_tables.dart';
+import 'package:zeni/features/shared_expenses/data/shared_expenses_tables.dart';
 import 'package:zeni/features/sharing/data/sharing_tables.dart';
 import 'package:zeni/features/spaces/data/spaces_table.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -43,6 +44,11 @@ part 'app_database.g.dart';
     SpaceRequestsTable,
     AccountVisibilitiesTable,
     AccountSourcesTable,
+    SharedExpensesTable,
+    ExpenseSharesTable,
+    SettlementsTable,
+    MemberBalancesTable,
+    SettleTransfersTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -51,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -106,6 +112,24 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 10) {
         await migrator.createTable(accountSourcesTable);
+      }
+      if (from < 11) {
+        // Tables created above already have the new columns.
+        if (from >= 4) {
+          await migrator.addColumn(
+            transactionsTable,
+            transactionsTable.sharedSpaceId,
+          );
+          await migrator.addColumn(transactionsTable, transactionsTable.paidBy);
+        }
+        if (from >= 9) {
+          await migrator.addColumn(spacesTable, spacesTable.expenseSplit);
+        }
+        await migrator.createTable(sharedExpensesTable);
+        await migrator.createTable(expenseSharesTable);
+        await migrator.createTable(settlementsTable);
+        await migrator.createTable(memberBalancesTable);
+        await migrator.createTable(settleTransfersTable);
       }
     },
   );

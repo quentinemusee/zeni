@@ -14,6 +14,7 @@ abstract class SpaceDto with _$SpaceDto {
     @Default(false) bool combinedView,
     @Default('common_balanced') String sharedExpenseMode,
     String? name,
+    Map<String, int>? expenseSplit,
   }) = _SpaceDto;
 
   factory fromJson(Map<String, Object?> json) => _$SpaceDtoFromJson(json);
@@ -21,7 +22,7 @@ abstract class SpaceDto with _$SpaceDto {
   /// The columns to select.
   static const columns =
       'id, kind, name, budget_month_start_day, combined_view, '
-      'shared_expense_mode';
+      'shared_expense_mode, expense_split';
 }
 
 /// Converts [SharedExpenseMode] to and from its Postgres name.

@@ -12,6 +12,8 @@ import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
+import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
+import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_realtime.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
@@ -98,6 +100,23 @@ MockSharingRepository emptySharingRepository() {
   return repository;
 }
 
+class MockSharedExpensesRepository extends Mock
+    implements SharedExpensesRepository;
+
+/// A shared expenses repository with no expense, balance or settlement.
+MockSharedExpensesRepository emptySharedExpensesRepository() {
+  final repository = MockSharedExpensesRepository();
+  when(repository.watchExpenses).thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchSettlements(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchBalances(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchPlan(any()))
+      .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.refresh(any())).thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
 /// No Realtime change ever comes.
 class FakeSharingRealtime implements SharingRealtime {
   @override
@@ -114,9 +133,15 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
 }
 
 /// Sharing without a server: no member, request, visibility or change.
-List<Override> sharingOverrides([SharingRepository? sharing]) => [
+List<Override> sharingOverrides([
+  SharingRepository? sharing,
+  SharedExpensesRepository? sharedExpenses,
+]) => [
   sharingRepositoryProvider.overrideWithValue(
     sharing ?? emptySharingRepository(),
+  ),
+  sharedExpensesRepositoryProvider.overrideWithValue(
+    sharedExpenses ?? emptySharedExpensesRepository(),
   ),
   sharingRealtimeProvider.overrideWithValue(FakeSharingRealtime()),
   selectedSpaceStoreProvider.overrideWithValue(FakeSelectedSpaceStore()),
