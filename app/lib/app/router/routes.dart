@@ -13,6 +13,7 @@ import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
+import 'package:zeni/features/shared_expenses/presentation/balance_page.dart';
 import 'package:zeni/features/sharing/presentation/join_page.dart';
 import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/home_page.dart';
@@ -49,7 +50,10 @@ class SignInRoute extends GoRouteData with $SignInRoute {
     TypedGoRoute<ProjectRoute>(path: 'project'),
     TypedGoRoute<ProvisionsRoute>(path: 'provisions'),
     TypedGoRoute<ProvisionRoute>(path: 'provision'),
-    TypedGoRoute<SpaceRoute>(path: 'space'),
+    TypedGoRoute<SpaceRoute>(
+      path: 'space',
+      routes: [TypedGoRoute<BalanceRoute>(path: 'balance')],
+    ),
     TypedGoRoute<TransactionsRoute>(
       path: 'transactions',
       routes: [
@@ -248,6 +252,15 @@ class SpaceRoute extends GoRouteData with $SpaceRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const SpacePage();
+}
+
+/// Who owes whom in the current shared space.
+class BalanceRoute extends GoRouteData with $BalanceRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BalancePage();
 }
 
 /// The App Link of an invitation (prod flavor).

@@ -23,12 +23,26 @@ String requestStatusLabel(AppLocalizations l10n, SpaceRequestStatus status) =>
       SpaceRequestStatus.reverted => l10n.requestReverted,
     };
 
-/// What [request] changes, in words; [categories] name the categories.
+/// The default split [split] in words; [names] name the members.
+String splitText(
+  AppLocalizations l10n,
+  Map<String, int>? split,
+  Map<String, String> names,
+) => split == null
+    ? l10n.spaceExpenseSplitEqual
+    : [
+        for (final MapEntry(key: user, value: percent) in split.entries)
+          l10n.memberPercent(names[user] ?? l10n.requestFormerMember, percent),
+      ].join(', ');
+
+/// What [request] changes, in words; [categories] name the categories and
+/// [names] the members.
 String requestText(
   AppLocalizations l10n,
   SpaceRequest request,
-  Map<String, Category> categories,
-) {
+  Map<String, Category> categories, {
+  Map<String, String> names = const {},
+}) {
   final payload = request.payload;
   final previous = request.previous;
   final currency = Currency.fromCode(
@@ -69,6 +83,19 @@ String requestText(
     case SpaceRequestKind.provision:
       final name = (payload['name'] ?? previous?['name'] ?? '') as String;
       return change(l10n.requestProvision(name));
+    case SpaceRequestKind.expenseSplit:
+      final split = payload['split'];
+      return l10n.requestExpenseSplit(
+        splitText(
+          l10n,
+          split is Map<String, Object?>
+              ? split.map(
+                  (user, percent) => MapEntry(user, (percent! as num).toInt()),
+                )
+              : null,
+          names,
+        ),
+      );
     case SpaceRequestKind.rule:
       final pattern =
           (payload['pattern'] ?? previous?['pattern'] ?? '') as String;

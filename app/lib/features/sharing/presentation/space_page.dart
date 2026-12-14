@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -12,6 +13,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
+import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
@@ -80,7 +82,7 @@ class SpacePage extends ConsumerWidget {
     Widget requestTile(SpaceRequest request) {
       final author = names[request.createdBy] ?? l10n.requestFormerMember;
       return ListTile(
-        title: Text(requestText(l10n, request, categories)),
+        title: Text(requestText(l10n, request, categories, names: names)),
         subtitle: Text(
           l10n.requestBy(
             author,
@@ -189,6 +191,14 @@ class SpacePage extends ConsumerWidget {
               onTap: busy ? null : () => _invite(context, ref, space),
             ),
             const Divider(),
+            ListTile(
+              leading: const Icon(Icons.balance_outlined),
+              title: Text(l10n.balanceTitle),
+              subtitle: Text(l10n.balanceHelp),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => const BalanceRoute().go(context),
+            ),
+            const Divider(),
             SpaceAccountsSection(space: space, me: me),
             const Divider(),
             SwitchListTile(
@@ -225,6 +235,14 @@ class SpacePage extends ConsumerWidget {
               subtitle: Text(expenseModeLabel(l10n, space.sharedExpenseMode)),
               trailing: const Icon(Icons.edit_outlined),
               onTap: busy ? null : () => _pickMode(context, ref, space),
+            ),
+            ListTile(
+              title: Text(l10n.spaceExpenseSplit),
+              subtitle: Text(splitText(l10n, space.expenseSplit, names)),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: busy || members.isEmpty
+                  ? null
+                  : () => _pickSplit(context, ref, space, members, me),
             ),
             if (pending.isNotEmpty) ...[
               const Divider(),
@@ -295,6 +313,26 @@ class SpacePage extends ConsumerWidget {
     if (done && context.mounted) notifyAgreement(context, ref);
   }
 
+  Future<void> _pickSplit(
+    BuildContext context,
+    WidgetRef ref,
+    Space space,
+    List<SpaceMember> members,
+    String me,
+  ) async {
+    final picked = await showDialog<({Map<String, int>? split})>(
+      context: context,
+      builder: (_) =>
+          _SplitDialog(split: space.expenseSplit, members: members, me: me),
+    );
+    if (picked == null || sameSplit(picked.split, space.expenseSplit)) return;
+    if (!context.mounted) return;
+    final done = await ref
+        .read(sharingControllerProvider.notifier)
+        .change((s) => s.setExpenseSplit(space.id, picked.split));
+    if (done && context.mounted) notifyAgreement(context, ref);
+  }
+
   Future<void> _invite(BuildContext context, WidgetRef ref, Space space) async {
     final result = await ref
         .read(sharingRepositoryProvider)
@@ -325,6 +363,110 @@ class _Header extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     child: Text(title, style: Theme.of(context).textTheme.titleSmall),
   );
+}
+
+/// Asks for the default split: equal parts or a percentage per member.
+class _SplitDialog extends StatefulWidget {
+  const new({required this.split, required this.members, required this.me});
+
+  final Map<String, int>? split;
+  final List<SpaceMember> members;
+  final String me;
+
+  @override
+  State<_SplitDialog> createState() => _SplitDialogState();
+}
+
+class _SplitDialogState extends State<_SplitDialog> {
+  late bool _percent = widget.split != null;
+  late final Map<String, TextEditingController> _fields = {
+    for (final member in widget.members)
+      member.userId: TextEditingController(
+        text: '${widget.split?[member.userId] ?? 0}',
+      ),
+  };
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    for (final field in _fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_percent) {
+      Navigator.of(context).pop((split: null));
+      return;
+    }
+    final split = {
+      for (final MapEntry(:key, :value) in _fields.entries)
+        key: int.tryParse(value.text.trim()) ?? -1,
+    };
+    if (!validSplit(split, _fields.keys)) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop((split: split));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.spaceExpenseSplit),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(l10n.spaceExpenseSplitEqual),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text(l10n.spaceExpenseSplitPercent),
+                ),
+              ],
+              selected: {_percent},
+              onSelectionChanged: (selected) =>
+                  setState(() => _percent = selected.single),
+            ),
+            if (_percent)
+              for (final member in widget.members)
+                TextField(
+                  controller: _fields[member.userId],
+                  decoration: InputDecoration(
+                    labelText: member.userId == widget.me
+                        ? l10n.spaceYou(member.displayName)
+                        : member.displayName,
+                    suffixText: '%',
+                  ),
+                  keyboardType: TextInputType.number,
+                ),
+            if (_percent && _invalid)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  l10n.spaceExpenseSplitInvalid,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(onPressed: _save, child: Text(l10n.save)),
+      ],
+    );
+  }
 }
 
 class _InviteSheet extends StatelessWidget {

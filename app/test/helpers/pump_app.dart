@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 
 import 'fakes.dart';
@@ -15,9 +16,10 @@ extension PumpApp on WidgetTester {
     List<Override> overrides = const [],
     Locale locale = const Locale('en'),
     SharingRepository? sharing,
+    SharedExpensesRepository? sharedExpenses,
   }) => pumpWidget(
     ProviderScope(
-      overrides: [...sharingOverrides(sharing), ...overrides],
+      overrides: [...sharingOverrides(sharing, sharedExpenses), ...overrides],
       child: MaterialApp(
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,

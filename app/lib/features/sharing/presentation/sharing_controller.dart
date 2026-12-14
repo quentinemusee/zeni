@@ -6,6 +6,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
+import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
@@ -36,13 +37,14 @@ class SharingController extends _$SharingController {
   }
 
   /// Fetches the members, requests and visibilities of the current shared
-  /// space.
+  /// space, the shared expenses and the space's balances.
   Future<void> refresh() async {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     if (!space.isPersonal) {
       await ref.read(sharingRepositoryProvider).refresh(space.id);
     }
+    await ref.read(sharedExpensesRepositoryProvider).refresh(space.id);
   }
 
   /// Creates a shared space and shows it; returns whether it worked.

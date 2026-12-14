@@ -16,7 +16,8 @@ import 'package:zeni/features/transactions/domain/usecases/split_transaction.dar
 part 'transactions_providers.g.dart';
 
 /// The transactions the current space shows, from the cache: those of its
-/// accounts, and of the personal accounts its members show in full there.
+/// accounts, of the personal accounts its members show in full there, and
+/// its shared expenses.
 @riverpod
 Stream<List<AccountTransaction>> transactions(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
@@ -30,13 +31,14 @@ Stream<List<AccountTransaction>> transactions(Ref ref) {
         (transactions) => [
           if (space != null)
             for (final transaction in transactions)
-              if (accountShownIn(
-                accountId: transaction.accountId,
-                accountSpaceId: transaction.spaceId,
-                spaceId: space.id,
-                visibilities: visibilities,
-                details: true,
-              ))
+              if (transaction.sharedSpaceId == space.id ||
+                  accountShownIn(
+                    accountId: transaction.accountId,
+                    accountSpaceId: transaction.spaceId,
+                    spaceId: space.id,
+                    visibilities: visibilities,
+                    details: true,
+                  ))
                 transaction,
         ],
       );
