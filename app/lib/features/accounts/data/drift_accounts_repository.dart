@@ -81,6 +81,7 @@ class DriftAccountsRepository implements AccountsRepository {
                 balanceCents: dto.balanceCents,
                 balanceAt: Value(dto.balanceAt),
                 expectedBalanceCents: Value(dto.expectedBalanceCents),
+                isCard: Value(dto.isCard),
               ),
           ])
           ..insertAll(_database.bankConnectionsTable, [
@@ -169,6 +170,7 @@ extension on AccountRow {
     expectedBalance: expectedBalanceCents == null
         ? null
         : Money(expectedBalanceCents!, Currency.fromCode(currency)),
+    isCard: isCard,
   );
 }
 

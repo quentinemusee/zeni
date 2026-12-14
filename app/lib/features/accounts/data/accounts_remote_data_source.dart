@@ -10,14 +10,13 @@ class AccountsRemoteDataSource {
 
   final SupabaseClient _client;
 
-  /// The visible accounts, without the payment cards some banks expose as
-  /// accounts (kept on the server for their transactions) nor the bank
-  /// accounts whose currency is not known yet.
+  /// The visible accounts, with the payment cards some banks expose as
+  /// accounts (for their transactions), without the bank accounts whose
+  /// currency is not known yet.
   Future<List<AccountDto>> fetchAccounts() async {
     final rows = await _client
         .from('accounts')
         .select(AccountDto.columns)
-        .eq('is_card', false)
         .not('currency', 'is', null);
     return rows.map(AccountDto.fromJson).toList();
   }

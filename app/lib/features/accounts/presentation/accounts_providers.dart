@@ -17,7 +17,8 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 part 'accounts_providers.g.dart';
 
 /// The accounts the current space shows, from the cache: its own, and the
-/// personal accounts its members made visible there.
+/// personal accounts its members made visible there; payment cards are left
+/// out.
 @riverpod
 Stream<List<Account>> accounts(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
@@ -31,12 +32,13 @@ Stream<List<Account>> accounts(Ref ref) {
         (accounts) => [
           if (space != null)
             for (final account in accounts)
-              if (accountShownIn(
-                accountId: account.id,
-                accountSpaceId: account.spaceId,
-                spaceId: space.id,
-                visibilities: visibilities,
-              ))
+              if (!account.isCard &&
+                  accountShownIn(
+                    accountId: account.id,
+                    accountSpaceId: account.spaceId,
+                    spaceId: space.id,
+                    visibilities: visibilities,
+                  ))
                 account,
         ],
       );

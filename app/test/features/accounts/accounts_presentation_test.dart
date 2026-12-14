@@ -50,6 +50,17 @@ final checking = Account(
   expectedBalance: const Money.eur(140000),
 );
 
+// A payment card the bank exposes as an account: never listed.
+const card = Account(
+  id: 'k1',
+  spaceId: 's1',
+  connectionId: 'c1',
+  kind: AccountKind.checking,
+  name: 'Visa Premier',
+  balance: Money.eur(-4200),
+  isCard: true,
+);
+
 final livret = Account(
   id: 'a2',
   spaceId: 's1',
@@ -72,7 +83,7 @@ void main() {
     spaces = MockSpacesRepository();
     when(accounts.refresh).thenAnswer((_) async => const Ok(null));
     when(accounts.watchAccounts)
-        .thenAnswer((_) => Stream.value([checking, livret]));
+        .thenAnswer((_) => Stream.value([checking, livret, card]));
     when(accounts.watchConnections).thenAnswer(
       (_) => Stream.value([
         BankConnection(
@@ -127,6 +138,7 @@ void main() {
       expect(find.text('Savings'), findsOneWidget);
       expect(find.text('Compte de dépôt'), findsOneWidget);
       expect(find.text('Livret A'), findsOneWidget);
+      expect(find.text('Visa Premier'), findsNothing);
       expect(
         find.text('BNP Paribas: the link expires in 3 days'),
         findsOneWidget,

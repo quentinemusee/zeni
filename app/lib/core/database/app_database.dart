@@ -57,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'zeni'));
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,6 +130,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(settlementsTable);
         await migrator.createTable(memberBalancesTable);
         await migrator.createTable(settleTransfersTable);
+      }
+      if (from >= 2 && from < 12) {
+        await migrator.addColumn(accountsTable, accountsTable.isCard);
       }
     },
   );

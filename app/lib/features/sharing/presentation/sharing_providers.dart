@@ -34,7 +34,7 @@ Stream<Map<AccountVisibilityKey, AccountVisibility>> accountVisibilities(
 Stream<List<AccountSource>> accountSources(Ref ref) =>
     ref.watch(sharingRepositoryProvider).watchAccountSources();
 
-/// Every cached account, whatever the current space.
+/// Every cached account, whatever the current space, payment cards included.
 @riverpod
 Stream<List<Account>> cachedAccounts(Ref ref) =>
     ref.watch(accountsRepositoryProvider).watchAccounts();

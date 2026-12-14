@@ -65,6 +65,16 @@ void main() {
             'balance_cents': 123456,
             'balance_at': '2026-12-12T04:00:00Z',
           },
+          {
+            'id': 'k1',
+            'owner_space_id': 's1',
+            'connection_id': 'c1',
+            'kind': 'checking',
+            'name': 'Visa',
+            'currency': 'EUR',
+            'balance_cents': -4200,
+            'is_card': true,
+          },
         ],
         connections: [
           {
@@ -99,6 +109,15 @@ void main() {
           ibanMasked: 'FR76 •••• 0189',
           balance: const Money.eur(123456),
           balanceAt: DateTime.utc(2026, 12, 12, 4),
+        ),
+        const Account(
+          id: 'k1',
+          spaceId: 's1',
+          connectionId: 'c1',
+          kind: AccountKind.checking,
+          name: 'Visa',
+          balance: Money.eur(-4200),
+          isCard: true,
         ),
       ]);
       expect(await repository.watchConnections().first, [

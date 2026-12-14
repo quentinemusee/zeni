@@ -19,6 +19,7 @@ class AccountsTable extends Table {
   IntColumn get balanceCents => integer()();
   DateTimeColumn get balanceAt => dateTime().nullable()();
   IntColumn get expectedBalanceCents => integer().nullable()();
+  BoolColumn get isCard => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
