@@ -321,7 +321,7 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
         "transaction_amount.currency",
         "value_date",
       ],
-      remittanceLines: 2,
+      remittanceLines: ["CB CAFE", "PARIS"],
     },
     {
       providerTxId: null,
@@ -343,7 +343,7 @@ Deno.test("fetchTransactions follows continuation keys", async () => {
         "transaction_amount.currency",
         "transaction_date",
       ],
-      remittanceLines: 0,
+      remittanceLines: [],
     },
   ]);
   assertEquals(new URL(calls[0].url).searchParams.get("strategy"), "longest");

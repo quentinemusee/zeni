@@ -355,6 +355,15 @@ Deno.test("identical transactions get distinct fingerprints", async () => {
   assertNotEquals(otherAccount[0].fingerprint, stored[0].fingerprint);
 });
 
+Deno.test("remittance lines are stored apart, null when none", async () => {
+  const stored = await toStoredTransactions("acc-1", [
+    tx({ remittanceLines: ["CB CAFE", "PARIS"] }),
+    tx({ remittanceLines: [] }),
+    tx(),
+  ]);
+  assertEquals(stored.map((item) => item.remittance_lines), [["CB CAFE", "PARIS"], null, null]);
+});
+
 Deno.test("addDays handles month boundaries", () => {
   assertEquals(addDays("2026-03-05", -10), "2026-02-23");
   assertEquals(addDays("2026-12-31", 1), "2027-01-01");

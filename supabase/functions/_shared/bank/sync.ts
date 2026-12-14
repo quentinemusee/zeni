@@ -39,6 +39,8 @@ export interface StoredTransaction {
   merchant_category_code: string | null;
   bank_transaction_code: string | null;
   proprietary_code: string | null;
+  /** Null when the bank gave no remittance line. */
+  remittance_lines: string[] | null;
 }
 
 export type ConnectionStatus = "active" | "expired" | "revoked" | "error";
@@ -134,6 +136,7 @@ export async function toStoredTransactions(
       merchant_category_code: tx.merchantCategoryCode,
       bank_transaction_code: tx.bankTransactionCode,
       proprietary_code: tx.proprietaryCode,
+      remittance_lines: tx.remittanceLines?.length ? tx.remittanceLines : null,
     });
   }
   return stored;
@@ -343,7 +346,7 @@ export async function syncConnection(
         const dates = stored.map((tx) => tx.booked_at).sort();
         report.filled_fields = countBy(transactions.flatMap((tx) => tx.filledFields ?? []));
         report.remittance_lines = countBy(
-          transactions.map((tx) => String(tx.remittanceLines ?? 0)),
+          transactions.map((tx) => String(tx.remittanceLines?.length ?? 0)),
         );
         report.oldest = dates[0] ?? null;
         report.newest = dates.at(-1) ?? null;

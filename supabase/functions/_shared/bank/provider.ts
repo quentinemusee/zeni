@@ -88,8 +88,8 @@ export interface BankTransaction {
    * fields a bank gives.
    */
   filledFields?: string[];
-  /** How many remittance lines the bank gave. */
-  remittanceLines?: number;
+  /** The non-empty remittance lines, trimmed, in the bank's order. */
+  remittanceLines?: string[];
 }
 
 export interface StartAuthorizationRequest {
