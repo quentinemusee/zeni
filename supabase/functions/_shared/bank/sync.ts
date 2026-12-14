@@ -82,6 +82,10 @@ export interface SyncStore {
     since: string | null,
     transactions: StoredTransaction[],
   ): Promise<number>;
+  /** Whether the whole history of an account should be fetched once. */
+  remittanceBackfillNeeded(accountId: string): Promise<boolean>;
+  /** The whole history of an account was fetched, or refused. */
+  remittanceBackfillDone(accountId: string): Promise<void>;
 }
 
 export class SyncLimitError extends Error {
@@ -164,6 +168,11 @@ interface AccountReport {
   remittance_lines?: Record<string, number>;
   oldest: string | null;
   newest: string | null;
+  /**
+   * Whole history fetched once for the remittance lines: "done", or the
+   * bank's error code when it refused.
+   */
+  backfill?: string;
   /** Whether the account identity is known, after this sync. */
   identified?: boolean;
   error: string | null;
@@ -288,8 +297,8 @@ export async function syncConnection(
           }
         }
         const lastBooked = await store.lastBookedAt(account.id);
-        const since = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
-        const fetchAll = async (headers?: PsuHeaders) => {
+        const recent = lastBooked === null ? null : addDays(lastBooked, -OVERLAP_DAYS);
+        const fetchAll = async (since: string | null, headers?: PsuHeaders) => {
           const [balances, transactions] = await Promise.all([
             provider.fetchBalances(account.uid, headers),
             provider.fetchTransactions(account.uid, { since }, headers),
@@ -298,20 +307,42 @@ export async function syncConnection(
         };
         // A bank that needs PSU headers we cannot give gets an unattended
         // fetch instead, which counts in its daily limit.
-        let fetched;
-        report.attended = psu !== null;
-        try {
-          fetched = await fetchAll(psu ?? undefined);
-        } catch (error) {
-          if (
-            psu === null || !(error instanceof BankProviderError) ||
-            error.code !== "psu_headers_missing"
-          ) {
-            throw error;
+        const fetchFrom = async (since: string | null) => {
+          report.attended = psu !== null;
+          try {
+            return await fetchAll(since, psu ?? undefined);
+          } catch (error) {
+            if (
+              psu === null || !(error instanceof BankProviderError) ||
+              error.code !== "psu_headers_missing"
+            ) {
+              throw error;
+            }
+            report.attended = false;
+            return await fetchAll(since);
           }
-          report.attended = false;
-          fetched = await fetchAll();
+        };
+        // Transactions imported before their remittance lines were kept:
+        // the whole history is fetched once, with the user present. A bank
+        // refusing it falls back to the last days, and is not asked again
+        // (unless it was only busy).
+        let since = recent;
+        let fetched;
+        let backfill = false;
+        if (recent !== null && psu !== null && await store.remittanceBackfillNeeded(account.id)) {
+          try {
+            fetched = await fetchFrom(null);
+            since = null;
+            backfill = true;
+            report.backfill = "done";
+          } catch (error) {
+            if (!(error instanceof BankProviderError)) throw error;
+            if (error.code === "session_expired") throw error;
+            report.backfill = error.code;
+            if (error.code !== "rate_limited") await store.remittanceBackfillDone(account.id);
+          }
         }
+        fetched ??= await fetchFrom(since);
         const { balances, transactions } = fetched;
         report.balance_types = balances.map((balance) => balance.type);
         const balance = pickBalance(balances);
@@ -351,6 +382,7 @@ export async function syncConnection(
         report.oldest = dates[0] ?? null;
         report.newest = dates.at(-1) ?? null;
         report.inserted = await store.ingestTransactions(account.id, since, stored);
+        if (backfill) await store.remittanceBackfillDone(account.id);
       } catch (error) {
         if (error instanceof BankProviderError && error.code === "session_expired") {
           throw error;

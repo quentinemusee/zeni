@@ -46,6 +46,8 @@ class FakeStore implements SyncStore {
   lastBooked: string | null = null;
   identified = true;
   ibans: { uid: string; iban: string }[] = [];
+  backfillNeeded = new Set<string>();
+  backfilled: string[] = [];
 
   beginSync(): Promise<string> {
     if (this.limitReached) return Promise.reject(new SyncLimitError());
@@ -88,6 +90,13 @@ class FakeStore implements SyncStore {
     this.ingested.push({ accountId, since, count: txs.length });
     return Promise.resolve(txs.length);
   }
+  remittanceBackfillNeeded(accountId: string) {
+    return Promise.resolve(this.backfillNeeded.has(accountId));
+  }
+  remittanceBackfillDone(accountId: string) {
+    this.backfilled.push(accountId);
+    return Promise.resolve();
+  }
 }
 
 function fakeProvider(
@@ -102,6 +111,8 @@ function fakeProvider(
     psuSeen?: (string | undefined)[];
     rejectPsu?: boolean;
     ibanFails?: boolean;
+    /** Error of the fetches of the whole history (since null). */
+    historyError?: Error;
   } = {},
 ): BankDataProvider {
   return {
@@ -131,6 +142,9 @@ function fakeProvider(
     },
     fetchTransactions: (_uid, query) => {
       options.sinceSeen?.push(query.since);
+      if (query.since === null && options.historyError) {
+        return Promise.reject(options.historyError);
+      }
       const [first, second] = options.txCurrencies ?? ["EUR", "EUR"];
       return Promise.resolve([
         tx({ currency: first }),
@@ -258,6 +272,124 @@ Deno.test("incremental syncs overlap the latest booked day", async () => {
   await syncConnection(store, fakeProvider({ sinceSeen }), connection, "scheduled", NOW);
   assertEquals(sinceSeen[0], "2026-11-25");
   assertEquals(store.ingested[0].since, "2026-11-25");
+});
+
+const PSU = { "Psu-Ip-Address": "203.0.113.7" };
+
+type BackfillReport = { accounts: { backfill?: string; error: string | null }[] };
+
+Deno.test("an account missing remittance lines fetches its history once", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  const sinceSeen: (string | null)[] = [];
+  await syncConnection(
+    store,
+    fakeProvider({ sinceSeen }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    PSU,
+  );
+  assertEquals(sinceSeen.sort(), ["2026-11-25", null].sort());
+  assertEquals(
+    store.ingested.find((item) => item.accountId === "acc-1")?.since,
+    null,
+  );
+  assertEquals(
+    store.ingested.find((item) => item.accountId === "acc-2")?.since,
+    "2026-11-25",
+  );
+  assertEquals(store.backfilled, ["acc-1"]);
+  const report = store.finished[0].report as BackfillReport;
+  assertEquals(report.accounts.map((account) => account.backfill), ["done", undefined]);
+});
+
+Deno.test("the history is never fetched without the user", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  const sinceSeen: (string | null)[] = [];
+  await syncConnection(store, fakeProvider({ sinceSeen }), connection, "scheduled", NOW);
+  assertEquals(sinceSeen, ["2026-11-25", "2026-11-25"]);
+  assertEquals(store.backfilled, []);
+});
+
+Deno.test("a bank refusing the history falls back to the last days", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  const sinceSeen: (string | null)[] = [];
+  const outcome = await syncConnection(
+    store,
+    fakeProvider({
+      sinceSeen,
+      historyError: new BankProviderError("invalid_request", "too old"),
+    }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    PSU,
+  );
+  assertEquals(outcome, "ok");
+  assertEquals(store.ingested.map((item) => item.since), ["2026-11-25", "2026-11-25"]);
+  assertEquals(store.backfilled, ["acc-1"]);
+  const report = store.finished[0].report as BackfillReport;
+  assertEquals(report.accounts[0].backfill, "invalid_request");
+  assertEquals(report.accounts[0].error, null);
+});
+
+Deno.test("a busy bank is asked for the history again next time", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  await syncConnection(
+    store,
+    fakeProvider({ historyError: new BankProviderError("rate_limited", "busy") }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    PSU,
+  );
+  assertEquals(store.backfilled, []);
+  assertEquals(store.ingested.length, 2);
+});
+
+Deno.test("an unexpected error during the history fetch fails the account", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  await syncConnection(
+    store,
+    fakeProvider({ historyError: new Error("boom") }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    PSU,
+  );
+  const report = store.finished[0].report as BackfillReport;
+  assertEquals(report.accounts[0].error, "unexpected");
+  assertEquals(store.backfilled, []);
+});
+
+Deno.test("an expired session during the history fetch ends the run", async () => {
+  const store = new FakeStore();
+  store.lastBooked = "2026-12-05";
+  store.backfillNeeded.add("acc-1");
+  const outcome = await syncConnection(
+    store,
+    fakeProvider({ historyError: new BankProviderError("session_expired", "gone") }),
+    connection,
+    "manual",
+    NOW,
+    new Map(),
+    PSU,
+  );
+  assertEquals(outcome, "expired");
 });
 
 Deno.test("an expired consent is detected without calling the bank", async () => {

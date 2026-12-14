@@ -147,6 +147,16 @@ export class SupabaseSyncStore implements SyncStore {
     ) as number;
   }
 
+  async remittanceBackfillNeeded(accountId: string): Promise<boolean> {
+    return check(
+      await this.db.rpc("bank_remittance_backfill_needed", { p_account_id: accountId }),
+    ) as boolean;
+  }
+
+  async remittanceBackfillDone(accountId: string): Promise<void> {
+    check(await this.db.rpc("bank_remittance_backfill_done", { p_account_id: accountId }));
+  }
+
   async upsertAccount(connectionId: string, account: BankAccount): Promise<string> {
     return check(
       await this.db.rpc("bank_upsert_account", {
