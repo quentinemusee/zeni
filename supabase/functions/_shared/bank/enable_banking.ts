@@ -169,10 +169,10 @@ export function toBankTransaction(tx: EbTransaction): BankTransaction | null {
   );
   const isDebit = tx.credit_debit_indicator === "DBIT";
   const counterpartyParty = isDebit ? tx.creditor : tx.debtor;
-  const label = (tx.remittance_information ?? [])
+  const lines = (tx.remittance_information ?? [])
     .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(" ");
+    .filter((line) => line.length > 0);
+  const label = lines.join(" ");
   const status: TransactionStatus = PENDING_STATUSES.has(tx.status) ? "pending" : "booked";
   return {
     providerTxId: tx.entry_reference?.trim() || null,
@@ -187,8 +187,7 @@ export function toBankTransaction(tx: EbTransaction): BankTransaction | null {
     bankTransactionCode: joinCode(tx.bank_transaction_code),
     proprietaryCode: joinCode(tx.proprietary_bank_transaction_code),
     filledFields: filledPaths(tx),
-    remittanceLines: (tx.remittance_information ?? [])
-      .filter((line) => line.trim().length > 0).length,
+    remittanceLines: lines,
   };
 }
 
