@@ -1,6 +1,6 @@
 -- Milestone 8, alerts: what a bank sync and a daily job write in the inbox.
 --
--- * After a successful sync, `evaluate_alerts(connection)` looks at the
+-- * After a successful sync, `evaluate_alerts(connections)` looks at the
 --   spaces its transactions count in: thresholds reached by the current
 --   budget month, new large expenses, new subscriptions. Each part runs on
 --   its own: one that fails is left for the next sync and stops nothing.
@@ -461,14 +461,14 @@ $$;
 -- After a sync (service_role RPC)
 -- ---------------------------------------------------------------------------
 
--- Writes the notifications a successful sync of p_connection_id gives rise
--- to. Warnings hold no more than an error code: database logs are not a place
--- for what users spend.
+-- Writes the notifications the successful syncs of p_connection_ids give rise
+-- to; each space is looked at once. Warnings hold no more than an error code:
+-- database logs are not a place for what users spend.
 --
 -- Budgets are computed for each member, over all their months: this may
 -- outlast the 8 seconds the API gives a statement. Nobody waits for it, and
 -- PostgREST applies the timeout set here.
-create function public.evaluate_alerts(p_connection_id uuid)
+create function public.evaluate_alerts(p_connection_ids uuid[])
 returns void
 language plpgsql
 security definer
@@ -478,14 +478,19 @@ as $$
 declare
   target uuid;
 begin
-  begin
-    perform private.notify_large_expenses(p_connection_id);
-  exception when others then
-    raise warning 'large expenses not evaluated: %', sqlstate;
-  end;
+  foreach target in array p_connection_ids loop
+    begin
+      perform private.notify_large_expenses(target);
+    exception when others then
+      raise warning 'large expenses not evaluated: %', sqlstate;
+    end;
+  end loop;
 
   for target in
-    select s from private.connection_spaces(p_connection_id) s order by s
+    select distinct s
+    from unnest(p_connection_ids) c
+    cross join lateral private.connection_spaces(c) s
+    order by s
   loop
     begin
       perform private.notify_budgets(target);
@@ -625,6 +630,6 @@ revoke execute on function
   private.run_daily_notifications()
 from public, anon, authenticated;
 
-revoke execute on function public.evaluate_alerts(uuid)
+revoke execute on function public.evaluate_alerts(uuid[])
 from public, anon, authenticated;
-grant execute on function public.evaluate_alerts(uuid) to service_role;
+grant execute on function public.evaluate_alerts(uuid[]) to service_role;

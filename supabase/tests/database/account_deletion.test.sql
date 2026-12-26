@@ -401,7 +401,7 @@ from public.transactions t
 join public.transaction_splits s on s.transaction_id = t.id
 where t.raw_label in ('MARKET', 'RENT');
 update public.bank_connections set last_synced_at = now();
-select public.evaluate_alerts(c.id) from public.bank_connections c;
+select public.evaluate_alerts(array_agg(c.id)) from public.bank_connections c;
 insert into public.notifications (user_id, kind, payload)
 select c.owner_id, 'consent_expiring',
   jsonb_build_object('connection_id', c.id)

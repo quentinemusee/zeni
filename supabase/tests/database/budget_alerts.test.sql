@@ -89,7 +89,7 @@ begin
   from public.transactions t, public.categories c
   where t.id = s.transaction_id and t.raw_label = p_ref
     and c.space_id = s.space_id and c.name_key = 'groceries';
-  perform public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+  perform public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 end;
 $$;
 
@@ -169,7 +169,7 @@ select results_eq(
 
 update private.alert_events
 set month = (month - interval '1 month')::date;
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select results_eq(
   $$select * from pg_temp.alerts()$$,
   $$values ('alice', '1', 150, 15100)$$,
@@ -224,7 +224,7 @@ where user_id = '22222222-2222-2222-2222-222222222222';
 insert into public.alert_thresholds (user_id, budget_id, percents)
 values ('11111111-1111-1111-1111-111111111111',
   'b0000000-0000-0000-0000-000000000001', '{}');
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select results_eq(
   $$select * from pg_temp.alerts()$$,
   $$values ('alice', '2', 100, 10500)$$,
@@ -270,7 +270,7 @@ delete from private.alert_events;
 delete from public.notifications;
 delete from public.transactions
 where booked_at >= current_setting('test.m')::date;
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select is_empty(
   $$select * from pg_temp.alerts()$$,
   'without any expense, there is nothing to tell'
@@ -319,7 +319,7 @@ from public.transactions t
 where t.id = s.transaction_id and t.raw_label = 'HIDDEN';
 delete from private.alert_events;
 delete from public.notifications;
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select results_eq(
   $$select * from pg_temp.alerts() where budget = '2'$$,
   $$values ('alice', '2', 80, 9000)$$,
@@ -332,7 +332,7 @@ insert into public.shared_expenses
 select id, '50000000-0000-0000-0000-000000000001', amount_cents,
   '11111111-1111-1111-1111-111111111111', false
 from public.transactions where raw_label = 'HIDDEN';
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select results_eq(
   $$select * from pg_temp.alerts() where budget = '2'$$,
   $$values ('bob', '2', 80, 9000)$$,
@@ -343,7 +343,7 @@ select results_eq(
 delete from private.alert_events;
 update public.accounts set connection_id = null, provider_account_ref = null
 where id = 'a0000000-0000-0000-0000-000000000002';
-select public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
 select results_eq(
   $$select * from pg_temp.alerts() where budget = '2'$$,
   $$values ('alice', '2', 80, 9000), ('bob', '2', 80, 9000)$$,
@@ -394,7 +394,7 @@ select throws_ok(
 
 select results_eq(
   $$select r from unnest(array['anon', 'authenticated', 'service_role']) r
-    where has_function_privilege(r, 'public.evaluate_alerts(uuid)',
+    where has_function_privilege(r, 'public.evaluate_alerts(uuid[])',
       'execute')$$,
   $$values ('service_role')$$,
   'only the server evaluates the alerts'
@@ -434,7 +434,7 @@ end;
 $$;
 set local role service_role;
 select lives_ok(
-  $$select public.evaluate_alerts('33333333-3333-3333-3333-333333333333')$$,
+  $$select public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}')$$,
   'a part that fails does not fail the evaluation'
 );
 reset role;

@@ -95,7 +95,7 @@ begin
   )::text, true);
   update public.bank_connections
   set last_synced_at = current_setting('test.now')::timestamptz;
-  perform public.evaluate_alerts('33333333-3333-3333-3333-333333333333');
+  perform public.evaluate_alerts('{33333333-3333-3333-3333-333333333333}');
   perform set_config('test.now', (
     current_setting('test.now')::timestamptz + interval '30 minutes'
   )::text, true);
