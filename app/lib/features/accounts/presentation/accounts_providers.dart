@@ -44,6 +44,66 @@ Stream<List<Account>> accounts(Ref ref) {
       );
 }
 
+/// The payment cards some banks list apart from their account, when the
+/// current space shows their operations; their balance means nothing.
+@riverpod
+Stream<List<Account>> cards(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  final visibilities =
+      ref.watch(accountVisibilitiesProvider).value ??
+      const <AccountVisibilityKey, AccountVisibility>{};
+  return ref
+      .watch(accountsRepositoryProvider)
+      .watchAccounts()
+      .map(
+        (accounts) => [
+          if (space != null)
+            for (final account in accounts)
+              if (account.isCard &&
+                  accountShownIn(
+                    accountId: account.id,
+                    accountSpaceId: account.spaceId,
+                    spaceId: space.id,
+                    visibilities: visibilities,
+                    details: true,
+                  ))
+                account,
+        ],
+      );
+}
+
+/// The account or card with [id] in the current space, `null` when it does
+/// not show there.
+@riverpod
+Account? shownAccount(Ref ref, String id) => [
+  ...?ref.watch(accountsProvider).value,
+  ...?ref.watch(cardsProvider).value,
+].where((account) => account.id == id).firstOrNull;
+
+/// The accounts and cards whose operations show in the current space: the
+/// bank fills them, and their owner shows more than their balance.
+@riverpod
+List<Account> accountsWithOperations(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  final visibilities =
+      ref.watch(accountVisibilitiesProvider).value ??
+      const <AccountVisibilityKey, AccountVisibility>{};
+  return [
+    if (space != null)
+      for (final account in ref.watch(accountsProvider).value ?? <Account>[])
+        if (!account.isManual &&
+            accountShownIn(
+              accountId: account.id,
+              accountSpaceId: account.spaceId,
+              spaceId: space.id,
+              visibilities: visibilities,
+              details: true,
+            ))
+          account,
+    ...?ref.watch(cardsProvider).value,
+  ];
+}
+
 /// The user's bank connections, from the cache.
 @riverpod
 Stream<List<BankConnection>> bankConnections(Ref ref) =>
@@ -73,8 +133,8 @@ Future<List<Institution>> institutions(Ref ref) async {
   };
 }
 
-/// The current time, overridable in tests.
-@riverpod
+/// The current time, read again at each sync; overridable in tests.
+@Riverpod(keepAlive: true)
 DateTime clock(Ref ref) => DateTime.now();
 
 @riverpod
@@ -83,7 +143,7 @@ CompleteBankLink completeBankLink(Ref ref) => CompleteBankLink(
   ref.watch(accountsRepositoryProvider),
 );
 
-@riverpod
+@Riverpod(keepAlive: true)
 SyncBanks syncBanks(Ref ref) => SyncBanks(
   ref.watch(bankLinkRepositoryProvider),
   ref.watch(accountsRepositoryProvider),

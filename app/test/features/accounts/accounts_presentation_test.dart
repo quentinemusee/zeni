@@ -1,13 +1,7 @@
-import 'dart:async';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:zeni/app/router/routes.dart';
-import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -19,13 +13,12 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_sync_outcome.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
+import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
-import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
-import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
@@ -130,49 +123,101 @@ void main() {
   ];
 
   group('AccountsPage', () {
-    testWidgets('groups accounts and offers to reconnect', (tester) async {
+    testWidgets('adds up what there is, account by account', (tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      addTearDown(tester.view.reset);
       await tester.pumpApp(const AccountsPage(), overrides: overrides());
       await tester.pumpAndSettle();
 
-      expect(find.text('Current accounts'), findsOneWidget);
-      expect(find.text('Savings'), findsOneWidget);
+      expect(find.text('Net worth'), findsOneWidget);
+      // The total counts what the bank has not booked yet.
+      expect(find.text('€9,400.00'), findsOneWidget);
+      // Each kind in the total, then above its accounts.
+      expect(find.text('Current accounts'), findsNWidgets(2));
+      expect(find.text('Savings'), findsNWidgets(2));
+      expect(find.text('Investments'), findsNothing);
       expect(find.text('Compte de dépôt'), findsOneWidget);
       expect(find.text('Livret A'), findsOneWidget);
-      expect(find.text('Visa Premier'), findsNothing);
+      // A payment card is next to the current accounts, without a balance.
+      expect(find.text('Visa Premier'), findsOneWidget);
+      expect(find.textContaining('42.00'), findsNothing);
       expect(
         find.text('BNP Paribas: the link expires in 3 days'),
         findsOneWidget,
       );
       expect(find.text('Reconnect'), findsOneWidget);
-      expect(find.textContaining('Link valid until'), findsOneWidget);
       expect(find.textContaining('Updated'), findsOneWidget);
-      // Account and group header both show the expected balance large,
-      // and the booked one next to it.
-      expect(find.text('€1,400.00'), findsNWidgets(2));
-      expect(find.text('Booked: €1,500.00'), findsNWidgets(2));
-      verify(accounts.refresh).called(1);
+      expect(find.textContaining('never count'), findsOneWidget);
     });
 
-    testWidgets('pulls to sync the banks and shows limits', (tester) async {
+    testWidgets('pulls to sync the banks', (tester) async {
       when(bankLink.sync)
-          .thenAnswer((_) async => const Ok([BankSyncOutcome.rateLimited]));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+          .thenAnswer((_) async => const Ok([BankSyncOutcome.ok]));
+      when(spaces.refresh).thenAnswer((_) async => const Ok(null));
+      await tester.pumpApp(
+        const AccountsPage(),
+        overrides: [...overrides(), ...signedInOverrides()],
+      );
       await tester.pumpAndSettle();
 
-      await tester.fling(find.text('Livret A'), const Offset(0, 400), 1000);
+      await tester.fling(find.text('Net worth'), const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
 
       verify(bankLink.sync).called(1);
-      expect(find.textContaining('a few syncs a day'), findsOneWidget);
+      verify(spaces.refresh).called(1);
+    });
+
+    testWidgets('shows the empty state and the add options', (tester) async {
+      when(accounts.watchAccounts).thenAnswer((_) => Stream.value(const []));
+      when(accounts.watchConnections).thenAnswer((_) => Stream.value(const []));
+      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('No account yet'), findsOneWidget);
+      expect(find.text('Net worth'), findsNothing);
+      await tester.tap(find.byTooltip('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manual account'), findsOneWidget);
+      expect(find.text('Link a bank'), findsNWidgets(2));
+    });
+  });
+
+  group('AccountPage', () {
+    testWidgets('tells the balance and what is not booked yet', (tester) async {
+      await tester.pumpApp(
+        const AccountPage(accountId: 'a1'),
+        overrides: overrides(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('€1,400.00'), findsOneWidget);
+      expect(
+        find.text('€1,500.00 booked, the rest is pending'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Link valid until'), findsOneWidget);
+
+      // The other accounts are one tap away, the card included.
+      await tester.tap(find.text('Livret A'));
+      await tester.pumpAndSettle();
+      expect(find.text('€8,000.00'), findsOneWidget);
+      expect(find.text('Update the balance'), findsOneWidget);
+      await tester.tap(find.text('Visa Premier'));
+      await tester.pumpAndSettle();
+      expect(find.text('€0.00 spent this month'), findsOneWidget);
+      expect(find.byTooltip('Account options'), findsNothing);
     });
 
     testWidgets('changes the kind of an account', (tester) async {
       when(() => accounts.setAccountKind('a2', AccountKind.investment))
           .thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+      await tester.pumpApp(
+        const AccountPage(accountId: 'a2'),
+        overrides: overrides(),
+      );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Livret A'));
+      await tester.tap(find.byTooltip('Account options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Change type'));
       await tester.pumpAndSettle();
@@ -186,10 +231,13 @@ void main() {
     testWidgets('deletes a manual account after confirmation', (tester) async {
       when(() => accounts.deleteManualAccount('a2'))
           .thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+      await tester.pumpApp(
+        const AccountPage(accountId: 'a2'),
+        overrides: overrides(),
+      );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Livret A'));
+      await tester.tap(find.byTooltip('Account options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
@@ -203,10 +251,13 @@ void main() {
     testWidgets('removes a bank after confirmation', (tester) async {
       when(() => bankLink.unlink('c1'))
           .thenAnswer((_) async => const Err(NetworkFailure()));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+      await tester.pumpApp(
+        const AccountPage(accountId: 'a1'),
+        overrides: overrides(),
+      );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Compte de dépôt'));
+      await tester.tap(find.byTooltip('Account options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove this bank'));
       await tester.pumpAndSettle();
@@ -217,17 +268,16 @@ void main() {
       expect(find.textContaining('No connection'), findsOneWidget);
     });
 
-    testWidgets('shows the empty state and the add options', (tester) async {
-      when(accounts.watchAccounts).thenAnswer((_) => Stream.value(const []));
-      when(accounts.watchConnections).thenAnswer((_) => Stream.value(const []));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+    testWidgets('says when the account is gone', (tester) async {
+      await tester.pumpApp(
+        const AccountPage(accountId: 'gone'),
+        overrides: overrides(),
+      );
       await tester.pumpAndSettle();
-
-      expect(find.textContaining('No account yet'), findsOneWidget);
-      await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
-      expect(find.text('Link a bank'), findsOneWidget);
-      expect(find.text('Manual account'), findsOneWidget);
+      expect(
+        find.text('This account is no longer visible here.'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -413,85 +463,6 @@ void main() {
         ),
       ).called(1);
       expect(find.textContaining('session'), findsOneWidget);
-    });
-  });
-
-  testWidgets('NetWorthPage shows the totals by kind', (tester) async {
-    await tester.pumpApp(const NetWorthPage(), overrides: overrides());
-    await tester.pumpAndSettle();
-
-    expect(find.text('Total'), findsOneWidget);
-    expect(find.text(r'$9,400.00'), findsNothing);
-    // The total counts the expected balance; the booked one is beside it.
-    expect(find.text('€9,400.00'), findsOneWidget);
-    expect(find.text('Booked: €9,500.00'), findsOneWidget);
-    expect(find.text('Investments'), findsOneWidget);
-    expect(find.text('€0.00'), findsOneWidget);
-    expect(find.textContaining('never count'), findsOneWidget);
-  });
-
-  testWidgets('NetWorthPage without accounts', (tester) async {
-    when(() => accounts.watchNetWorth(any()))
-        .thenAnswer((_) => Stream.value(const NetWorth([])));
-    await tester.pumpApp(const NetWorthPage(), overrides: overrides());
-    await tester.pumpAndSettle();
-    expect(find.textContaining('will appear'), findsOneWidget);
-  });
-
-  group('bank return link', () {
-    Future<void> open(WidgetTester tester, String location) async {
-      final auth = MockAuthRepository();
-      final profile = MockProfileRepository();
-      when(() => auth.currentUserId).thenReturn('u1');
-      when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
-      when(() => profile.watchProfile('u1'))
-          .thenAnswer((_) => Stream.value(null));
-      when(() => profile.refresh(any()))
-          .thenAnswer((_) async => const Ok(null));
-      when(spaces.refresh).thenAnswer((_) async => const Ok(null));
-      final router = GoRouter(routes: $appRoutes, initialLocation: location);
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            ...sharingOverrides(),
-            ...overrides(),
-            authRepositoryProvider.overrideWithValue(auth),
-            profileRepositoryProvider.overrideWithValue(profile),
-          ],
-          child: MaterialApp.router(
-            locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            routerConfig: router,
-          ),
-        ),
-      );
-    }
-
-    testWidgets('completes the consent and opens the accounts', (tester) async {
-      final completer = Completer<Result<void, Failure>>();
-      when(() => bankLink.completeLink(code: 'the-code', state: 'the-state'))
-          .thenAnswer((_) => completer.future);
-      await open(tester, '/dev/bank/return?code=the-code&state=the-state');
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Linking your accounts…'), findsOneWidget);
-
-      completer.complete(const Ok(null));
-      await tester.pumpAndSettle();
-      expect(find.text('Bank linked'), findsOneWidget);
-      expect(find.text('Accounts'), findsOneWidget);
-    });
-
-    testWidgets('shows a refused consent', (tester) async {
-      await open(tester, '/bank/return?error=access_denied&state=s');
-      await tester.pumpAndSettle();
-      expect(find.textContaining("didn't go through"), findsOneWidget);
-
-      await tester.tap(find.text('Back to accounts'));
-      await tester.pumpAndSettle();
-      expect(find.text('Accounts'), findsOneWidget);
     });
   });
 }

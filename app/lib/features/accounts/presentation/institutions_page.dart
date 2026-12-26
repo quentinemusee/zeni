@@ -4,7 +4,6 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/accounts/presentation/open_consent.dart';
 
 /// Picks the bank to link, then opens its consent page.
@@ -24,12 +23,6 @@ class _InstitutionsPageState extends ConsumerState<InstitutionsPage> {
     final institutions = ref.watch(institutionsProvider);
     final busy = ref.watch(accountsControllerProvider).isLoading;
     final controller = ref.read(accountsControllerProvider.notifier);
-
-    ref.listen(accountsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(

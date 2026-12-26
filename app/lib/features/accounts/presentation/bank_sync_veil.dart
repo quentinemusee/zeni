@@ -65,6 +65,10 @@ class BankSyncVeil extends ConsumerStatefulWidget {
 
 class _BankSyncVeilState extends ConsumerState<BankSyncVeil>
     with SingleTickerProviderStateMixin {
+  /// Keeps what the page holds (its scroll position, a text being typed)
+  /// when the veil falls and lifts.
+  final GlobalKey _content = GlobalKey();
+
   late final AnimationController _wave = AnimationController(
     vsync: this,
     duration: BankSyncVeil.period,
@@ -90,7 +94,7 @@ class _BankSyncVeilState extends ConsumerState<BankSyncVeil>
       tween: Tween(end: syncing ? 1 : 0),
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOut,
-      child: widget.child,
+      child: KeyedSubtree(key: _content, child: widget.child),
       builder: (context, strength, child) => strength == 0
           ? child!
           : AnimatedBuilder(
