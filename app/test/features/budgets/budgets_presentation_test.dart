@@ -108,7 +108,6 @@ void main() {
     accounts = MockAccountsRepository();
     budgets = MockBudgetsRepository();
     when(() => auth.currentUserId).thenReturn('u1');
-    when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
     when(() => profile.watchProfile('u1')).thenAnswer(
       (_) => Stream.value(
         const UserProfile(

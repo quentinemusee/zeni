@@ -4,7 +4,6 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
-import 'package:zeni/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
 
 import '../../../helpers/fakes.dart';
@@ -44,34 +43,6 @@ void main() {
       when(() => spaces.refresh())
           .thenAnswer((_) async => const Err(NetworkFailure()));
       expect(await sync(), const Err<void, Failure>(NetworkFailure()));
-    });
-  });
-
-  group('SignInWithGoogle', () {
-    test('signs in then syncs', () async {
-      when(() => auth.signInWithGoogle())
-          .thenAnswer((_) async => const Ok(null));
-      final result = await SignInWithGoogle(auth, sync)();
-      expect(result.isOk, isTrue);
-      verify(() => profile.refresh('u1')).called(1);
-    });
-
-    test('succeeds even if the first sync fails', () async {
-      when(() => auth.signInWithGoogle())
-          .thenAnswer((_) async => const Ok(null));
-      when(() => spaces.refresh())
-          .thenAnswer((_) async => const Err(NetworkFailure()));
-      expect((await SignInWithGoogle(auth, sync)()).isOk, isTrue);
-    });
-
-    test('stops on a sign-in failure', () async {
-      when(() => auth.signInWithGoogle())
-          .thenAnswer((_) async => const Err(CancelledFailure()));
-      expect(
-        await SignInWithGoogle(auth, sync)(),
-        const Err<void, Failure>(CancelledFailure()),
-      );
-      verifyNever(() => profile.refresh(any()));
     });
   });
 

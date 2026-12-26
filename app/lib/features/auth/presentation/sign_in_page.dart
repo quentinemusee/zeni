@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/brush_ring.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/auth/presentation/sign_in_controller.dart';
 
 class SignInPage extends ConsumerWidget {
@@ -56,6 +57,15 @@ class SignInPage extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (ref.watch(sessionLostProvider).value ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(
+                    l10n.failureUnauthorized,
+                    style: theme.textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: state.isLoading ? null : controller.signIn,

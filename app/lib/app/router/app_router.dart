@@ -1,34 +1,28 @@
-import 'dart:async';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/router/routes.dart';
-import 'package:zeni/features/auth/data/auth_data_providers.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 
 part 'app_router.g.dart';
 
 /// The app router: signed-out users only reach the sign-in screen.
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
-  final auth = ref.watch(authRepositoryProvider);
-  final authChanges = ValueNotifier<String?>(auth.currentUserId);
-  final subscription = auth.watchUserId().listen(
-    (userId) => authChanges.value = userId,
-  );
+  final user = ValueNotifier(ref.read(authUserIdProvider));
+  ref.listen(authUserIdProvider, (_, userId) => user.value = userId);
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     routes: $appRoutes,
-    refreshListenable: authChanges,
+    refreshListenable: user,
     redirect: (context, state) =>
-        authRedirect(signedIn: auth.currentUserId != null, uri: state.uri),
+        authRedirect(signedIn: user.value != null, uri: state.uri),
   );
 
   ref.onDispose(() {
-    unawaited(subscription.cancel());
-    authChanges.dispose();
     router.dispose();
+    user.dispose();
   });
   return router;
 }

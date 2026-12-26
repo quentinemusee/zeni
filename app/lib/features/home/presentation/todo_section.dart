@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
@@ -43,7 +43,7 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
     final theme = Theme.of(context);
     final space = widget.space;
     final now = ref.watch(clockProvider);
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final sort = ref.watch(sortCountsProvider);
     final banks = [
       for (final connection
@@ -216,7 +216,7 @@ class _DebtTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.zeniColors;
-    final mine = debt.fromUser == ref.watch(authUserIdProvider).value;
+    final mine = debt.fromUser == ref.watch(authUserIdProvider);
     return ActionTile(
       leading: Icon(
         Icons.balance_outlined,

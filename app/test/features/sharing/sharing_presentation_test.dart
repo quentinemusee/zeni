@@ -11,7 +11,6 @@ import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
@@ -130,7 +129,6 @@ void main() {
     spacesRepositoryProvider.overrideWithValue(spaces),
     accountsRepositoryProvider.overrideWithValue(accounts),
     currentSpaceProvider.overrideWith((ref) => Stream.value(_space)),
-    authUserIdProvider.overrideWith((ref) => Stream.value('u1')),
     transactionsRepositoryProvider.overrideWithValue(
       emptyTransactionsRepository(),
     ),

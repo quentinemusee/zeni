@@ -19,7 +19,6 @@ GoogleIdTokenSource googleIdTokenSource(Ref ref) =>
 AuthRepository authRepository(Ref ref) => SupabaseAuthRepository(
   ref.watch(supabaseClientProvider).auth,
   ref.watch(googleIdTokenSourceProvider),
-  ref.watch(appDatabaseProvider),
 );
 
 @Riverpod(keepAlive: true)

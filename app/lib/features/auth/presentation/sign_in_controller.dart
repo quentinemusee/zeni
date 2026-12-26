@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/result/result.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/auth/data/auth_data_providers.dart';
 
 part 'sign_in_controller.g.dart';
 
@@ -12,7 +12,7 @@ class SignInController extends _$SignInController {
 
   Future<void> signIn() async {
     state = const AsyncLoading();
-    final result = await ref.read(signInWithGoogleProvider)();
+    final result = await ref.read(authRepositoryProvider).signInWithGoogle();
     if (!ref.mounted) return;
     state = switch (result) {
       Ok() => const AsyncData(null),

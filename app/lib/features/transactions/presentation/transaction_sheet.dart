@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
@@ -102,7 +102,7 @@ class TransactionSheet extends ConsumerWidget {
     final splits = transaction.isSplit || transaction.isShared
         ? ref.watch(transactionSplitsProvider(transaction.id)).value ?? []
         : const <TransactionSplit>[];
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final personal = ref.watch(personalSpaceProvider).value;
     // The groups an expense can be shared with.
     ref.watch(spacesProvider);

@@ -30,7 +30,7 @@ void main() {
     profile = MockProfileRepository();
     spaces = MockSpacesRepository();
     when(() => auth.currentUserId).thenReturn('u1');
-    when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
+    when(auth.watchSessionLost).thenAnswer((_) => Stream.value(false));
     when(() => profile.watchProfile('u1')).thenAnswer(
       (_) => Stream.value(
         const UserProfile(
@@ -68,7 +68,6 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(auth.signInWithGoogle).called(1);
-      verify(() => profile.refresh('u1')).called(1);
     });
 
     testWidgets('shows a translated error', (tester) async {

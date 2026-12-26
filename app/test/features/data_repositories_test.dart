@@ -124,20 +124,5 @@ void main() {
         Space(id: 's1', kind: SpaceKind.personal),
       ]);
     });
-
-    test('clearAll wipes the cache', () async {
-      when(remote.fetchAll).thenAnswer(
-        (_) async => [
-          const SpaceDto(
-            id: 's1',
-            kind: SpaceKind.personal,
-            budgetMonthStartDay: 1,
-          ),
-        ],
-      );
-      await repository.refresh();
-      await database.clearAll();
-      expect(await repository.watchSpaces().first, isEmpty);
-    });
   });
 }

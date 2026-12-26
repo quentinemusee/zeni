@@ -95,6 +95,9 @@ class FakeSupabase {
   /// Errors thrown instead of answering, by function or table name.
   final Map<String, FakePostgrestError> failures = {};
 
+  /// Whether the server still knows the session of the phone.
+  bool knowsSession = true;
+
   /// What a sync with any bank ends with: `ok`, `expired`, `rate_limited`
   /// or `failed`.
   String bankOutcome = 'ok';
@@ -130,6 +133,7 @@ class FakeSupabase {
       if (failures[name] case final failure?) throw failure;
       final json =
           (body.isEmpty ? null : jsonDecode(body)) ?? const <String, Object?>{};
+      if (area == 'auth') return _auth(name, request);
       if (area == 'functions') {
         return jsonResponse(_edge(name, json as Row), request: request);
       }
@@ -196,6 +200,46 @@ class FakeSupabase {
     final rows = tables[table] ?? _unknown(table);
     for (final match in queryRows(rows, filters)) {
       rows.firstWhere((row) => row['id'] == match['id']).addAll(changes);
+    }
+  }
+
+  // -- Auth ----------------------------------------------------------------
+
+  /// A session of Camille, as the phone keeps it.
+  static String session({bool expired = false}) {
+    String encode(Object value) =>
+        base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+    final end = DateTime.utc(expired ? 2020 : 2100);
+    final claims = {
+      'sub': DemoHousehold.me,
+      'exp': end.millisecondsSinceEpoch ~/ 1000,
+    };
+    return jsonEncode({
+      'access_token': '${encode({'alg': 'none'})}.${encode(claims)}.signature',
+      'token_type': 'bearer',
+      'refresh_token': 'refresh-token',
+      'user': {'id': DemoHousehold.me, 'aud': 'authenticated'},
+    });
+  }
+
+  http.Response _auth(String name, http.BaseRequest request) {
+    switch ((name, request.url.queryParameters['grant_type'])) {
+      case ('token', 'id_token'):
+        knowsSession = true;
+        return jsonResponse(jsonDecode(session()), request: request);
+      case ('token', 'refresh_token') when knowsSession:
+        return jsonResponse(jsonDecode(session()), request: request);
+      case ('token', 'refresh_token'):
+        return jsonResponse(
+          {'error_code': 'refresh_token_not_found', 'msg': 'Not found'},
+          request: request,
+          status: 400,
+        );
+      case ('logout', _):
+        knowsSession = false;
+        return http.Response('', 204, request: request);
+      default:
+        return _unknown(name);
     }
   }
 

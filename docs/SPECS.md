@@ -394,7 +394,7 @@ Les règles de visibilité sont appliquées par Postgres (Row Level Security) et
 ### Sur le téléphone
 
 - Verrouillage par empreinte (ou code de l'appareil) à l'ouverture et après 5 minutes en arrière-plan, activable dans les paramètres.
-- Base drift chiffrée (SQLCipher), clé dans le Keystore Android via flutter\_secure\_storage.
+- Base drift chiffrée (SQLite3 Multiple Ciphers), clé dans le Keystore Android via flutter\_secure\_storage. Elle appartient à la session : se déconnecter, ou perdre sa session, l'efface, et elle ne part dans aucune sauvegarde.
 - Écrans masqués dans la liste des applications récentes (`FLAG_SECURE`).
 - Option « Notifications discrètes » : aucun montant sur l'écran verrouillé.
 

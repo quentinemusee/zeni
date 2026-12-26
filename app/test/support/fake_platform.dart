@@ -1,12 +1,41 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show DatabaseConnection, GeneratedDatabase;
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/storage/local_flags.dart';
+import 'package:zeni/features/auth/data/google_id_token_source.dart';
 import 'package:zeni/features/sharing/data/sharing_realtime.dart';
 import 'package:zeni/features/spaces/data/selected_space_store.dart';
+
+/// Signs in with the only Google account of the phone.
+class FakeGoogle implements GoogleIdTokenSource {
+  @override
+  Future<GoogleIdToken> obtain() async => (idToken: 'token', rawNonce: 'nonce');
+
+  @override
+  Future<void> signOut() async {}
+}
+
+/// Opens a new cache in memory for each session.
+class MemoryCache implements CacheFile {
+  @override
+  DatabaseConnection open(String userId, {required int version}) =>
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      );
+
+  @override
+  Future<void> close(GeneratedDatabase database) => database.close();
+
+  @override
+  Future<void> delete() async {}
+}
 
 /// Lets a test play the other members' changes.
 class FakeRealtime implements SharingRealtime {

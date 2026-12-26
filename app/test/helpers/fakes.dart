@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
@@ -35,12 +36,11 @@ class MockBankLinkRepository extends Mock implements BankLinkRepository;
 
 class MockTransactionsRepository extends Mock implements TransactionsRepository;
 
-/// A user signed in as `u1`, whose profile syncs without a change.
+/// The session and the profile of `u1`, which sync without a change.
 List<Override> signedInOverrides() {
   final auth = MockAuthRepository();
   final profile = MockProfileRepository();
   when(() => auth.currentUserId).thenReturn('u1');
-  when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
   when(() => profile.watchProfile('u1')).thenAnswer((_) => Stream.value(null));
   when(() => profile.refresh(any())).thenAnswer((_) async => const Ok(null));
   return [
@@ -148,11 +148,13 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
   Future<void> write(String spaceId) async {}
 }
 
-/// Sharing without a server: no member, request, visibility or change.
+/// The user `u1` and their sharing without a server: no member, request,
+/// visibility or change.
 List<Override> sharingOverrides([
   SharingRepository? sharing,
   SharedExpensesRepository? sharedExpenses,
 ]) => [
+  authUserIdProvider.overrideWithBuild((_, _) => 'u1'),
   sharingRepositoryProvider.overrideWithValue(
     sharing ?? emptySharingRepository(),
   ),

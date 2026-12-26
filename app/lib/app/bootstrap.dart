@@ -12,6 +12,12 @@ Future<void> bootstrap() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
     authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()),
+    // The screens show the cache meanwhile: better tell soon that nothing
+    // comes than insist.
+    postgrestOptions: const PostgrestClientOptions(
+      retryCount: 1,
+      requestTimeout: Duration(seconds: 30),
+    ),
   );
   runApp(const ProviderScope(child: ZeniApp()));
 }

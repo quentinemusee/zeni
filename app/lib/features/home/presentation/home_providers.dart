@@ -1,9 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/home/domain/entities/month_timeline.dart';
@@ -96,7 +96,7 @@ MonthTimeline? monthTimeline(Ref ref) {
 /// The requests of [spaceId] that wait for the answer of the user.
 @riverpod
 List<SpaceRequest> requestsForMe(Ref ref, String spaceId) {
-  final me = ref.watch(authUserIdProvider).value;
+  final me = ref.watch(authUserIdProvider);
   if (me == null) return const [];
   return [
     for (final request
@@ -109,7 +109,7 @@ List<SpaceRequest> requestsForMe(Ref ref, String spaceId) {
 /// The payments of [spaceId] that the user has to make or to receive.
 @riverpod
 List<SettleTransfer> myTransfers(Ref ref, String spaceId) {
-  final me = ref.watch(authUserIdProvider).value;
+  final me = ref.watch(authUserIdProvider);
   return [
     for (final transfer
         in ref.watch(settlePlanProvider(spaceId)).value ??
@@ -124,7 +124,4 @@ bool spaceNeedsMe(Ref ref, String spaceId) =>
     ref.watch(requestsForMeProvider(spaceId)).isNotEmpty ||
     ref
         .watch(myTransfersProvider(spaceId))
-        .any(
-          (transfer) =>
-              transfer.fromUser == ref.watch(authUserIdProvider).value,
-        );
+        .any((transfer) => transfer.fromUser == ref.watch(authUserIdProvider));

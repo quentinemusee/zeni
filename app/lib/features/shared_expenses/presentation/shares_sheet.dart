@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
@@ -134,7 +134,7 @@ class _SharesSheetState extends ConsumerState<SharesSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final members =
         ref.watch(spaceMembersProvider(widget.spaceId)).value ?? const [];
     final currency = widget.total.currency;

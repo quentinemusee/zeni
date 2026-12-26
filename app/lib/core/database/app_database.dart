@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/data/accounts_tables.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
@@ -18,9 +22,8 @@ import 'package:zeni/features/transactions/domain/entities/category.dart';
 
 part 'app_database.g.dart';
 
-/// The local cache: the only source the interface reads from.
-///
-/// Encrypted with SQLCipher in milestone 8.
+/// The local cache: the only source the interface reads from. Its file is
+/// encrypted (see [CacheFile]).
 @DriftDatabase(
   tables: [
     ProfilesTable,
@@ -52,103 +55,33 @@ part 'app_database.g.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  /// Opens the on-device database, or [executor] in tests.
-  new([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'zeni'));
+  /// Opens the cache that [e] gives access to.
+  new(super.e);
+
+  /// To increase each time a table changes: the file of another version is
+  /// thrown away, and the next sync fills a new one.
+  static const version = 13;
 
   @override
-  int get schemaVersion => 12;
-
-  @override
-  MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (migrator, from, to) async {
-      if (from < 2) {
-        await migrator.createTable(accountsTable);
-        await migrator.createTable(bankConnectionsTable);
-        await migrator.createTable(netWorthTable);
-      } else if (from < 3) {
-        await migrator.addColumn(
-          accountsTable,
-          accountsTable.expectedBalanceCents,
-        );
-        await migrator.addColumn(
-          netWorthTable,
-          netWorthTable.expectedBalanceCents,
-        );
-      }
-      if (from < 4) {
-        await migrator.createTable(transactionsTable);
-        await migrator.createTable(transactionSplitsTable);
-        await migrator.createTable(categoriesTable);
-        await migrator.createTable(categorizationRulesTable);
-      } else if (from < 5) {
-        await migrator.addColumn(transactionsTable, transactionsTable.version);
-      }
-      if (from < 6) {
-        await migrator.createTable(budgetMonthsTable);
-        await migrator.createTable(monthSummariesTable);
-        await migrator.createTable(budgetProgressTable);
-        await migrator.createTable(savingsGoalProgressTable);
-      }
-      if (from < 7) {
-        await migrator.createTable(provisionsTable);
-        await migrator.createTable(recurringSeriesTable);
-        await migrator.createTable(balanceHeadersTable);
-        await migrator.createTable(provisionLinksTable);
-      } else if (from < 8) {
-        // A cache: the provisions are fetched again.
-        await migrator.deleteTable(provisionsTable.actualTableName);
-        await migrator.createTable(provisionsTable);
-      }
-      if (from < 9) {
-        // Caches: fetched again with their new columns.
-        await migrator.deleteTable(spacesTable.actualTableName);
-        await migrator.createTable(spacesTable);
-        await migrator.deleteTable(netWorthTable.actualTableName);
-        await migrator.createTable(netWorthTable);
-        await migrator.createTable(spaceMembersTable);
-        await migrator.createTable(spaceRequestsTable);
-        await migrator.createTable(accountVisibilitiesTable);
-      }
-      if (from < 10) {
-        await migrator.createTable(accountSourcesTable);
-      }
-      if (from < 11) {
-        // Tables created above already have the new columns.
-        if (from >= 4) {
-          await migrator.addColumn(
-            transactionsTable,
-            transactionsTable.sharedSpaceId,
-          );
-          await migrator.addColumn(transactionsTable, transactionsTable.paidBy);
-        }
-        if (from >= 9) {
-          await migrator.addColumn(spacesTable, spacesTable.expenseSplit);
-        }
-        await migrator.createTable(sharedExpensesTable);
-        await migrator.createTable(expenseSharesTable);
-        await migrator.createTable(settlementsTable);
-        await migrator.createTable(memberBalancesTable);
-        await migrator.createTable(settleTransfersTable);
-      }
-      if (from >= 2 && from < 12) {
-        await migrator.addColumn(accountsTable, accountsTable.isCard);
-      }
-    },
-  );
-
-  /// Deletes every cached row, for example at sign-out.
-  Future<void> clearAll() => transaction(() async {
-    for (final table in allTables) {
-      await delete(table).go();
-    }
-  });
+  int get schemaVersion => version;
 }
 
-/// The app-wide database instance.
+/// The cache of the signed-in user. Nothing is left on the phone once their
+/// session is over, whether they closed it or the server did.
 @Riverpod(keepAlive: true)
 AppDatabase appDatabase(Ref ref) {
-  final database = AppDatabase();
-  ref.onDispose(database.close);
+  // Each session has its own, with its own access to the file.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  final file = ref.watch(cacheFileProvider);
+  final userId = ref.watch(authUserIdProvider);
+  if (userId == null) unawaited(file.delete());
+  final database = AppDatabase(
+    userId == null
+        ? NativeDatabase.memory()
+        : file.open(userId, version: AppDatabase.version),
+  );
+  // What still writes for the previous user fails instead of reaching the
+  // cache of the next one.
+  ref.onDispose(() => unawaited(file.close(database)));
   return database;
 }

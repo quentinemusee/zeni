@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
@@ -52,9 +53,7 @@ class AppSync extends _$AppSync {
   @override
   SyncStatus build() {
     // Nothing is known yet about the data of the next user.
-    ref.listen(authUserIdProvider, (_, user) {
-      if (user case AsyncData(value: null)) state = const SyncStatus();
-    });
+    ref.watch(authUserIdProvider);
     return const SyncStatus();
   }
 

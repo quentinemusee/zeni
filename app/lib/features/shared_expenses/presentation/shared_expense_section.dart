@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -30,7 +30,7 @@ String memberName(
   String spaceId,
   String userId,
 ) {
-  if (userId == ref.watch(authUserIdProvider).value) return l10n.you;
+  if (userId == ref.watch(authUserIdProvider)) return l10n.you;
   final members = ref.watch(spaceMembersProvider(spaceId)).value ?? const [];
   return members.where((m) => m.userId == userId).firstOrNull?.displayName ??
       l10n.requestFormerMember;
@@ -135,7 +135,7 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final transaction = widget.transaction;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final expense = ref.watch(sharedExpensesByIdProvider)[transaction.id];
     final space = (ref.watch(spacesProvider).value ?? const [])
         .where((s) => s.id == _spaceId)

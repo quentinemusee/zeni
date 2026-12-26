@@ -1,27 +1,20 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/app/app.dart';
-import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/external_links.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
-import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
-import 'demo_household.dart';
 import 'fake_platform.dart';
 import 'fake_supabase.dart';
 
@@ -38,37 +31,6 @@ enum Phone {
   final Size size;
 }
 
-/// Signs Camille in without Google.
-class FakeAuth implements AuthRepository {
-  new(this._database, {required bool signedIn})
-    : currentUserId = signedIn ? DemoHousehold.me : null;
-
-  final AppDatabase _database;
-  final _changes = StreamController<String?>.broadcast();
-
-  @override
-  String? currentUserId;
-
-  @override
-  Stream<String?> watchUserId() async* {
-    yield currentUserId;
-    yield* _changes.stream;
-  }
-
-  @override
-  Future<Result<void, Failure>> signInWithGoogle() async {
-    _changes.add(currentUserId = DemoHousehold.me);
-    return const Ok(null);
-  }
-
-  @override
-  Future<Result<void, Failure>> signOut() async {
-    await _database.clearAll();
-    _changes.add(currentUserId = null);
-    return const Ok(null);
-  }
-}
-
 /// What shows [text]: the whole text of a widget when it is a [String],
 /// else a part of it.
 Finder showing(Pattern text) =>
@@ -76,11 +38,10 @@ Finder showing(Pattern text) =>
 
 /// The whole app running against a [FakeSupabase].
 class ZeniTester {
-  new _(this.tester, this.server, this.auth, DateTime now) : _now = now;
+  new _(this.tester, this.server, DateTime now) : _now = now;
 
   final WidgetTester tester;
   final FakeSupabase server;
-  final FakeAuth auth;
   final realtime = FakeRealtime();
   final links = FakeLinks();
 
@@ -99,12 +60,9 @@ class ZeniTester {
     double textScale = 1,
   }) async {
     final fake = server ?? FakeSupabase();
-    final database = AppDatabase(
-      DatabaseConnection(
-        NativeDatabase.memory(),
-        closeStreamsSynchronously: true,
-      ),
-    );
+    if (signedIn) {
+      await fake.client.auth.setInitialSession(FakeSupabase.session());
+    }
     WebViewPlatform.instance = FakeWebViews();
     tester.view
       ..devicePixelRatio = 2
@@ -121,14 +79,13 @@ class ZeniTester {
     final zeni = ZeniTester._(
       tester,
       fake,
-      FakeAuth(database, signedIn: signedIn),
       fake.data.today.add(const Duration(hours: 10)),
     );
     final container = ProviderContainer(
       overrides: [
         supabaseClientProvider.overrideWithValue(fake.client),
-        appDatabaseProvider.overrideWithValue(database),
-        authRepositoryProvider.overrideWithValue(zeni.auth),
+        cacheFileProvider.overrideWithValue(MemoryCache()),
+        googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
         clockProvider.overrideWith((ref) => zeni.now),
         sharingRealtimeProvider.overrideWithValue(zeni.realtime),
         selectedSpaceStoreProvider.overrideWithValue(MemorySpaceStore()),
@@ -144,7 +101,6 @@ class ZeniTester {
       await tester.pumpWidget(const SizedBox());
       container.dispose();
       await tester.pump(const Duration(seconds: 2));
-      await database.close();
       expect(fake.surprises, isEmpty);
     });
     await zeni.settle();

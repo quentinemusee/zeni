@@ -11,12 +11,12 @@ import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -38,7 +38,7 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 /// when it does.
 void notifyAgreement(BuildContext context, WidgetRef ref) {
   final space = ref.read(currentSpaceProvider).value;
-  final me = ref.read(authUserIdProvider).value;
+  final me = ref.read(authUserIdProvider);
   if (space == null || space.isPersonal || me == null) return;
   final members = ref.read(spaceMembersProvider(space.id)).value ?? const [];
   if (changeNeedsAgreement(members, me)) {
@@ -82,7 +82,7 @@ class SpacePage extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final space = ref.watch(currentSpaceProvider).value;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     if (space != null && space.isPersonal) return const NoGroupPage();
     if (space == null || me == null) {
       return Scaffold(
@@ -415,7 +415,7 @@ class _BalanceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final debts = ref.watch(settlePlanProvider(spaceId)).value ?? const [];
     final mine = debts.where((d) => d.fromUser == me || d.toUser == me);
     return Card(
