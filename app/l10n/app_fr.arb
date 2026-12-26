@@ -506,5 +506,9 @@
   "categoriesHelp": "Touchez une catégorie pour l'ouvrir, faites-la glisser par sa poignée pour la déplacer.",
   "categoryAddSub": "Sous-catégorie",
   "requestCombinedView": "Activer la vue combinée",
-  "queryDays": "Du {from} au {to}"
+  "queryDays": "Du {from} au {to}",
+  "offlineTitle": "Pas de connexion",
+  "offlineReadOnly": "Vous pouvez tout consulter, mais rien modifier tant que la connexion n'est pas revenue.",
+  "syncFailedTitle": "Vos données n'ont pas pu être actualisées",
+  "syncDataDate": "{day, select, today{Données d'aujourd'hui à {time}} yesterday{Données d'hier à {time}} other{Données du {date} à {time}}} : elles peuvent ne pas refléter l'état actuel de vos finances."
 }

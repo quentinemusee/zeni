@@ -4,9 +4,11 @@ import 'package:drift/drift.dart' show DatabaseConnection, GeneratedDatabase;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
 import 'package:zeni/features/sharing/data/sharing_realtime.dart';
@@ -21,12 +23,18 @@ class FakeGoogle implements GoogleIdTokenSource {
   Future<void> signOut() async {}
 }
 
-/// Opens a new cache in memory for each session.
+/// Keeps the cache of a user in memory from one launch of the app to the
+/// next, until it is deleted.
 class MemoryCache implements CacheFile {
+  final _files = <String, Database>{};
+
   @override
   DatabaseConnection open(String userId, {required int version}) =>
       DatabaseConnection(
-        NativeDatabase.memory(),
+        NativeDatabase.opened(
+          _files[userId] ??= sqlite3.openInMemory(),
+          closeUnderlyingOnClose: false,
+        ),
         closeStreamsSynchronously: true,
       );
 
@@ -34,7 +42,25 @@ class MemoryCache implements CacheFile {
   Future<void> close(GeneratedDatabase database) => database.close();
 
   @override
-  Future<void> delete() async {}
+  Future<void> delete() async => _files.clear();
+}
+
+/// The network of the phone, for a test to cut and to give back.
+class FakeNetwork implements Network {
+  final _changes = StreamController<bool>.broadcast();
+  bool _connected = true;
+
+  @override
+  Future<bool> isConnected() async => _connected;
+
+  @override
+  Stream<bool> changes() => _changes.stream;
+
+  /// The phone leaves its network or joins one.
+  void change({required bool connected}) {
+    _connected = connected;
+    _changes.add(connected);
+  }
 }
 
 /// Lets a test play the other members' changes.

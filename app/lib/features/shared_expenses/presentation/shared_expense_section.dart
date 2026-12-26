@@ -7,6 +7,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -58,6 +59,7 @@ Future<void> shareExpense(
   WidgetRef ref,
   AccountTransaction transaction,
 ) async {
+  if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
   final spaces = spacesToShareWith(ref.read(spacesProvider).value ?? const []);
   if (spaces.isEmpty) {
@@ -179,6 +181,7 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
               trailing: const Icon(Icons.edit_outlined),
               enabled: !busy,
               onTap: () async {
+                if (ReadOnly.refuses(context)) return;
                 final picked = await pickCategory(
                   context,
                   _spaceId,
@@ -206,6 +209,7 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                       onPressed: busy
                           ? null
                           : () async {
+                              if (ReadOnly.refuses(context)) return;
                               final draft = await showSharesSheet(
                                 context,
                                 spaceId: _spaceId,

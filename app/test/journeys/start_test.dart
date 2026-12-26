@@ -47,15 +47,10 @@ void main() {
     // Nothing waits for ever for what cannot come.
     await zeni.openTab('Budget');
     await zeni.see(offline);
-    await zeni.tapIcon('Add a goal');
-    await zeni.tap('Save every month');
-    await zeni.see(offline);
 
-    // Any of them tries again, for all.
+    // One answer is enough for all.
     server.offline = false;
-    await zeni.tap('Retry');
-    await zeni.see('Monthly savings');
-    await zeni.back();
+    await zeni.tapOn(find.text('Retry').first);
     await zeni.see('Restaurants');
     zeni.dontSee(offline);
     await zeni.openTab('Home');
@@ -169,7 +164,7 @@ void main() {
     final zeni = await ZeniTester.start(tester);
     zeni.server.offline = true;
     await zeni.leaveFor(const Duration(hours: 1));
-    await zeni.see('No connection. Check your network and try again.');
+    await zeni.see('No connection');
     await zeni.see('€1,438 spent of €1,900');
 
     zeni.server
@@ -177,6 +172,6 @@ void main() {
       ..calls.clear();
     await zeni.tap('Retry');
     expect(zeni.server.calls, isNotEmpty);
-    zeni.dontSee('No connection. Check your network and try again.');
+    zeni.dontSee('No connection');
   });
 }

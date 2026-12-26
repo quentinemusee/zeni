@@ -1,13 +1,162 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/demo_household.dart';
+import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
 
-/// Without a network, everything already fetched stays readable, and nothing
-/// pretends to be saved.
+/// Without a network, everything already fetched stays readable, nothing can
+/// be changed, and nothing pretends to be saved.
 void main() {
   setUpAll(loadPhoneFonts);
 
+  group('without a network', () {
+    const strip = 'No connection';
+    const explanation =
+        'You can look at everything, but nothing can be changed until the '
+        'connection is back.';
+
+    testWidgets('every page tells the date of what it shows', (tester) async {
+      final zeni = await ZeniTester.start(tester);
+      zeni.dontSee(strip);
+      await zeni.loseNetwork();
+      await zeni.see(strip);
+      await zeni.see(RegExp('^Data from today at 10:00'));
+      await zeni.see('€1,438 spent of €1,900');
+      for (final tab in ['Accounts', 'Transactions', 'Budget', 'Home']) {
+        await zeni.openTab(tab);
+        await zeni.see(strip);
+      }
+      // Above the tabs too.
+      await zeni.tapIcon('Profile and settings');
+      await zeni.see('Sign out');
+      await zeni.see(strip);
+      await zeni.back();
+
+      await zeni.findNetwork();
+      zeni.dontSee(strip);
+    });
+
+    testWidgets('the app opens on what it knew', (tester) async {
+      final zeni = await ZeniTester.start(tester);
+      await zeni.loseNetwork();
+      await zeni.relaunch(after: const Duration(days: 1));
+      await zeni.see(RegExp('^Data from yesterday at 10:00'));
+      await zeni.see('€1,438 spent of €1,900');
+      await zeni.openTab('Transactions');
+      await zeni.see('Decathlon Bron');
+
+      await zeni.relaunch(after: const Duration(days: 3));
+      await zeni.see(RegExp('^Data from Dec 16 at 10:00'));
+
+      await zeni.findNetwork();
+      zeni.dontSee(strip);
+    });
+
+    testWidgets('a first launch tells that nothing is known', (tester) async {
+      final server = FakeSupabase()..offline = true;
+      final zeni = await ZeniTester.start(tester, server: server);
+      await zeni.see(strip);
+      zeni.dontSee(RegExp('^Data from'));
+      await zeni.findNetwork();
+      zeni.dontSee(strip);
+      await zeni.see('€1,438 spent of €1,900');
+    });
+
+    testWidgets('nothing can be changed, and the app says why', (tester) async {
+      final zeni = await ZeniTester.start(tester);
+      final reads = zeni.server.calls.toSet();
+      await zeni.loseNetwork();
+      zeni.server.calls.clear();
+
+      Future<void> refuses(Finder change) async {
+        await zeni.tapOn(change);
+        await zeni.see(explanation);
+        await zeni.tap('Close');
+        zeni.dontSee(explanation);
+      }
+
+      Finder icon(String tooltip) => find.byTooltip(tooltip);
+
+      await refuses(find.text('8 transactions to sort'));
+      await refuses(find.text('Reconnect'));
+      await refuses(icon('Add a shared space'));
+      await zeni.tap('Maison');
+      await refuses(icon('Accept'));
+      await refuses(icon('Refuse'));
+      await refuses(find.text('Settle'));
+
+      await zeni.tap('Shared space');
+      await refuses(icon('Rename'));
+      await refuses(find.text('Invite'));
+      for (final rule in [
+        'Trust all changes',
+        'Combined view',
+        'Personal expenses marked as common',
+        'Default split of shared expenses',
+        'Leave the space',
+      ]) {
+        await refuses(find.text(rule));
+      }
+      await zeni.back();
+
+      await zeni.tap('Personal');
+      await zeni.openTab('Accounts');
+      await refuses(icon('Add'));
+      await refuses(find.text('Reconnect'));
+      await zeni.tap('PEA');
+      await refuses(find.text('Update the balance'));
+      await refuses(icon('Account options'));
+
+      await zeni.openTab('Transactions');
+      await refuses(icon('Change the category'));
+      await zeni.tapOn(find.text('Decathlon Bron').first);
+      for (final change in ['Category', 'Yearly expense', 'Split']) {
+        await refuses(find.text(change));
+      }
+      await refuses(find.text('Shared expense'));
+      await zeni.back();
+      await zeni.tapIcon('Show menu');
+      await zeni.tap('Categories');
+      await refuses(find.text('New category'));
+      await zeni.back();
+      await zeni.tapIcon('Show menu');
+      await zeni.tap('Rules');
+      await refuses(find.text('New rule'));
+      await zeni.back();
+
+      await zeni.openTab('Budget');
+      await refuses(icon('Add a goal'));
+      await zeni.tap('Restaurants');
+      await refuses(icon('Edit the budget'));
+      await zeni.back();
+
+      await zeni.openTab('Home');
+      await zeni.tapIcon('Profile and settings');
+      await refuses(find.text('Français'));
+      await refuses(find.text('Budget month starts on'));
+
+      expect(zeni.server.calls.toSet().difference(reads), isEmpty);
+    });
+
+    testWidgets('a refused change can look for the connection', (tester) async {
+      final zeni = await ZeniTester.start(tester);
+      await zeni.loseNetwork();
+      await zeni.openTab('Budget');
+      await zeni.tapIcon('Add a goal');
+      await zeni.see(explanation);
+      // The server is back without the phone having seen a change.
+      zeni.server.offline = false;
+      await zeni.tap('Retry');
+      zeni
+        ..dontSee(explanation)
+        ..dontSee(strip);
+      await zeni.tapIcon('Add a goal');
+      await zeni.see('What do you want to do?');
+    });
+  });
+
+  // What the phone does not know yet: the network it sees leads nowhere.
   const offline = 'No connection. Check your network and try again.';
 
   Future<ZeniTester> open(WidgetTester tester) async {
@@ -39,12 +188,36 @@ void main() {
   ) async {
     final zeni = await open(tester);
     await zeni.leaveFor(const Duration(minutes: 10));
-    await zeni.see(offline);
+    await zeni.see('No connection');
     await zeni.see('€1,438 spent of €1,900');
 
     zeni.server.offline = false;
     await zeni.tap('Retry');
-    zeni.dontSee(offline);
+    zeni.dontSee('No connection');
+  });
+
+  testWidgets('coming back tries again what failed', (tester) async {
+    final zeni = await open(tester);
+    await zeni.leaveFor(const Duration(minutes: 10));
+    await zeni.see('No connection');
+    zeni.server.offline = false;
+    await zeni.leaveFor(const Duration(seconds: 10));
+    zeni.dontSee('No connection');
+  });
+
+  testWidgets('a failure of the server does not forbid changes', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester);
+    zeni.server.failures['categories'] = const FakePostgrestError(
+      'XX000',
+      'down',
+    );
+    await zeni.leaveFor(const Duration(minutes: 10));
+    await zeni.see("Your data couldn't be refreshed");
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Add a goal');
+    await zeni.see('What do you want to do?');
   });
 
   testWidgets('a category is not changed', (tester) async {

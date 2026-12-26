@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/database/last_sync_table.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/data/accounts_tables.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
@@ -26,6 +27,7 @@ part 'app_database.g.dart';
 /// encrypted (see [CacheFile]).
 @DriftDatabase(
   tables: [
+    LastSyncTable,
     ProfilesTable,
     SpacesTable,
     AccountsTable,
@@ -60,7 +62,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// To increase each time a table changes: the file of another version is
   /// thrown away, and the next sync fills a new one.
-  static const version = 13;
+  static const version = 14;
 
   @override
   int get schemaVersion => version;

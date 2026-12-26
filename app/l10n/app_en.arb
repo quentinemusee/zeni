@@ -1040,5 +1040,13 @@
   "requestCombinedView": "Turn the combined view on",
   "@requestCombinedView": {"description": "A request for the combined view"},
   "queryDays": "{from} to {to}",
-  "@queryDays": {"description": "The days a search reads: from one date to another", "placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}}
+  "@queryDays": {"description": "The days a search reads: from one date to another", "placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "offlineTitle": "No connection",
+  "@offlineTitle": {"description": "Title of the strip and of the dialog shown while the server cannot be reached"},
+  "offlineReadOnly": "You can look at everything, but nothing can be changed until the connection is back.",
+  "@offlineReadOnly": {"description": "Why a change was refused while the server cannot be reached"},
+  "syncFailedTitle": "Your data couldn't be refreshed",
+  "@syncFailedTitle": {"description": "Title of the strip shown when the last sync failed for another reason than the network"},
+  "syncDataDate": "{day, select, today{Data from today at {time}} yesterday{Data from yesterday at {time}} other{Data from {date} at {time}}}: it may not reflect the current state of your finances.",
+  "@syncDataDate": {"description": "When what the screens show was fetched, in the strip shown when it may be out of date", "placeholders": {"day": {"type": "String"}, "time": {"type": "String"}, "date": {"type": "String"}}}
 }

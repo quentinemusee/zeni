@@ -10,11 +10,13 @@ import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
@@ -24,6 +26,7 @@ import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
@@ -109,6 +112,10 @@ class SpacePage extends ConsumerWidget {
       (r) => r.kind == SpaceRequestKind.combinedView,
     );
 
+    Future<bool> change(
+      Future<Result<void, Failure>> Function(SharingRepository sharing) action,
+    ) async => !ReadOnly.refuses(context) && await controller.change(action);
+
     Widget requestTile(SpaceRequest request) {
       final author = names[request.createdBy] ?? l10n.requestFormerMember;
       final actions = [
@@ -118,33 +125,25 @@ class SpacePage extends ConsumerWidget {
             icon: const Icon(Icons.close),
             onPressed: busy
                 ? null
-                : () => controller.change(
-                    (s) => s.respond(request.id, accept: false),
-                  ),
+                : () => change((s) => s.respond(request.id, accept: false)),
           ),
           IconButton(
             tooltip: l10n.requestAccept,
             icon: const Icon(Icons.check),
             onPressed: busy
                 ? null
-                : () => controller.change(
-                    (s) => s.respond(request.id, accept: true),
-                  ),
+                : () => change((s) => s.respond(request.id, accept: true)),
           ),
         ],
         if (request.status == SpaceRequestStatus.pending &&
             request.createdBy == me)
           TextButton(
-            onPressed: busy
-                ? null
-                : () => controller.change((s) => s.cancel(request.id)),
+            onPressed: busy ? null : () => change((s) => s.cancel(request.id)),
             child: Text(l10n.requestCancel),
           ),
         if (request.canRevert)
           TextButton(
-            onPressed: busy
-                ? null
-                : () => controller.change((s) => s.revert(request.id)),
+            onPressed: busy ? null : () => change((s) => s.revert(request.id)),
             child: Text(l10n.requestUndo),
           ),
       ];
@@ -251,7 +250,7 @@ class SpacePage extends ConsumerWidget {
                     value: mine?.trustAll ?? false,
                     onChanged: busy || mine == null
                         ? null
-                        : (trust) => controller.change(
+                        : (trust) => change(
                             (s) => s.setTrustAll(space.id, trust: trust),
                           ),
                   ),
@@ -266,7 +265,7 @@ class SpacePage extends ConsumerWidget {
                     onChanged: busy
                         ? null
                         : (enabled) async {
-                            final done = await controller.change(
+                            final done = await change(
                               (s) =>
                                   s.setCombinedView(space.id, enabled: enabled),
                             );
@@ -338,6 +337,7 @@ class SpacePage extends ConsumerWidget {
     WidgetRef ref,
     Space space,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final l10n = context.l10n;
     final mode = await showDialog<SharedExpenseMode>(
       context: context,
@@ -375,6 +375,7 @@ class SpacePage extends ConsumerWidget {
     List<SpaceMember> members,
     String me,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final picked = await showDialog<({Map<String, int>? split})>(
       context: context,
       builder: (_) =>
@@ -389,6 +390,7 @@ class SpacePage extends ConsumerWidget {
   }
 
   Future<void> _invite(BuildContext context, WidgetRef ref, Space space) async {
+    if (ReadOnly.refuses(context)) return;
     final result = await ref
         .read(sharingRepositoryProvider)
         .createInvitation(space.id);

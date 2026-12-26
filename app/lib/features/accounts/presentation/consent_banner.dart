@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/action_tile.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
@@ -15,15 +16,18 @@ Future<void> renewConsent(
   BuildContext context,
   WidgetRef ref,
   BankConnection connection,
-) => openConsent(
-  context,
-  ref.read(accountsControllerProvider.notifier),
-  Institution(
-    name: connection.institutionName,
-    country: connection.institutionCountry,
-  ),
-  connectionId: connection.id,
-);
+) async {
+  if (ReadOnly.refuses(context)) return;
+  await openConsent(
+    context,
+    ref.read(accountsControllerProvider.notifier),
+    Institution(
+      name: connection.institutionName,
+      country: connection.institutionCountry,
+    ),
+    connectionId: connection.id,
+  );
+}
 
 /// What there is to know about the end of the link with a bank.
 String consentText(

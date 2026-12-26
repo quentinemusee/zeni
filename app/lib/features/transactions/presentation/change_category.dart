@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_picker.dart';
@@ -14,6 +15,7 @@ Future<void> changeCategory(
   WidgetRef ref,
   AccountTransaction transaction,
 ) async {
+  if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
   // The row may leave the list (no longer to sort) before the end.
   final messenger = ScaffoldMessenger.of(context);

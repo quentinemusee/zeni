@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
@@ -27,6 +28,7 @@ Future<void> pickAccountVisibility(
   Space space,
   AccountVisibility? current,
 ) async {
+  if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
   final levels = <AccountVisibility?>[null, ...AccountVisibility.values];
   final picked = await showDialog<({AccountVisibility? level})>(

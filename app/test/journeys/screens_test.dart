@@ -116,6 +116,14 @@ void main() {
     await zeni.screenshot('invitation');
   });
 
+  screens('without a network', (zeni) async {
+    await zeni.loseNetwork();
+    await zeni.screenshot('offline_home');
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Ajouter un objectif');
+    await zeni.screenshot('offline_refusal');
+  });
+
   screens('dark', brightness: Brightness.dark, (zeni) async {
     await zeni.screenshot('dark_home');
     await zeni.openTab('Opérations');

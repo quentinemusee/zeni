@@ -7,6 +7,7 @@ import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
@@ -52,6 +53,7 @@ class TransactionSheet extends ConsumerWidget {
     WidgetRef ref,
     String? linkedId,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final l10n = context.l10n;
     final provisions = ref.read(provisionsProvider).value ?? const [];
     final picked = await showSheet<({String? id})>(
@@ -322,10 +324,13 @@ class TransactionSheet extends ConsumerWidget {
               onPressed: busy
                   ? null
                   : () {
+                      if (ReadOnly.refuses(context)) return;
                       Navigator.of(context).pop();
                       unawaited(
-                        SplitRoute(transactionId: transaction.id)
-                            .push<void>(context),
+                        openForm(
+                          context,
+                          SplitRoute(transactionId: transaction.id),
+                        ),
                       );
                     },
               icon: const Icon(Icons.call_split),

@@ -77,7 +77,7 @@ class BudgetDetailPage extends ConsumerWidget {
                 tooltip: l10n.budgetEdit,
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () =>
-                    unawaited(BudgetRoute(id: budgetId).push<void>(context)),
+                    unawaited(openForm(context, BudgetRoute(id: budgetId))),
               ),
           ],
         ),

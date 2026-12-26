@@ -36,9 +36,8 @@ void monkey(
       expect(find.byType(Scaffold), findsWidgets);
     }
     // The network is back: the app works as if nothing had happened.
-    zeni.server
-      ..offline = false
-      ..failures.clear();
+    zeni.server.failures.clear();
+    await zeni.findNetwork();
     await zeni.leaveFor(const Duration(hours: 1));
     expect(tester.takeException(), isNull);
   } on TestFailure catch (failure) {
@@ -91,8 +90,15 @@ Future<void> _play(ZeniTester zeni, Random random, List<String> story) async {
       story.add('fling from $from by $way');
       await tester.flingFrom(from, way, 1200);
     case 18:
-      zeni.server.offline = !zeni.server.offline;
-      story.add(zeni.server.offline ? 'lose the network' : 'find the network');
+      final connected = zeni.server.offline;
+      zeni.server.offline = !connected;
+      // The phone may well see a network that leads nowhere.
+      final known = random.nextBool();
+      if (known) zeni.network.change(connected: connected);
+      story.add(
+        '${connected ? 'find' : 'lose'} the network'
+        '${known ? '' : ' without a word'}',
+      );
     case 19:
       final link = oneOf(_links);
       story.add('open $link');

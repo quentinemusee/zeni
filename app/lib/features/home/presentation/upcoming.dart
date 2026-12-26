@@ -93,7 +93,7 @@ class UpcomingTile extends ConsumerWidget {
         provision.name,
         categories[provision.categoryId],
         '$due · ${l10n.upcomingProvision}',
-        () => unawaited(ProvisionRoute(id: provision.id).push<void>(context)),
+        () => unawaited(openForm(context, ProvisionRoute(id: provision.id))),
       ),
     };
     return ListTile(

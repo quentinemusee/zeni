@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
@@ -24,6 +25,7 @@ class BudgetMonthStartTile extends ConsumerWidget {
       subtitle: Text(l10n.settingsMonthStartDay(space.budgetMonthStartDay)),
       enabled: !busy,
       onTap: () async {
+        if (ReadOnly.refuses(context)) return;
         final day = await showDialog<int>(
           context: context,
           builder: (dialogContext) => SimpleDialog(

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/read_only.dart';
 
-/// Asks for a text, `null` when the user gives up; never empty.
+/// Asks for a text to save, `null` when the user gives up; never empty.
 ///
 /// The [action] button (« Save » by default) waits for something to be typed.
 Future<String?> askText(
@@ -11,16 +12,18 @@ Future<String?> askText(
   String? initial,
   String? action,
   int? maxLength,
-}) => showDialog<String>(
-  context: context,
-  builder: (_) => _TextDialog(
-    title: title,
-    label: label,
-    initial: initial,
-    action: action,
-    maxLength: maxLength,
-  ),
-);
+}) async => ReadOnly.refuses(context)
+    ? null
+    : await showDialog<String>(
+        context: context,
+        builder: (_) => _TextDialog(
+          title: title,
+          label: label,
+          initial: initial,
+          action: action,
+          maxLength: maxLength,
+        ),
+      );
 
 /// Owns its controller: the dialog still shows its text while it leaves.
 class _TextDialog extends StatefulWidget {

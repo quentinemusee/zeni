@@ -69,7 +69,7 @@ class AccountsPage extends ConsumerWidget {
                 title: l10n.accountsEmpty,
                 action: l10n.accountsLinkBank,
                 onAction: () =>
-                    unawaited(const InstitutionsRoute().push<void>(context)),
+                    unawaited(openForm(context, const InstitutionsRoute())),
               )
             else if (accounts.isNotEmpty) ...[
               const NetWorthCard(),

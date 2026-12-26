@@ -7,6 +7,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
@@ -19,6 +20,7 @@ String spaceLabel(AppLocalizations l10n, Space space) =>
 
 /// Asks how to add a group: a new one, or the one of an invitation.
 Future<void> addSpace(BuildContext context, WidgetRef ref) async {
+  if (ReadOnly.refuses(context)) return;
   final add = await showSheet<Future<void> Function()>(
     context,
     builder: (sheetContext) {

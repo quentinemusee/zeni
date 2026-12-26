@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
-import 'package:zeni/app/sync/sync_notice.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
@@ -34,9 +34,15 @@ class _AppShellState extends ConsumerState<AppShell>
   /// How long the figures stay good when the app comes back.
   static const _freshness = Duration(minutes: 5);
 
+  late final StreamSubscription<bool> _network;
+
   @override
   void initState() {
     super.initState();
+    _network = ref
+        .read(networkProvider)
+        .changes()
+        .listen((connected) => _onNetwork(connected: connected));
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(sharingControllerProvider.notifier).listen();
@@ -47,6 +53,7 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_network.cancel());
     super.dispose();
   }
 
@@ -55,9 +62,21 @@ class _AppShellState extends ConsumerState<AppShell>
     if (state != AppLifecycleState.resumed) return;
     // The day may have changed.
     ref.invalidate(clockProvider);
-    final synced = ref.read(appSyncProvider).lastSuccess;
+    final sync = ref.read(appSyncProvider);
+    final synced = sync.lastSuccess;
     final now = ref.read(clockProvider);
-    if (synced == null || now.difference(synced) >= _freshness) _sync();
+    if (sync.failure != null ||
+        synced == null ||
+        now.difference(synced) >= _freshness) {
+      _sync();
+    }
+  }
+
+  /// Catches up when the network is back, and tells when it is gone.
+  void _onNetwork({required bool connected}) {
+    final sync = ref.read(appSyncProvider);
+    final missedNothing = sync.failure == null && !sync.running;
+    if (!connected || !missedNothing) _sync();
   }
 
   void _sync() => unawaited(ref.read(appSyncProvider.notifier).refresh());
@@ -105,12 +124,7 @@ class _AppShellState extends ConsumerState<AppShell>
       },
       child: ActionFailures(
         child: Scaffold(
-          body: Column(
-            children: [
-              Expanded(child: shell),
-              const SyncNotice(),
-            ],
-          ),
+          body: shell,
           bottomNavigationBar: NavigationBar(
             selectedIndex: shell.currentIndex,
             onDestinationSelected: (index) => shell.goBranch(

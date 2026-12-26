@@ -9,6 +9,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/pace_bar.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -420,8 +421,8 @@ class _GoalTile extends StatelessWidget {
       ],
       onTap: () => unawaited(
         goal.isProject
-            ? ProjectRoute(id: goal.goalId).push<void>(context)
-            : const SavingsGoalRoute().push<void>(context),
+            ? openForm(context, ProjectRoute(id: goal.goalId))
+            : openForm(context, const SavingsGoalRoute()),
       ),
     );
   }
@@ -457,7 +458,7 @@ class _ProvisionTile extends ConsumerWidget {
           l10n.provisionShare(context.roundMoney(provision.share)),
       ],
       onTap: () =>
-          unawaited(ProvisionRoute(id: provision.id).push<void>(context)),
+          unawaited(openForm(context, ProvisionRoute(id: provision.id))),
     );
   }
 }
@@ -550,66 +551,69 @@ class _ProgressTile extends StatelessWidget {
 
 /// Asks what the user wants to do, in their words, rather than which kind of
 /// budget to create.
-Future<void> showCreateBudget(BuildContext context) => showSheet<void>(
-  context,
-  builder: (sheetContext) {
-    final l10n = sheetContext.l10n;
-    Widget option(
-      IconData icon,
-      String title,
-      String hint,
-      Future<void> Function() open,
-    ) => ListTile(
-      leading: CircleAvatar(child: Icon(icon, size: 20)),
-      title: Text(title),
-      subtitle: Text(hint),
-      onTap: () {
-        Navigator.of(sheetContext).pop();
-        unawaited(open());
-      },
-    );
+Future<void> showCreateBudget(BuildContext context) async {
+  if (ReadOnly.refuses(context)) return;
+  await showSheet<void>(
+    context,
+    builder: (sheetContext) {
+      final l10n = sheetContext.l10n;
+      Widget option(
+        IconData icon,
+        String title,
+        String hint,
+        Future<void> Function() open,
+      ) => ListTile(
+        leading: CircleAvatar(child: Icon(icon, size: 20)),
+        title: Text(title),
+        subtitle: Text(hint),
+        onTap: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(open());
+        },
+      );
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Semantics(
-              header: true,
-              child: Text(
-                l10n.budgetCreateQuestion,
-                style: Theme.of(sheetContext).textTheme.titleLarge,
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l10n.budgetCreateQuestion,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
               ),
             ),
-          ),
-          option(
-            Icons.speed_outlined,
-            l10n.budgetCreateLimit,
-            l10n.budgetCreateLimitHint,
-            () => const BudgetRoute().push<void>(context),
-          ),
-          option(
-            Icons.savings_outlined,
-            l10n.budgetCreateSave,
-            l10n.budgetCreateSaveHint,
-            () => const SavingsGoalRoute().push<void>(context),
-          ),
-          option(
-            Icons.flag_outlined,
-            l10n.budgetCreateProject,
-            l10n.budgetCreateProjectHint,
-            () => const ProjectRoute().push<void>(context),
-          ),
-          option(
-            Icons.event_repeat_outlined,
-            l10n.budgetCreateYearly,
-            l10n.budgetCreateYearlyHint,
-            () => const ProvisionRoute().push<void>(context),
-          ),
-        ],
-      ),
-    );
-  },
-);
+            option(
+              Icons.speed_outlined,
+              l10n.budgetCreateLimit,
+              l10n.budgetCreateLimitHint,
+              () => openForm(context, const BudgetRoute()),
+            ),
+            option(
+              Icons.savings_outlined,
+              l10n.budgetCreateSave,
+              l10n.budgetCreateSaveHint,
+              () => openForm(context, const SavingsGoalRoute()),
+            ),
+            option(
+              Icons.flag_outlined,
+              l10n.budgetCreateProject,
+              l10n.budgetCreateProjectHint,
+              () => openForm(context, const ProjectRoute()),
+            ),
+            option(
+              Icons.event_repeat_outlined,
+              l10n.budgetCreateYearly,
+              l10n.budgetCreateYearlyHint,
+              () => openForm(context, const ProvisionRoute()),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

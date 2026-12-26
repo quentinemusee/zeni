@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
@@ -24,6 +26,8 @@ import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
+import '../support/fake_platform.dart';
+
 class MockAuthRepository extends Mock implements AuthRepository;
 
 class MockProfileRepository extends Mock implements ProfileRepository;
@@ -35,6 +39,15 @@ class MockAccountsRepository extends Mock implements AccountsRepository;
 class MockBankLinkRepository extends Mock implements BankLinkRepository;
 
 class MockTransactionsRepository extends Mock implements TransactionsRepository;
+
+/// Forgets when the last sync was, for the pages tested without a cache.
+class FakeLastSync implements LastSyncStore {
+  @override
+  Stream<DateTime?> watch() => Stream.value(null);
+
+  @override
+  Future<void> write(DateTime at) async {}
+}
 
 /// The session and the profile of `u1`, which sync without a change.
 List<Override> signedInOverrides() {
@@ -155,6 +168,8 @@ List<Override> sharingOverrides([
   SharedExpensesRepository? sharedExpenses,
 ]) => [
   authUserIdProvider.overrideWithBuild((_, _) => 'u1'),
+  networkProvider.overrideWithValue(FakeNetwork()),
+  lastSyncStoreProvider.overrideWithValue(FakeLastSync()),
   sharingRepositoryProvider.overrideWithValue(
     sharing ?? emptySharingRepository(),
   ),

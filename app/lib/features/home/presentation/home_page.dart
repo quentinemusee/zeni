@@ -158,7 +158,7 @@ class _NoAccount extends ConsumerWidget {
             text: l10n.firstUseBody,
             action: l10n.accountsLinkBank,
             onAction: () =>
-                unawaited(const InstitutionsRoute().push<void>(context)),
+                unawaited(openForm(context, const InstitutionsRoute())),
           )
         : EmptyState(
             icon: Icons.group_outlined,

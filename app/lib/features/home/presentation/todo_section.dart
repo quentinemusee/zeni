@@ -6,6 +6,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
@@ -128,7 +129,7 @@ class _SortTile extends StatelessWidget {
         thisMonth > 0 && older > 0 ? l10n.todoOlder(older) : l10n.todoSortHint,
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => unawaited(const QuickSortRoute().push<void>(context)),
+      onTap: () => unawaited(openForm(context, const QuickSortRoute())),
     );
   }
 }
@@ -173,11 +174,15 @@ class _RequestTile extends ConsumerWidget {
         ref.watch(spaceMembersProvider(request.spaceId)).value ?? const [];
     final names = {for (final m in members) m.userId: m.displayName};
     final busy = ref.watch(sharingControllerProvider).isLoading;
-    void respond({required bool accept}) => unawaited(
-      ref
-          .read(sharingControllerProvider.notifier)
-          .change((sharing) => sharing.respond(request.id, accept: accept)),
-    );
+    void respond({required bool accept}) {
+      if (ReadOnly.refuses(context)) return;
+      unawaited(
+        ref
+            .read(sharingControllerProvider.notifier)
+            .change((sharing) => sharing.respond(request.id, accept: accept)),
+      );
+    }
+
     return ActionTile(
       leading: Icon(
         Icons.how_to_vote_outlined,

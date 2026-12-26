@@ -149,7 +149,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       title: l10n.accountManualHelp,
                       action: l10n.accountUpdateBalance,
                       onAction: () => unawaited(
-                        ManualAccountRoute(id: account.id).push<void>(context),
+                        openForm(context, ManualAccountRoute(id: account.id)),
                       ),
                     ),
                   )

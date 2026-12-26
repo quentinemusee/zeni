@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/budget_month_start_tile.dart';
@@ -45,9 +46,8 @@ class SettingsPage extends ConsumerWidget {
           RadioGroup<AppLanguage>(
             groupValue: language,
             onChanged: (value) {
-              if (value != null && !busy) {
-                unawaited(controller.changeLanguage(value));
-              }
+              if (value == null || busy || ReadOnly.refuses(context)) return;
+              unawaited(controller.changeLanguage(value));
             },
             child: Column(
               children: [

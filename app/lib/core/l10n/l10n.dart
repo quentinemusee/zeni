@@ -40,6 +40,21 @@ extension L10nFormatting on AppLocalizations {
   String formatShortDate(DateTime date) =>
       DateFormat.MMMd(localeName).format(date);
 
+  /// Formats the time of day of [date]: `18:02`, `6:02 PM`.
+  String formatTime(DateTime date) =>
+      DateFormat.jm(localeName).format(date.toLocal());
+
+  /// When what the screens show was fetched, seen from [today].
+  String formatDataDate(DateTime date, DateTime today) => syncDataDate(
+    switch (_daysBetween(today, date.toLocal())) {
+      0 => 'today',
+      -1 => 'yesterday',
+      _ => 'other',
+    },
+    formatTime(date),
+    formatShortDate(date.toLocal()),
+  );
+
   /// Formats a [date] for the title of a day, seen from [today]: `Hier`,
   /// `mardi 9 décembre`, with the year when it is not the current one.
   String formatDay(DateTime date, DateTime today) =>

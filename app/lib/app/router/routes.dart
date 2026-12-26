@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/app_shell.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
@@ -159,6 +160,11 @@ Future<void> openAccount(BuildContext context, String accountId) {
   return shown.matches.last is ShellRouteMatch
       ? AccountRoute(accountId: accountId).push<void>(context)
       : AccountAboveRoute(accountId: accountId).push<void>(context);
+}
+
+/// Opens the form that [route] shows, unless nothing can be changed for now.
+Future<void> openForm(BuildContext context, GoRouteData route) async {
+  if (!ReadOnly.refuses(context)) await route.push<void>(context);
 }
 
 class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {

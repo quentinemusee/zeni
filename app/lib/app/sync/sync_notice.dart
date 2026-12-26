@@ -3,14 +3,19 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 
-/// Tells that what the screens show may be out of date, from a sync that
-/// fails until the next one that works.
+/// Tells below every page that what it shows may be out of date, from a sync
+/// that fails until the next one that works.
 class SyncNotice extends ConsumerWidget {
-  /// Creates the notice.
-  const new({super.key});
+  /// Creates the strip below [child].
+  const new({required this.child, super.key});
+
+  /// The pages.
+  final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -19,20 +24,38 @@ class SyncNotice extends ConsumerWidget {
         (sync) => (failure: sync.failure, running: sync.running),
       ),
     );
-    return AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : Durations.medium2,
-      curve: Curves.easeInOutCubicEmphasized,
-      alignment: Alignment.topCenter,
-      child: failure == null
-          ? const SizedBox(width: double.infinity)
-          : _Notice(failure: failure, running: running),
+    final screen = MediaQuery.of(context);
+    // The keyboard leaves no room for it.
+    final shown = failure != null && screen.viewInsets.bottom == 0;
+    return Column(
+      children: [
+        Expanded(
+          child: MediaQuery(
+            // The strip then stands between the pages and the edge.
+            data: shown
+                ? screen
+                      .removePadding(removeBottom: true)
+                      .removeViewPadding(removeBottom: true)
+                : screen,
+            child: child,
+          ),
+        ),
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : Durations.medium2,
+          curve: Curves.easeInOutCubicEmphasized,
+          alignment: Alignment.topCenter,
+          child: shown
+              ? _Strip(failure: failure, running: running)
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
 
-class _Notice extends ConsumerWidget {
+class _Strip extends ConsumerWidget {
   const new({required this.failure, required this.running});
 
   final Failure failure;
@@ -43,40 +66,66 @@ class _Notice extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSecondaryContainer;
+    final date = ref.watch(lastSyncProvider).value;
     return Semantics(
       container: true,
       liveRegion: true,
-      child: ColoredBox(
+      child: Material(
         color: theme.colorScheme.secondaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-          child: Row(
-            children: [
-              Icon(Icons.cloud_off_outlined, size: 20, color: color),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  l10n.failureMessage(failure),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (running)
-                const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+        child: SafeArea(
+          top: false,
+          // Large letters must leave room for the page itself, as those of
+          // the navigation bar do.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_off_outlined, size: 20, color: color),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          failure is NetworkFailure
+                              ? l10n.offlineTitle
+                              : l10n.syncFailedTitle,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: color,
+                          ),
+                        ),
+                        if (date != null)
+                          Text(
+                            l10n.formatDataDate(date, ref.watch(clockProvider)),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: color,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                )
-              else
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: color),
-                  onPressed: () =>
-                      unawaited(ref.read(appSyncProvider.notifier).refresh()),
-                  child: Text(l10n.retry),
-                ),
-            ],
+                  const SizedBox(width: 8),
+                  if (running)
+                    const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: color),
+                      onPressed: () => unawaited(
+                        ref.read(appSyncProvider.notifier).refresh(),
+                      ),
+                      child: Text(l10n.retry),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

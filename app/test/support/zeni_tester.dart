@@ -8,6 +8,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'package:zeni/app/app.dart';
 import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -44,6 +45,11 @@ class ZeniTester {
   final FakeSupabase server;
   final realtime = FakeRealtime();
   final links = FakeLinks();
+  final network = FakeNetwork();
+  final _cache = MemoryCache();
+  final _spaces = MemorySpaceStore();
+  final _flags = MemoryFlags();
+  late ProviderContainer _container;
 
   /// The time the phone shows.
   DateTime get now => _now;
@@ -81,30 +87,39 @@ class ZeniTester {
       fake,
       fake.data.today.add(const Duration(hours: 10)),
     );
-    final container = ProviderContainer(
+    await zeni._open();
+    addTearDown(() async {
+      await zeni._close();
+      expect(fake.surprises, isEmpty);
+    });
+    return zeni;
+  }
+
+  Future<void> _open() async {
+    _container = ProviderContainer(
       overrides: [
-        supabaseClientProvider.overrideWithValue(fake.client),
-        cacheFileProvider.overrideWithValue(MemoryCache()),
+        supabaseClientProvider.overrideWithValue(server.client),
+        cacheFileProvider.overrideWithValue(_cache),
         googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
-        clockProvider.overrideWith((ref) => zeni.now),
-        sharingRealtimeProvider.overrideWithValue(zeni.realtime),
-        selectedSpaceStoreProvider.overrideWithValue(MemorySpaceStore()),
-        localFlagsProvider.overrideWithValue(MemoryFlags()),
-        externalLinksProvider.overrideWithValue(zeni.links),
+        clockProvider.overrideWith((ref) => now),
+        sharingRealtimeProvider.overrideWithValue(realtime),
+        selectedSpaceStoreProvider.overrideWithValue(_spaces),
+        localFlagsProvider.overrideWithValue(_flags),
+        externalLinksProvider.overrideWithValue(links),
+        networkProvider.overrideWithValue(network),
       ],
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ZeniApp()),
+      UncontrolledProviderScope(container: _container, child: const ZeniApp()),
     );
-    addTearDown(() async {
-      // Unmount first: the screens' streams close before the database does.
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await tester.pump(const Duration(seconds: 2));
-      expect(fake.surprises, isEmpty);
-    });
-    await zeni.settle();
-    return zeni;
+    await settle();
+  }
+
+  Future<void> _close() async {
+    // Unmount first: the screens' streams close before the database does.
+    await tester.pumpWidget(const SizedBox());
+    _container.dispose();
+    await tester.pump(const Duration(seconds: 2));
   }
 
   /// Waits until nothing moves and nothing is on its way any more.
@@ -255,6 +270,25 @@ class ZeniTester {
       AppLifecycleState.resumed,
     ];
     back.forEach(tester.binding.handleAppLifecycleStateChanged);
+    await settle();
+  }
+
+  /// Closes the app and opens it again [after] some time, on the same phone.
+  Future<void> relaunch({Duration after = Duration.zero}) async {
+    await _close();
+    _now = _now.add(after);
+    await _open();
+  }
+
+  /// Leaves the network: the phone knows it, and the server is out of reach.
+  Future<void> loseNetwork() => _connect(connected: false);
+
+  /// Joins a network again.
+  Future<void> findNetwork() => _connect(connected: true);
+
+  Future<void> _connect({required bool connected}) async {
+    server.offline = !connected;
+    network.change(connected: connected);
     await settle();
   }
 

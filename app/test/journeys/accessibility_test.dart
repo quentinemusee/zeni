@@ -162,7 +162,22 @@ void main() {
     await check('invitation');
   }
 
-  final visits = {'screen': visitScreens, 'form': visitForms};
+  /// Loses the network, and checks what tells it.
+  Future<void> visitOffline(ZeniTester zeni, Check check) async {
+    await zeni.loseNetwork();
+    await check('home without a network');
+    await zeni.tap('8 transactions to sort');
+    await check('refusal of a change');
+    await zeni.tap('Close');
+    await zeni.tapIcon('Profile and settings');
+    await check('settings without a network');
+  }
+
+  final visits = {
+    'screen': visitScreens,
+    'form': visitForms,
+    'offline page': visitOffline,
+  };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {
       testWidgets('every $kind can be read and touched (${brightness.name})', (
