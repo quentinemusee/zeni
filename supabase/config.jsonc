@@ -504,6 +504,7 @@
     "bank-complete": { "verify_jwt": false },
     "bank-sync": { "verify_jwt": false },
     "bank-unlink": { "verify_jwt": false },
-    "notify": { "verify_jwt": false }
+    "notify": { "verify_jwt": false },
+    "delete-account": { "verify_jwt": false }
   }
 }
