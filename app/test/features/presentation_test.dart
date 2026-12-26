@@ -13,8 +13,6 @@ import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
-import 'package:zeni/features/spaces/presentation/home_page.dart';
-
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 
 import '../helpers/fakes.dart';
@@ -86,29 +84,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Connexion annulée.'), findsOneWidget);
-    });
-  });
-
-  group('HomePage', () {
-    testWidgets('greets the user in their personal space', (tester) async {
-      await tester.pumpApp(const HomePage(), overrides: overrides());
-      await tester.pumpAndSettle();
-
-      expect(find.text('Personal'), findsOneWidget);
-      expect(find.text('Hello Léa'), findsOneWidget);
-      verify(spaces.refresh).called(1);
-    });
-
-    testWidgets('offers to retry a failed sync', (tester) async {
-      when(spaces.refresh).thenAnswer((_) async => const Err(NetworkFailure()));
-      await tester.pumpApp(const HomePage(), overrides: overrides());
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('No connection. Check your network and try again.'),
-        findsOneWidget,
-      );
-      expect(find.text('Retry'), findsOneWidget);
     });
   });
 

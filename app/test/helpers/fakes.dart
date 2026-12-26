@@ -6,6 +6,7 @@ import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
 import 'package:zeni/features/accounts/domain/repositories/bank_link_repository.dart';
+import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
@@ -34,12 +35,27 @@ class MockBankLinkRepository extends Mock implements BankLinkRepository;
 
 class MockTransactionsRepository extends Mock implements TransactionsRepository;
 
+/// A user signed in as `u1`, whose profile syncs without a change.
+List<Override> signedInOverrides() {
+  final auth = MockAuthRepository();
+  final profile = MockProfileRepository();
+  when(() => auth.currentUserId).thenReturn('u1');
+  when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
+  when(() => profile.watchProfile('u1')).thenAnswer((_) => Stream.value(null));
+  when(() => profile.refresh(any())).thenAnswer((_) async => const Ok(null));
+  return [
+    authRepositoryProvider.overrideWithValue(auth),
+    profileRepositoryProvider.overrideWithValue(profile),
+  ];
+}
+
 /// A transactions repository with no data.
 MockTransactionsRepository emptyTransactionsRepository() {
   final repository = MockTransactionsRepository();
   when(repository.watchTransactions).thenAnswer((_) => Stream.value(const []));
   when(repository.watchCategories).thenAnswer((_) => Stream.value(const []));
   when(repository.watchRules).thenAnswer((_) => Stream.value(const []));
+  when(repository.watchParts).thenAnswer((_) => Stream.value(const {}));
   when(repository.refresh).thenAnswer((_) async => const Ok(null));
   return repository;
 }

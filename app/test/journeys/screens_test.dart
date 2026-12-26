@@ -1,0 +1,144 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/demo_household.dart';
+import '../support/tolerant_goldens.dart';
+import '../support/zeni_tester.dart';
+
+/// What the screens look like, compared with the images of `goldens/`.
+///
+/// After a change that is wanted, take them again and look at each one that
+/// moved: `flutter test --update-goldens test/journeys/screens_test.dart`.
+void main() {
+  setUpAll(() async {
+    await loadPhoneFonts();
+    useTolerantGoldens();
+  });
+
+  void screens(
+    String description,
+    Future<void> Function(ZeniTester zeni) body, {
+    bool signedIn = true,
+    Phone phone = Phone.pixel,
+    Locale locale = const Locale('fr'),
+    Brightness brightness = Brightness.light,
+    double textScale = 1,
+  }) => testWidgets(description, (tester) async {
+    // Tests draw shadows as black boxes, unless told otherwise.
+    debugDisableShadows = false;
+    try {
+      await body(
+        await ZeniTester.start(
+          tester,
+          signedIn: signedIn,
+          phone: phone,
+          locale: locale,
+          brightness: brightness,
+          textScale: textScale,
+        ),
+      );
+    } finally {
+      debugDisableShadows = true;
+    }
+  });
+
+  screens('sign in', signedIn: false, (zeni) => zeni.screenshot('sign_in'));
+
+  screens('home', (zeni) async {
+    await zeni.screenshot('home');
+    await zeni.tap(RegExp('^Disponible'));
+    await zeni.screenshot('available');
+    await zeni.back();
+    // The 24th, on the left side of the ring.
+    final ring = zeni.tester.getRect(find.bySemanticsLabel('Dépenses du mois'));
+    await zeni.tester.tapAt(Offset(ring.left + 14, ring.center.dy - 10));
+    await zeni.settle();
+    await zeni.screenshot('home_ring_turned');
+  });
+
+  screens('accounts', (zeni) async {
+    await zeni.openTab('Comptes');
+    await zeni.screenshot('accounts');
+    await zeni.tap('Compte courant');
+    await zeni.screenshot('account');
+  });
+
+  screens('transactions', (zeni) async {
+    await zeni.openTab('Opérations');
+    await zeni.screenshot('transactions');
+    await zeni.tap('Lidl Villeurbanne');
+    await zeni.screenshot('transaction');
+    await zeni.back();
+    await zeni.type('Lidl, > 50 €, novembre…', '> 50 € novembre');
+    await zeni.screenshot('search');
+  });
+
+  screens('quick sort', (zeni) async {
+    await zeni.tap('8 opérations à trier');
+    await zeni.tap('Restaurants');
+    await zeni.screenshot('quick_sort');
+  });
+
+  screens('categories', (zeni) async {
+    await zeni.openTab('Opérations');
+    await zeni.tap('Le Comptoir');
+    await zeni.tap('Catégorie');
+    await zeni.type('Chercher ou créer une catégorie', 'san');
+    await zeni.screenshot('category_search');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tapIcon('Afficher le menu');
+    await zeni.tap('Catégories');
+    await zeni.tap('Logement');
+    await zeni.screenshot('categories');
+    await zeni.tap('Énergie');
+    await zeni.screenshot('category');
+  });
+
+  screens('budgets', (zeni) async {
+    await zeni.openTab('Budget');
+    await zeni.screenshot('budgets');
+    await zeni.tap('Transport');
+    await zeni.screenshot('budget');
+  });
+
+  screens('group', (zeni) async {
+    await zeni.tap('Maison');
+    await zeni.screenshot('group_home');
+    await zeni.tap('Espace partagé');
+    await zeni.screenshot('group');
+    await zeni.tap('Équilibre');
+    await zeni.screenshot('balance');
+  });
+
+  screens('invitation', (zeni) async {
+    await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
+    await zeni.screenshot('invitation');
+  });
+
+  screens('dark', brightness: Brightness.dark, (zeni) async {
+    await zeni.screenshot('dark_home');
+    await zeni.openTab('Opérations');
+    await zeni.screenshot('dark_transactions');
+    await zeni.openTab('Budget');
+    await zeni.screenshot('dark_budgets');
+  });
+
+  screens('a small phone', phone: Phone.small, (zeni) async {
+    await zeni.screenshot('small_home');
+    await zeni.openTab('Budget');
+    await zeni.screenshot('small_budgets');
+  });
+
+  screens('large texts', textScale: 1.6, (zeni) async {
+    await zeni.screenshot('large_home');
+    await zeni.openTab('Opérations');
+    await zeni.screenshot('large_transactions');
+  });
+
+  screens('in English', locale: const Locale('en'), (zeni) async {
+    await zeni.screenshot('en_home');
+    await zeni.openTab('Budget');
+    await zeni.screenshot('en_budgets');
+  });
+}

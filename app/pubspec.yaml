@@ -45,6 +45,10 @@ dev_dependencies:
   mocktail: ^1.0.5
   riverpod_generator: ^4.0.10
   very_good_analysis: ^11.1.0
+  # Lets the full-app tests play the pages of the bank consent.
+  webview_flutter_platform_interface: ^2.15.1
+  # Lets the full-app tests decode JSON without an isolate.
+  yet_another_json_isolate: ^2.1.2
 
 flutter:
   uses-material-design: true
