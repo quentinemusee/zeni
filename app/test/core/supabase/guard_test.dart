@@ -34,6 +34,10 @@ void main() {
       isA<NotFoundFailure>(),
     );
     expect(
+      failureFromError(const PostgrestException(message: '', code: 'P0002')),
+      isA<NotFoundFailure>(),
+    );
+    expect(
       failureFromError(const PostgrestException(message: '', code: '42501')),
       isA<UnauthorizedFailure>(),
     );
@@ -42,5 +46,39 @@ void main() {
       isA<InvalidInputFailure>(),
     );
     expect(failureFromError(StateError('x')), isA<UnexpectedFailure>());
+  });
+
+  test('guardRemote tells why calls made together failed', () async {
+    Future<int> ok() async => 1;
+    Future<int> offline() async => throw const SocketException('offline');
+    Future<int> refused() async =>
+        throw const PostgrestException(message: '', code: '42501');
+
+    Future<Failure?> failureOf(Future<Object?> Function() call) async =>
+        (await guardRemote(call)).failureOrNull;
+
+    expect(await failureOf(() => (ok(), ok()).wait), isNull);
+    expect(
+      await failureOf(() => (ok(), offline()).wait),
+      isA<NetworkFailure>(),
+    );
+    // The first one tells enough.
+    expect(
+      await failureOf(() => (ok(), refused(), offline()).wait),
+      isA<UnauthorizedFailure>(),
+    );
+    expect(
+      await failureOf(() => (ok(), ok(), ok(), offline()).wait),
+      isA<NetworkFailure>(),
+    );
+    expect(
+      await failureOf(() => [ok(), offline()].wait),
+      isA<NetworkFailure>(),
+    );
+    // Not calls of this app: never silent.
+    expect(
+      failureFromError(ParallelWaitError(null, 'x')),
+      isA<UnexpectedFailure>(),
+    );
   });
 }
