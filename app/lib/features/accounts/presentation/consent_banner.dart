@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
@@ -46,7 +47,8 @@ class ConsentBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final now = ref.watch(clockProvider);
     final expired = connection.consentState(now) == ConsentState.expired;
     final color = expired
@@ -55,25 +57,17 @@ class ConsentBanner extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       color: expired ? scheme.errorContainer : scheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          children: [
-            Icon(Icons.link_off, color: color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                consentText(context, connection, now),
-                style: TextStyle(color: color),
-              ),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: color),
-              onPressed: () =>
-                  unawaited(renewConsent(context, ref, connection)),
-              child: Text(context.l10n.reconnect),
-            ),
-          ],
+      child: ActionTile(
+        contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        leading: Icon(Icons.link_off, color: color),
+        title: Text(
+          consentText(context, connection, now),
+          style: theme.textTheme.bodyMedium?.copyWith(color: color),
+        ),
+        trailing: TextButton(
+          style: TextButton.styleFrom(foregroundColor: color),
+          onPressed: () => unawaited(renewConsent(context, ref, connection)),
+          child: Text(context.l10n.reconnect),
         ),
       ),
     );

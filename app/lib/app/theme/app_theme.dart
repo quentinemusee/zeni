@@ -76,7 +76,25 @@ abstract final class AppTheme {
 
   static ThemeData _build(ColorScheme scheme, ZeniColors colors) {
     final base = ThemeData(colorScheme: scheme);
-    final text = base.textTheme;
+    // The sizes and the line heights only join the colors in `Theme.of`: the
+    // styles given to the components need them now.
+    final sized = base.typography.englishLike.merge(base.textTheme);
+    final text = sized.copyWith(
+      displaySmall: sized.displaySmall?.copyWith(
+        fontWeight: FontWeight.w500,
+        letterSpacing: -0.5,
+      ),
+      headlineMedium: sized.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w500,
+        letterSpacing: -0.25,
+      ),
+      headlineSmall: sized.headlineSmall?.copyWith(fontWeight: FontWeight.w500),
+      titleLarge: sized.titleLarge?.copyWith(fontWeight: FontWeight.w500),
+      titleMedium: sized.titleMedium?.copyWith(letterSpacing: 0),
+      bodyLarge: sized.bodyLarge?.copyWith(letterSpacing: 0.1),
+      bodyMedium: sized.bodyMedium?.copyWith(letterSpacing: 0.1),
+      bodySmall: sized.bodySmall?.copyWith(letterSpacing: 0.1),
+    );
     final rounded = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );
@@ -84,32 +102,12 @@ abstract final class AppTheme {
       extensions: [colors],
       scaffoldBackgroundColor: scheme.surface,
       splashFactory: InkSparkle.splashFactory,
-      textTheme: text.copyWith(
-        displaySmall: text.displaySmall?.copyWith(
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.5,
-        ),
-        headlineMedium: text.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.25,
-        ),
-        headlineSmall: text.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w500,
-        ),
-        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w500),
-        titleMedium: text.titleMedium?.copyWith(letterSpacing: 0),
-        bodyLarge: text.bodyLarge?.copyWith(letterSpacing: 0.1),
-        bodyMedium: text.bodyMedium?.copyWith(letterSpacing: 0.1),
-        bodySmall: text.bodySmall?.copyWith(letterSpacing: 0.1),
-      ),
+      textTheme: text,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        titleTextStyle: text.titleLarge?.copyWith(
-          color: scheme.onSurface,
-          fontWeight: FontWeight.w500,
-        ),
+        titleTextStyle: text.titleLarge?.copyWith(color: scheme.onSurface),
       ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,

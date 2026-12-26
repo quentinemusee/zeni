@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
@@ -144,7 +145,7 @@ class _ConsentTile extends ConsumerWidget {
     final now = ref.watch(clockProvider);
     final expired = connection.consentState(now) == ConsentState.expired;
     void renew() => unawaited(renewConsent(context, ref, connection));
-    return ListTile(
+    return ActionTile(
       leading: Icon(
         Icons.link_off,
         color: expired ? colors.vermilion : colors.amber,
@@ -177,7 +178,7 @@ class _RequestTile extends ConsumerWidget {
           .read(sharingControllerProvider.notifier)
           .change((sharing) => sharing.respond(request.id, accept: accept)),
     );
-    return ListTile(
+    return ActionTile(
       leading: Icon(
         Icons.how_to_vote_outlined,
         color: context.zeniColors.indigo,
@@ -216,7 +217,7 @@ class _DebtTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.zeniColors;
     final mine = debt.fromUser == ref.watch(authUserIdProvider).value;
-    return ListTile(
+    return ActionTile(
       leading: Icon(
         Icons.balance_outlined,
         color: mine ? colors.amber : colors.jade,

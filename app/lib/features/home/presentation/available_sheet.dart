@@ -6,6 +6,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
@@ -127,7 +128,7 @@ class _Line extends StatelessWidget {
     final style = strong
         ? theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)
         : theme.textTheme.titleMedium;
-    return ListTile(
+    return ActionTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
       leading: Icon(icon),
       title: Text(label, style: strong ? theme.textTheme.titleMedium : null),

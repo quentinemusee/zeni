@@ -11,6 +11,7 @@ import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/sections.dart';
@@ -110,7 +111,44 @@ class SpacePage extends ConsumerWidget {
 
     Widget requestTile(SpaceRequest request) {
       final author = names[request.createdBy] ?? l10n.requestFormerMember;
-      return ListTile(
+      final actions = [
+        if (request.awaits(me)) ...[
+          IconButton(
+            tooltip: l10n.requestRefuse,
+            icon: const Icon(Icons.close),
+            onPressed: busy
+                ? null
+                : () => controller.change(
+                    (s) => s.respond(request.id, accept: false),
+                  ),
+          ),
+          IconButton(
+            tooltip: l10n.requestAccept,
+            icon: const Icon(Icons.check),
+            onPressed: busy
+                ? null
+                : () => controller.change(
+                    (s) => s.respond(request.id, accept: true),
+                  ),
+          ),
+        ],
+        if (request.status == SpaceRequestStatus.pending &&
+            request.createdBy == me)
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => controller.change((s) => s.cancel(request.id)),
+            child: Text(l10n.requestCancel),
+          ),
+        if (request.canRevert)
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => controller.change((s) => s.revert(request.id)),
+            child: Text(l10n.requestUndo),
+          ),
+      ];
+      return ActionTile(
         title: RequestText(request: request),
         subtitle: Text(
           l10n.requestBy(
@@ -119,46 +157,7 @@ class SpacePage extends ConsumerWidget {
             l10n.formatShortDate(request.createdAt),
           ),
         ),
-        trailing: Wrap(
-          spacing: 4,
-          children: [
-            if (request.awaits(me)) ...[
-              IconButton(
-                tooltip: l10n.requestRefuse,
-                icon: const Icon(Icons.close),
-                onPressed: busy
-                    ? null
-                    : () => controller.change(
-                        (s) => s.respond(request.id, accept: false),
-                      ),
-              ),
-              IconButton(
-                tooltip: l10n.requestAccept,
-                icon: const Icon(Icons.check),
-                onPressed: busy
-                    ? null
-                    : () => controller.change(
-                        (s) => s.respond(request.id, accept: true),
-                      ),
-              ),
-            ],
-            if (request.status == SpaceRequestStatus.pending &&
-                request.createdBy == me)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => controller.change((s) => s.cancel(request.id)),
-                child: Text(l10n.requestCancel),
-              ),
-            if (request.canRevert)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => controller.change((s) => s.revert(request.id)),
-                child: Text(l10n.requestUndo),
-              ),
-          ],
-        ),
+        trailing: actions.isEmpty ? null : Wrap(spacing: 4, children: actions),
       );
     }
 

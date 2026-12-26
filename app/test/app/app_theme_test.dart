@@ -38,6 +38,18 @@ void main() {
         }
       });
 
+      test('gives the texts of the components a size and a line height', () {
+        for (final (name, style) in [
+          ('page titles', theme.appBarTheme.titleTextStyle),
+          ('list titles', theme.listTileTheme.titleTextStyle),
+          ('list subtitles', theme.listTileTheme.subtitleTextStyle),
+          ('chips', theme.chipTheme.labelStyle),
+        ]) {
+          expect(style?.fontSize, isNotNull, reason: name);
+          expect(style?.height, isNotNull, reason: name);
+        }
+      });
+
       test('draws strokes that show', () {
         for (final MapEntry(key: name, value: surface) in surfaces.entries) {
           for (final stroke in [
