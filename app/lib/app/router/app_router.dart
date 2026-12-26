@@ -18,12 +18,11 @@ GoRouter appRouter(Ref ref) {
   );
 
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     routes: $appRoutes,
     refreshListenable: authChanges,
-    redirect: (context, state) => authRedirect(
-      signedIn: auth.currentUserId != null,
-      location: state.matchedLocation,
-    ),
+    redirect: (context, state) =>
+        authRedirect(signedIn: auth.currentUserId != null, uri: state.uri),
   );
 
   ref.onDispose(() {
@@ -34,10 +33,26 @@ GoRouter appRouter(Ref ref) {
   return router;
 }
 
-/// Where to send a user who opens [location].
-String? authRedirect({required bool signedIn, required String location}) {
-  final signInLocation = const SignInRoute().location;
-  if (!signedIn) return location == signInLocation ? null : signInLocation;
-  if (location == signInLocation) return const HomeRoute().location;
-  return null;
+/// Where to send a user who opens [uri]: through the sign-in screen when
+/// signed out, then to the link that opened the app, if one did.
+String? authRedirect({required bool signedIn, required Uri uri}) {
+  final signingIn = uri.path == const SignInRoute().location;
+  if (signedIn == !signingIn) return null;
+  if (signedIn) {
+    final from = Uri.tryParse(uri.queryParameters['from'] ?? '');
+    return from != null && _isLink(from) ? '$from' : const HomeRoute().location;
+  }
+  // An App Link comes with its host.
+  final here = Uri(path: uri.path, query: uri.hasQuery ? uri.query : null);
+  return SignInRoute(from: _isLink(here) ? '$here' : null).location;
 }
+
+/// Whether [uri] is one of the App Links: signing in must not lose them.
+bool _isLink(Uri uri) =>
+    !uri.hasAuthority &&
+    {
+      const InviteRoute().location,
+      const DevInviteRoute().location,
+      const BankReturnRoute().location,
+      const DevBankReturnRoute().location,
+    }.contains(uri.path);

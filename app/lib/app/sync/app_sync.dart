@@ -1,0 +1,144 @@
+import 'dart:async';
+
+import 'package:meta/meta.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/totals_refresher.dart';
+import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
+import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
+import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
+import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
+import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
+
+part 'app_sync.g.dart';
+
+/// Where the exchanges with the server stand.
+@immutable
+final class SyncStatus {
+  /// Creates a status.
+  const new({
+    this.running = false,
+    this.lastSuccess,
+    this.failure,
+    this.bankFailure,
+  });
+
+  /// Whether one is running.
+  final bool running;
+
+  /// When the last one that worked started; `null` when none did since the
+  /// app opened.
+  final DateTime? lastSuccess;
+
+  /// Why the screens may be out of date: the last one failed, and none has
+  /// worked since.
+  final Failure? failure;
+
+  /// Why the banks, the last time the user asked them, told nothing.
+  final Failure? bankFailure;
+}
+
+/// Keeps the cache, the only thing the screens read, in step with the
+/// server.
+@Riverpod(keepAlive: true)
+class AppSync extends _$AppSync {
+  Future<void>? _current;
+  Future<void>? _next;
+
+  @override
+  SyncStatus build() {
+    // Nothing is known yet about the data of the next user.
+    ref.listen(authUserIdProvider, (_, user) {
+      if (user case AsyncData(value: null)) state = const SyncStatus();
+    });
+    return const SyncStatus();
+  }
+
+  /// Fetches everything the screens show. While a run is going on, the calls
+  /// share one more run after it, which is sure to see what just changed.
+  Future<void> refresh() {
+    final current = _current;
+    if (current == null) {
+      return _current = _run().whenComplete(() => _current = null);
+    }
+    return _next ??= _after(current);
+  }
+
+  Future<void> _after(Future<void> current) async {
+    try {
+      await current;
+    } finally {
+      _next = null;
+    }
+    await refresh();
+  }
+
+  /// Asks the banks for what is new, then fetches everything again.
+  Future<void> syncBanks() =>
+      ref.read(bankSyncsRunningProvider.notifier).track(() async {
+        final synced = await ref.read(syncBanksProvider)();
+        await refresh();
+        if (!ref.mounted) return;
+        // Without a network, both fail: once is enough to tell it.
+        if (synced case Err(:final failure) when state.failure == null) {
+          state = SyncStatus(
+            lastSuccess: state.lastSuccess,
+            bankFailure: failure,
+          );
+        }
+      });
+
+  Future<void> _run() async {
+    // An app left open would live in the past.
+    ref.invalidate(clockProvider);
+    final startedAt = ref.read(clockProvider);
+    state = SyncStatus(
+      running: true,
+      lastSuccess: state.lastSuccess,
+      failure: state.failure,
+    );
+    final failure = await _fetch();
+    if (!ref.mounted) return;
+    state = SyncStatus(
+      lastSuccess: failure == null ? startedAt : state.lastSuccess,
+      failure: failure,
+    );
+  }
+
+  Future<Failure?> _fetch() async {
+    // The profile and the spaces first: the rest depends on them.
+    final user = await ref.read(syncUserDataProvider)();
+    if (user case Err(:final failure)) return failure;
+    if (!ref.mounted) return null;
+    final spaces = await ref.read(spacesRepositoryProvider).watchSpaces().first;
+    if (!ref.mounted) return null;
+    final sharing = ref.read(sharingRepositoryProvider);
+    final expenses = ref.read(sharedExpensesRepositoryProvider);
+    final shared = [
+      for (final space in spaces)
+        if (!space.isPersonal) space.id,
+    ];
+    final totals = ref.read(totalsRefresherProvider.notifier);
+    final (failure, results) = await (
+      totals.now(),
+      Future.wait([
+        ref.read(accountsRepositoryProvider).refresh(),
+        ref.read(transactionsRepositoryProvider).refresh(),
+        for (final id in shared) sharing.refresh(id),
+        // Without any group left, it still forgets the expenses of the last
+        // one.
+        for (final id in shared.isEmpty ? spaces.map((s) => s.id) : shared)
+          expenses.refresh(id),
+      ]),
+    ).wait;
+    final first =
+        results.map((result) => result.failureOrNull).nonNulls.firstOrNull ??
+        failure;
+    // What is on the screen goes before the rest.
+    return first ?? (ref.mounted ? await totals.others() : null);
+  }
+}

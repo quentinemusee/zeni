@@ -10,14 +10,38 @@ final _noBreak = RegExp(r'[\u00a0\u202f]');
 
 void main() {
   group('authRedirect', () {
+    String? redirect(String location, {required bool signedIn}) =>
+        authRedirect(signedIn: signedIn, uri: Uri.parse(location));
+
     test('sends signed-out users to the sign-in screen', () {
-      expect(authRedirect(signedIn: false, location: '/'), '/sign-in');
-      expect(authRedirect(signedIn: false, location: '/sign-in'), isNull);
+      expect(redirect('/', signedIn: false), '/sign-in');
+      expect(redirect('/settings', signedIn: false), '/sign-in');
+      expect(redirect('/sign-in', signedIn: false), isNull);
     });
 
     test('sends signed-in users away from the sign-in screen', () {
-      expect(authRedirect(signedIn: true, location: '/sign-in'), '/');
-      expect(authRedirect(signedIn: true, location: '/settings'), isNull);
+      expect(redirect('/sign-in', signedIn: true), '/');
+      expect(redirect('/settings', signedIn: true), isNull);
+    });
+
+    test('follows the link that opened the app once signed in', () {
+      for (final link in [
+        '/invite?t=abc',
+        '/dev/invite?t=abc',
+        '/bank/return?code=1&state=2',
+        '/dev/bank/return?code=1&state=2',
+      ]) {
+        final signIn = redirect('https://zeni.test$link', signedIn: false)!;
+        expect(Uri.parse(signIn).path, '/sign-in');
+        expect(redirect(signIn, signedIn: true), link);
+      }
+    });
+
+    test('only follows the links of the app', () {
+      for (final other in ['https://evil.test/invite?t=1', '/settings', '::']) {
+        final signIn = Uri(path: '/sign-in', queryParameters: {'from': other});
+        expect(redirect('$signIn', signedIn: true), '/');
+      }
     });
   });
 
