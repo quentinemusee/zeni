@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -5,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Compares the screenshots of this test file as an eye does.
 ///
-/// Windows and Linux do not draw the edges of the letters the same way, so
-/// that a screenshot taken on one never has the exact pixels of the other.
+/// Windows and Linux neither draw the edges of the letters nor round the place
+/// of a line of text the same way, so that a screenshot taken on one never has
+/// the exact pixels of the other.
 void useTolerantGoldens() {
   final folder = (goldenFileComparator as LocalFileComparator).basedir;
   goldenFileComparator = TolerantComparator(folder.resolve('test.dart'));
@@ -24,6 +26,9 @@ class TolerantComparator extends LocalFileComparator {
   /// How far the mean of a color channel may move in a block, out of 255.
   static const tolerance = 40;
 
+  /// How much higher or lower what a block shows may stand, in pixels.
+  static const shift = 2;
+
   /// The share of the blocks that may differ.
   static const share = 0.005;
 
@@ -38,50 +43,66 @@ class TolerantComparator extends LocalFileComparator {
   /// The share of the blocks that differ between two PNG images; all of them
   /// when their sizes differ.
   static Future<double> differingShare(Uint8List a, Uint8List b) async {
-    final (first, second) = (await _blocks(a), await _blocks(b));
-    if (first.columns != second.columns ||
-        first.means.length != second.means.length) {
-      return 1;
-    }
-    var different = 0;
-    for (var i = 0; i < first.means.length; i += 3) {
-      for (var channel = i; channel < i + 3; channel++) {
-        if ((first.means[channel] - second.means[channel]).abs() > tolerance) {
+    final (first, second) = (await _Pixels.of(a), await _Pixels.of(b));
+    if (first.width != second.width || first.height != second.height) return 1;
+    final offsets = [
+      0,
+      for (var by = 1; by <= shift; by++) ...[by, -by],
+    ];
+    var (blocks, different) = (0, 0);
+    for (var y = 0; y < first.height; y += side) {
+      for (var x = 0; x < first.width; x += side) {
+        blocks++;
+        final mean = first.mean(x, y);
+        if (!offsets.any((by) => _alike(mean, second.mean(x, y + by)))) {
           different++;
-          break;
         }
       }
     }
-    return different * 3 / first.means.length;
+    return different / blocks;
   }
 
-  /// The mean red, green and blue of each block of a PNG image.
-  static Future<({int columns, List<double> means})> _blocks(
-    Uint8List png,
-  ) async {
+  static bool _alike(_Mean a, _Mean b) => [
+    a.red - b.red,
+    a.green - b.green,
+    a.blue - b.blue,
+  ].every((gap) => gap.abs() <= tolerance);
+}
+
+typedef _Mean = ({double red, double green, double blue});
+
+/// The pixels of an image.
+class _Pixels {
+  new _(this.width, this.height, this._bytes);
+
+  final int width;
+  final int height;
+  final Uint8List _bytes;
+
+  static Future<_Pixels> of(Uint8List png) async {
     final codec = await ui.instantiateImageCodec(png);
     final image = (await codec.getNextFrame()).image;
     final bytes = (await image.toByteData())!.buffer.asUint8List();
-    final (width, height) = (image.width, image.height);
+    final pixels = _Pixels._(image.width, image.height, bytes);
     image.dispose();
     codec.dispose();
-    final columns = (width / side).ceil();
-    final rows = (height / side).ceil();
-    final sums = List.filled(columns * rows * 3, 0);
-    final counts = List.filled(columns * rows, 0);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final block = y ~/ side * columns + x ~/ side;
+    return pixels;
+  }
+
+  /// The mean color of the block whose top left corner is ([left], [top]).
+  _Mean mean(int left, int top) {
+    var (red, green, blue, count) = (0, 0, 0, 0);
+    final right = math.min(left + TolerantComparator.side, width);
+    final bottom = math.min(top + TolerantComparator.side, height);
+    for (var y = math.max(top, 0); y < bottom; y++) {
+      for (var x = left; x < right; x++) {
         final pixel = (y * width + x) * 4;
-        counts[block]++;
-        for (var channel = 0; channel < 3; channel++) {
-          sums[block * 3 + channel] += bytes[pixel + channel];
-        }
+        red += _bytes[pixel];
+        green += _bytes[pixel + 1];
+        blue += _bytes[pixel + 2];
+        count++;
       }
     }
-    return (
-      columns: columns,
-      means: [for (final (i, sum) in sums.indexed) sum / counts[i ~/ 3]],
-    );
+    return (red: red / count, green: green / count, blue: blue / count);
   }
 }
