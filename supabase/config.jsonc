@@ -496,12 +496,15 @@
     }
   },
   // Edge Functions check the caller themselves: the user's JWT through
-  // auth.getUser, or the cron secret for the scheduled bank sync.
+  // auth.getUser, or the cron secret for the calls of the database (scheduled
+  // bank sync, notify).
   "functions": {
     "bank-institutions": { "verify_jwt": false },
     "bank-link": { "verify_jwt": false },
     "bank-complete": { "verify_jwt": false },
     "bank-sync": { "verify_jwt": false },
-    "bank-unlink": { "verify_jwt": false }
+    "bank-unlink": { "verify_jwt": false },
+    "notify": { "verify_jwt": false },
+    "delete-account": { "verify_jwt": false }
   }
 }
