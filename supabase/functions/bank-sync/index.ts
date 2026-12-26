@@ -1,21 +1,30 @@
 /**
- * Syncs bank connections.
+ * Syncs bank connections, then looks for the alerts this gives rise to.
  * - From the app (user JWT): the user's active connections, or one of them.
- * - From pg_cron (`x-cron-secret` header): every active connection.
+ * - From pg_cron (`x-cron-secret` header): every active connection. Everyone
+ *   sleeps then: the alerts are pushed later, by the job of the morning.
  */
 
 import { type PsuHeaders, psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
-import { adminClient, bankProvider, cronSecret, requireUser } from "../_shared/context.ts";
+import {
+  adminClient,
+  bankProvider,
+  cronSecret,
+  inBackground,
+  pushSender,
+  requireUser,
+} from "../_shared/context.ts";
 import {
   handler,
-  HttpError,
   json,
   optionalString,
   readBody,
-  safeEqual,
+  requireCronSecret,
   UUID,
 } from "../_shared/http.ts";
+import { raiseAlerts } from "../_shared/notifications/alerts.ts";
+import { SupabaseNotificationStore } from "../_shared/notifications/store.ts";
 import { type ConnectionRow, SupabaseSyncStore } from "../_shared/supabase_store.ts";
 
 Deno.serve(handler(async (request) => {
@@ -23,15 +32,11 @@ Deno.serve(handler(async (request) => {
   const store = new SupabaseSyncStore(admin);
   const body = await readBody(request);
 
-  const headerSecret = request.headers.get("x-cron-secret");
-  const expectedSecret = cronSecret();
   let connections: ConnectionRow[];
   let trigger: "manual" | "scheduled";
   let psu: PsuHeaders | null = null;
-  if (headerSecret !== null) {
-    if (expectedSecret === null || !safeEqual(headerSecret, expectedSecret)) {
-      throw new HttpError(401, "unauthorized");
-    }
+  if (request.headers.has("x-cron-secret")) {
+    requireCronSecret(request, cronSecret());
     trigger = "scheduled";
     connections = await store.connections({ status: "active" });
   } else {
@@ -70,5 +75,10 @@ Deno.serve(handler(async (request) => {
     }
     return { connection_id: connection.id, outcome };
   }));
+  await inBackground(raiseAlerts(
+    new SupabaseNotificationStore(admin),
+    trigger === "scheduled" ? () => null : pushSender,
+    results.filter(({ outcome }) => outcome === "ok").map((result) => result.connection_id),
+  ));
   return json({ results });
 }));

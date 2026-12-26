@@ -98,6 +98,14 @@ export function optionalString(
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COUNTRY = /^[A-Z]{2}$/;
 
+/** Lets the scheduled jobs of the database in, or fails with 401. */
+export function requireCronSecret(request: Request, expected: string | null): void {
+  const secret = request.headers.get("x-cron-secret");
+  if (secret === null || expected === null || !safeEqual(secret, expected)) {
+    throw new HttpError(401, "unauthorized");
+  }
+}
+
 /** Compares two secrets in constant time. */
 export function safeEqual(a: string, b: string): boolean {
   const left = new TextEncoder().encode(a);

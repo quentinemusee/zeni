@@ -16,7 +16,8 @@ interface PostgrestLikeError {
   message: string;
 }
 
-function check<T>(result: { data: T; error: PostgrestLikeError | null }): T {
+/** The data of a query, or an error for the logs. */
+export function check<T>(result: { data: T; error: PostgrestLikeError | null }): T {
   if (result.error !== null) {
     throw new Error(`Database error ${result.error.code ?? ""}: ${result.error.message}`);
   }
