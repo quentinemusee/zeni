@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
@@ -90,6 +91,71 @@ void main() {
       expect(
         MonthFlow.series(const [], last: BudgetMonth(2026, 12), startDay: 1),
         isEmpty,
+      );
+    });
+  });
+
+  group('SpendingMonth', () {
+    List<SpendingMonth> series(
+      List<AccountTransaction> transactions, {
+      int count = 12,
+    }) => SpendingMonth.series(
+      transactions,
+      spentCents: (transaction) =>
+          transaction.isTransfer ? 0 : -transaction.amount.cents,
+      last: BudgetMonth(2026, 12),
+      startDay: 25,
+      count: count,
+    );
+
+    test('tells what each month is made of, refunds deducted', () {
+      final months = series([
+        transaction(-1000, id: 'a', bookedAt: DateTime(2026, 12, 25)),
+        transaction(300, id: 'b', bookedAt: DateTime(2027, 1, 3)),
+        transaction(-9000, id: 'c', bookedAt: DateTime(2027), transfer: true),
+        transaction(-2000, id: 'd', bookedAt: DateTime(2026, 10, 25)),
+      ]);
+      expect(
+        [for (final month in months) (month.month, month.cents)],
+        [
+          (BudgetMonth(2026, 10), 2000),
+          (BudgetMonth(2026, 11), 0),
+          (BudgetMonth(2026, 12), 700),
+        ],
+      );
+      expect([for (final t in months.last.transactions) t.id], ['a', 'b']);
+      expect(months[1].transactions, isEmpty);
+    });
+
+    test('keeps the latest months, and always the last one', () {
+      final months = series([
+        transaction(-1000, bookedAt: DateTime(2024, 3)),
+      ], count: 2);
+      expect(
+        [for (final month in months) (month.month, month.cents)],
+        [(BudgetMonth(2026, 11), 0), (BudgetMonth(2026, 12), 0)],
+      );
+      expect(series(const []).single.cents, 0);
+    });
+
+    test('tells what a whole month usually costs', () {
+      final months = series([
+        transaction(-90000, bookedAt: DateTime(2026, 8, 26)),
+        transaction(-1000, bookedAt: DateTime(2026, 9, 26)),
+        transaction(-2000, bookedAt: DateTime(2026, 10, 26)),
+        transaction(-3001, bookedAt: DateTime(2026, 11, 26)),
+        transaction(-50000, bookedAt: DateTime(2026, 12, 26)),
+      ]);
+      expect(SpendingMonth.usual(months), 2000);
+      expect(SpendingMonth.usual(months, count: 1), 3001);
+      expect(SpendingMonth.usual(months, count: 12), 24000);
+      // The month going on alone says nothing.
+      expect(SpendingMonth.usual(series(const [])), isNull);
+      expect(
+        SpendingMonth.usual(
+          series([transaction(-1, bookedAt: DateTime(2026, 6))], count: 2),
+        ),
+        isNull,
       );
     });
   });

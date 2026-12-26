@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 import 'package:zeni/features/transactions/domain/entities/label_group.dart';
-import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 
 /// Guesses the categories of the transactions the server could not sort,
 /// from what the user sorted before and from the words of trades.
@@ -43,7 +43,7 @@ final class SuggestCategories {
   static final _separators = RegExp('[^a-z&]+');
 
   static Set<String> _wordsOf(String label) => {
-    for (final word in TransactionFilter.fold(label).split(_separators))
+    for (final word in foldText(label).split(_separators))
       if (word.length >= 3) word,
   };
 

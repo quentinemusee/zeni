@@ -197,6 +197,13 @@ void main() {
       expect(query.without(query.parts.last), 'carrefour novembre');
     });
 
+    test('finds a title that reads as something else', () {
+      expect(TransactionQuery.exactly('Lidl', today: today), 'Lidl');
+      final april = TransactionQuery.exactly('Avril "Bio"', today: today);
+      expect(april, '"Avril  Bio "');
+      expect(parse(april).parts, isEmpty);
+    });
+
     test('only looks for quoted texts', () {
       final query = parse('"mars" "50 €" ""');
       expect(query.words, ['mars', '50 €']);

@@ -16,6 +16,10 @@ abstract interface class TransactionsRepository {
   /// The parts of a transaction, from the cache.
   Stream<List<TransactionSplit>> watchSplits(String transactionId);
 
+  /// The parts of every split or shared transaction, by transaction id, from
+  /// the cache.
+  Stream<Map<String, List<TransactionSplit>>> watchParts();
+
   /// The categorization rules, from the cache.
   Stream<List<CategorizationRule>> watchRules();
 
@@ -38,8 +42,9 @@ abstract interface class TransactionsRepository {
     List<({String categoryId, int cents})> parts,
   );
 
-  /// Creates a category (a subcategory when [parentId] is set).
-  Future<Result<void, Failure>> createCategory({
+  /// Creates a category (a subcategory when [parentId] is set); returns its
+  /// id.
+  Future<Result<String, Failure>> createCategory({
     required String spaceId,
     required String name,
     String? parentId,

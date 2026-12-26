@@ -191,6 +191,19 @@ void main() {
       expect(timeline(budget: 30000).perDay, const Money.eur(0));
     });
 
+    test('tells whether the budget sets the pace', () {
+      // 100 € left in the budget, 620 € available.
+      expect(timeline(budget: 50000).budgetSetsPace, isTrue);
+      // The budget allows more than what is available.
+      expect(timeline(budget: 200000).budgetSetsPace, isFalse);
+      expect(timeline(budget: 200000).perDay, const Money.eur(12400));
+      expect(timeline().budgetSetsPace, isFalse);
+      expect(
+        timeline(balance: header(available: -1), budget: 30000).budgetSetsPace,
+        isFalse,
+      );
+    });
+
     test('warns when nothing is available any more', () {
       final month = timeline(balance: header(available: -1000), spent: 0);
       expect(month.limit, const Money.eur(0));

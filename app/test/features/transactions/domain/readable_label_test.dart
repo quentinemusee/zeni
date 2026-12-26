@@ -20,6 +20,10 @@ void main() {
       "CB MCDONALD'S LYON 7": "McDonald's Lyon 7",
       "CB LEVI'S STORE": "Levi's Store",
       'CB SAINT-GOBAIN SA': 'Saint-Gobain',
+      // The name of the shop is the one of its website.
+      'CB NETFLIX.COM 0312': 'Netflix',
+      'CB WWW.SNCF-CONNECT.FR PARIS': 'Sncf-Connect Paris',
+      'PRLV SEPA DEEZER COM': 'Deezer',
       // Debits and transfers.
       'PRLV EDF': 'EDF',
       'PRLV SEPA MAIF ASSURANCES REF 0012AB34 MANDAT X': 'MAIF Assurances',

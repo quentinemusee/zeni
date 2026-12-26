@@ -1,4 +1,4 @@
-import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 
 /// A name people recognize, from the label a bank gives.
 ///
@@ -17,6 +17,8 @@ final _date = RegExp(r'^\d{1,2}[/.\-]\d{1,2}([/.\-]\d{2,4})?$');
 final _number = RegExp(r'^\d{3,}$');
 final _cardNumber = RegExp(r'^(cb|carte|x+|\*+)[*x]*\d{2,}$');
 final _digit = RegExp(r'\d');
+final _www = RegExp(r'^www\.', caseSensitive: false);
+final _website = RegExp(r'^(www\.)?[\w-]+\.(com|fr|net|org|eu|io|co)$');
 final _lowerCase = RegExp('[a-zà-ÿ]');
 final _vowel = RegExp('[aeiouyàâäéèêëîïôöùûü]', caseSensitive: false);
 
@@ -43,6 +45,7 @@ const _references = {
 const _endings = {
   'cb', 'carte', 'fr', 'fra', 'gb', 'lu', 'ie', 'nl', 'es', 'it', 'be', //
   'sa', 'sas', 'sasu', 'sarl', 'eurl', 'snc', 'ltd', 'gmbh', 'inc', 'llc',
+  'com',
 };
 
 /// Small words written in lower case inside a name.
@@ -88,7 +91,7 @@ const _spellings = {
   'youtube': 'YouTube',
 };
 
-String _fold(String word) => TransactionFilter.fold(word);
+String _fold(String word) => foldText(word);
 
 List<String> _withoutNoise(List<String> words) {
   var start = 0;
@@ -104,7 +107,11 @@ List<String> _withoutNoise(List<String> words) {
   for (final word in words.skip(start)) {
     final folded = _fold(word);
     if (kept.isNotEmpty && _references.contains(folded)) break;
-    final name = word.replaceAll('*', ' ').trim();
+    // `NETFLIX.COM`: the name of the shop is the one of its website.
+    final site = _website.hasMatch(folded)
+        ? word.replaceFirst(_www, '').split('.').first
+        : word;
+    final name = site.replaceAll('*', ' ').trim();
     if (_isNumbering(folded) || name.isEmpty) continue;
     kept.addAll(name.split(' '));
   }

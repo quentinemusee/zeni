@@ -40,9 +40,12 @@ final class BudgetMonth implements Comparable<BudgetMonth> {
   BudgetMonth get previous =>
       month == 1 ? BudgetMonth(year - 1, 12) : BudgetMonth(year, month - 1);
 
+  /// How many months after [other] it is; negative when before.
+  int monthsAfter(BudgetMonth other) =>
+      (year - other.year) * 12 + month - other.month;
+
   @override
-  int compareTo(BudgetMonth other) =>
-      (year * 12 + month).compareTo(other.year * 12 + other.month);
+  int compareTo(BudgetMonth other) => monthsAfter(other);
 
   @override
   bool operator ==(Object other) =>

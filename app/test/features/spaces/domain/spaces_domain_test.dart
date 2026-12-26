@@ -46,6 +46,14 @@ void main() {
     });
   });
 
+  test('shows the space chosen, or the personal one', () {
+    expect(shownSpace([shared, personal], 's2'), shared);
+    // The user left it since.
+    expect(shownSpace([personal], 's2'), personal);
+    expect(shownSpace([shared, personal], null), personal);
+    expect(shownSpace(const [], 's2'), isNull);
+  });
+
   group('WatchPersonalSpace', () {
     test('emits the personal space, or null', () {
       final spaces = MockSpacesRepository();

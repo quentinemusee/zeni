@@ -8,12 +8,15 @@ import 'package:zeni/features/transactions/domain/entities/account_transaction.d
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_day.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
+import 'package:zeni/features/transactions/domain/usecases/find_categories.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
 
 class MockTransactionsRepository extends Mock implements TransactionsRepository;
@@ -124,6 +127,33 @@ void main() {
       ], includeHidden: true);
       expect(tree.nodes.single.children, [child, hiddenChild]);
     });
+
+    test('can move some of them before they are saved', () {
+      final tree = CategoryTree(
+        const [top1, top2, first],
+        positions: const {'b': 0, 'z': 2},
+      );
+      expect([for (final c in tree.flattened) c.id], ['b', 'a', 'z']);
+    });
+  });
+
+  test('categories are found by any part of their name', () {
+    const names = ['Assurance habitation', 'Santé', 'Courses', 'Sorties'];
+    final categories = [
+      for (final name in names) Category(id: name, spaceId: 's1'),
+    ];
+    List<String> find(String text) => [
+      for (final category in findCategories(
+        categories,
+        text,
+        name: (category) => category.id,
+      ))
+        category.id,
+    ];
+    // Those that start with the text first, then in their order.
+    expect(find('S'), ['Santé', 'Sorties', 'Assurance habitation', 'Courses']);
+    expect(find('sante'), ['Santé']);
+    expect(find('jardin'), isEmpty);
   });
 
   group('AccountTransaction', () {
@@ -246,35 +276,116 @@ void main() {
   });
 
   group('TransactionFilter', () {
-    test('shows everything by default', () {
-      expect(const TransactionFilter().matches(transaction('t1')), isTrue);
+    bool matches(
+      TransactionFilter filter,
+      AccountTransaction transaction, {
+      String searchable = '',
+    }) => filter.matches(
+      transaction,
+      query: TransactionQuery.parse(filter.text, today: DateTime(2026, 12, 16)),
+      isToSort: (transaction) => transaction.categoryId == 'u',
+      searchable: (_) => searchable,
+    );
+
+    test('shows the current month of every account by default', () {
+      const filter = TransactionFilter();
+      expect(filter.span, PeriodSpan.month);
+      expect(filter.offset, 0);
+      expect(filter.isSearching, isFalse);
+      expect(matches(filter, transaction('t1')), isTrue);
     });
 
-    test('filters by account, uncategorized category and text', () {
-      final tx = transaction(
-        't1',
-        label: 'Prélèvement EDF',
-        counterparty: 'Électricité de France',
-        categoryId: 'u',
-      );
-      expect(const TransactionFilter(accountIds: {'a2'}).matches(tx), isFalse);
+    test('chooses accounts', () {
+      final tx = transaction('t1');
+      expect(matches(const TransactionFilter(accountIds: {'a2'}), tx), isFalse);
       expect(
-        const TransactionFilter(accountIds: {'a2', 'a1'}).matches(tx),
+        matches(const TransactionFilter(accountIds: {'a2', 'a1'}), tx),
+        isTrue,
+      );
+    });
+
+    test('chooses what is to sort, spent or earned', () {
+      final spent = transaction('t1', categoryId: 'u');
+      final earned = transaction('t2', cents: 5000);
+      final moved = AccountTransaction(
+        id: 't3',
+        accountId: 'a1',
+        spaceId: 's1',
+        bookedAt: DateTime(2026, 12),
+        amount: const Money.eur(-1000),
+        rawLabel: '',
+        normalizedLabel: '',
+        isTransfer: true,
+      );
+      List<String> chosen(TransactionChoice choice) => [
+        for (final transaction in [spent, earned, moved])
+          if (matches(TransactionFilter(choice: choice), transaction))
+            transaction.id,
+      ];
+      expect(chosen(TransactionChoice.all), ['t1', 't2', 't3']);
+      expect(chosen(TransactionChoice.toSort), ['t1']);
+      expect(chosen(TransactionChoice.spending), ['t1']);
+      expect(chosen(TransactionChoice.income), ['t2']);
+    });
+
+    test('searches the texts it is given', () {
+      const filter = TransactionFilter(text: ' Électri > 5 ');
+      expect(filter.isSearching, isTrue);
+      final tx = transaction('t1');
+      expect(matches(filter, tx, searchable: 'electricite'), isTrue);
+      expect(matches(filter, tx, searchable: 'gaz'), isFalse);
+      expect(
+        matches(filter, transaction('t2', cents: -400), searchable: 'electri'),
+        isFalse,
+      );
+      expect(const TransactionFilter(text: '  ').isSearching, isFalse);
+    });
+
+    test('looks in every date for a text or for what is to sort', () {
+      expect(const TransactionFilter().looksEverywhere, isFalse);
+      expect(const TransactionFilter(text: 'cafe').looksEverywhere, isTrue);
+      expect(
+        const TransactionFilter(choice: TransactionChoice.toSort)
+            .looksEverywhere,
         isTrue,
       );
       expect(
-        const TransactionFilter(uncategorizedId: 'x').matches(tx),
-        isFalse,
-      );
-      expect(const TransactionFilter(uncategorizedId: 'u').matches(tx), isTrue);
-      expect(const TransactionFilter(query: ' prelev ').matches(tx), isTrue);
-      expect(const TransactionFilter(query: 'electricite').matches(tx), isTrue);
-      expect(const TransactionFilter(query: 'gaz').matches(tx), isFalse);
-      expect(
-        const TransactionFilter(query: 'gaz').matches(transaction('t2')),
+        const TransactionFilter(choice: TransactionChoice.income)
+            .looksEverywhere,
         isFalse,
       );
     });
+
+    test('changes one choice at a time', () {
+      const filter = TransactionFilter(
+        text: 'cafe',
+        accountIds: {'a1'},
+        choice: TransactionChoice.spending,
+        offset: -2,
+      );
+      final everyDate = filter.copyWith(span: null, offset: 0);
+      expect(everyDate.span, isNull);
+      expect(everyDate.offset, 0);
+      expect(everyDate.text, 'cafe');
+      expect(everyDate.accountIds, {'a1'});
+      expect(everyDate.choice, TransactionChoice.spending);
+      final other = filter.copyWith(
+        span: filter.span,
+        text: '',
+        accountIds: {},
+        choice: TransactionChoice.all,
+      );
+      expect(other.span, PeriodSpan.month);
+      expect(other.offset, -2);
+      expect(other.text, isEmpty);
+      expect(other.accountIds, isEmpty);
+      expect(other.choice, TransactionChoice.all);
+    });
+  });
+
+  test('compares texts without case nor accents', () {
+    expect(foldText('Été ÇA où ÿ'), 'ete ca ou y');
+    expect(foldText('CB 12,50 €'), 'cb 12,50 €');
   });
 
   group('TransactionPeriod', () {
@@ -314,32 +425,6 @@ void main() {
       expect(december.containsDay(DateTime(2026, 12, 24)), isFalse);
       expect(december.containsDay(DateTime(2027, 1, 25)), isFalse);
       expect(december.contains(BudgetMonth(2026, 11)), isFalse);
-    });
-
-    test('filters transactions', () {
-      final december = period(2026, 12, PeriodSpan.month);
-      final filter = const TransactionFilter(query: 'cafe')
-          .copyWith(period: december);
-      expect(filter.query, 'cafe');
-      expect(
-        filter.matches(transaction('t1', bookedAt: DateTime(2026, 12, 26))),
-        isTrue,
-      );
-      expect(
-        filter.matches(transaction('t2', bookedAt: DateTime(2026, 12, 2))),
-        isFalse,
-      );
-      final everyDate = filter.copyWith(
-        period: null,
-        query: '',
-        accountIds: {'a1'},
-      );
-      expect(everyDate.period, isNull);
-      expect(everyDate.accountIds, {'a1'});
-      expect(
-        everyDate.matches(transaction('t3', bookedAt: DateTime(2020))),
-        isTrue,
-      );
     });
   });
 

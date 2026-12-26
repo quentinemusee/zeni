@@ -189,7 +189,13 @@ final class MonthTimeline {
   /// What can be spent each day left, today included, without going over
   /// what is available nor over the budget; never negative.
   Money get perDay {
-    final left = min(available.cents, limit.cents - today.spent.cents);
+    final left = min(available.cents, _budgetLeft);
     return Money(max(0, left) ~/ daysLeft, available.currency);
   }
+
+  /// Whether the budget, rather than what is available, sets [perDay].
+  bool get budgetSetsPace =>
+      hasBudget && !available.isNegative && _budgetLeft < available.cents;
+
+  int get _budgetLeft => limit.cents - today.spent.cents;
 }

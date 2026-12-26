@@ -41,6 +41,11 @@ final class Account {
   /// The IBAN with its middle digits hidden, when the bank gives one.
   final String? ibanMasked;
 
+  /// The end of the IBAN, enough to tell accounts apart in a list.
+  String? get ibanEnd => ibanMasked == null || ibanMasked!.length <= 4
+      ? ibanMasked
+      : '•••• ${ibanMasked!.substring(ibanMasked!.length - 4)}';
+
   /// The current balance.
   final Money balance;
 

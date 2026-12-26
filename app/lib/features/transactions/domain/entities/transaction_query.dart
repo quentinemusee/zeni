@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
-import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 
 /// A part of a search the app understood, with the text it was typed as.
 @immutable
@@ -60,6 +60,13 @@ final class TransactionQuery {
   factory parse(String text, {required DateTime today}) =>
       _Parser(text, DateTime(today.year, today.month, today.day)).parse();
 
+  /// The search that finds [text] itself, quoted when a part of it reads as
+  /// an amount, days or a direction (`Avril Beauté`).
+  static String exactly(String text, {required DateTime today}) =>
+      TransactionQuery.parse(text, today: today).parts.isEmpty
+      ? text
+      : '"${text.replaceAll('"', ' ')}"';
+
   /// The search as typed.
   final String text;
 
@@ -79,7 +86,7 @@ final class TransactionQuery {
           .trim();
 
   /// Whether [transaction], whose texts are [searchable] (see
-  /// [TransactionFilter.fold]), is looked for.
+  /// [foldText]), is looked for.
   bool matches(AccountTransaction transaction, String searchable) {
     final cents = transaction.amount.cents.abs();
     final day = transaction.bookedAt;
@@ -184,14 +191,9 @@ class _Parser {
   static List<_Token> _tokenize(String text) => [
     for (final match in _pieces.allMatches(text))
       if (match.group(1) case final quoted?)
-        _Token(
-          TransactionFilter.fold(quoted.trim()),
-          match.start,
-          match.end,
-          quoted: true,
-        )
+        _Token(foldText(quoted.trim()), match.start, match.end, quoted: true)
       else
-        _Token(TransactionFilter.fold(match.group(0)!), match.start, match.end),
+        _Token(foldText(match.group(0)!), match.start, match.end),
   ];
 
   TransactionQuery parse() {

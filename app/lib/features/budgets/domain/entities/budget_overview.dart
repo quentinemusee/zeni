@@ -49,6 +49,19 @@ final class BudgetOverview {
       if (!budget.isTotal) budget,
   ];
 
+  /// The budgets of categories, those that need attention first: over their
+  /// limit, then ahead of the month, then the others, the fullest first.
+  List<BudgetProgress> byRisk(DateTime today) {
+    int risk(BudgetProgress budget) =>
+        budget.status(today: today, startsOn: startsOn, endsOn: endsOn).index;
+    return categoryBudgets..sort((a, b) {
+      final byRisk = risk(b).compareTo(risk(a));
+      if (byRisk != 0) return byRisk;
+      final byShare = b.spentShare.compareTo(a.spentShare);
+      return byShare != 0 ? byShare : a.budgetId.compareTo(b.budgetId);
+    });
+  }
+
   /// The monthly savings goal, if any.
   SavingsGoalProgress? get monthlyGoal =>
       goals.where((goal) => !goal.isProject).firstOrNull;
