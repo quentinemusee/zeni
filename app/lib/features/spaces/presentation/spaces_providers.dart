@@ -56,15 +56,11 @@ class SelectedSpaceId extends _$SelectedSpaceId {
 
 /// The space shown: the one chosen if the user is still a member, else the
 /// personal space; `null` until synced.
-@riverpod
+@Riverpod(keepAlive: true)
 Stream<Space?> currentSpace(Ref ref) {
   final selected = ref.watch(selectedSpaceIdProvider);
   return ref
       .watch(spacesRepositoryProvider)
       .watchSpaces()
-      .map(
-        (spaces) =>
-            spaces.where((space) => space.id == selected).firstOrNull ??
-            spaces.where((space) => space.isPersonal).firstOrNull,
-      );
+      .map((spaces) => shownSpace(spaces, selected));
 }
