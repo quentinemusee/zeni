@@ -126,6 +126,7 @@ void main() {
   });
 
   List<Override> overrides() => [
+    ...signedInOverrides(),
     spacesRepositoryProvider.overrideWithValue(spaces),
     accountsRepositoryProvider.overrideWithValue(accounts),
     currentSpaceProvider.overrideWith((ref) => Stream.value(_space)),

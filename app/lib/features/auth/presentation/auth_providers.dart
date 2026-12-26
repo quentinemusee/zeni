@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
@@ -9,7 +10,7 @@ import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
 part 'auth_providers.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 SyncUserData syncUserData(Ref ref) => SyncUserData(
   ref.watch(authRepositoryProvider),
   ref.watch(profileRepositoryProvider),
@@ -47,3 +48,13 @@ Locale? appLocale(Ref ref) {
   final code = ref.watch(currentProfileProvider).value?.language.code;
   return code == null ? null : Locale(code);
 }
+
+/// The translations, for what is worked out above the widgets.
+@riverpod
+AppLocalizations translations(Ref ref) => lookupAppLocalizations(
+  ref.watch(appLocaleProvider) ??
+      basicLocaleListResolution(
+        WidgetsBinding.instance.platformDispatcher.locales,
+        AppLocalizations.supportedLocales,
+      ),
+);

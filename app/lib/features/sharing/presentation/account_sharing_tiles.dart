@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
@@ -46,24 +47,23 @@ Future<void> pickAccountVisibility(
       ],
     ),
   );
-  if (picked == null || picked.level == current) return;
+  if (picked == null || picked.level == current || !context.mounted) return;
   await ref
       .read(sharingControllerProvider.notifier)
       .setVisibility(accountId, space, picked.level);
 }
 
-/// The sharing actions on [account], for the account sheet: what each
-/// shared space sees of a personal account, and moving it to a space.
-/// Each closes the sheet through [close] first.
+/// The sharing actions on [account], for the sheet of its options: what
+/// each shared space sees of a personal account, and moving it to a space.
 class AccountSharingTiles extends ConsumerWidget {
   /// Creates the tiles.
-  const new({required this.account, required this.close, super.key});
+  const new({required this.account, required this.run, super.key});
 
   /// The account.
   final Account account;
 
-  /// Closes the sheet.
-  final VoidCallback close;
+  /// Closes the sheet, then runs an action from the page below.
+  final ValueChanged<PageAction> run;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,26 +101,23 @@ class AccountSharingTiles extends ConsumerWidget {
                   visibilities[(accountId: account.id, spaceId: space.id)],
                 ),
               ),
-              onTap: () async {
-                close();
-                await pickAccountVisibility(
+              onTap: () => run(
+                (context, ref) => pickAccountVisibility(
                   context,
                   ref,
                   account.id,
                   space,
                   visibilities[(accountId: account.id, spaceId: space.id)],
-                );
-              },
+                ),
+              ),
             ),
         if (movable && targets.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.drive_file_move_outline),
             title: Text(l10n.accountMove),
             subtitle: Text(l10n.accountMoveHelp),
-            onTap: () async {
-              close();
-              await _pickSpace(context, ref, targets);
-            },
+            onTap: () =>
+                run((context, ref) => _pickSpace(context, ref, targets)),
           ),
       ],
     );
@@ -145,7 +142,7 @@ class AccountSharingTiles extends ConsumerWidget {
         ],
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !context.mounted) return;
     await ref
         .read(sharingControllerProvider.notifier)
         .moveAccount(account.id, picked.id);

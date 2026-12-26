@@ -6,18 +6,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
+import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
-import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
+import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
+import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
+import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -25,7 +32,6 @@ import 'package:zeni/features/sharing/presentation/space_accounts_section.dart';
 import 'package:zeni/features/sharing/presentation/space_switcher.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
-import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// Tells that a change of the current space waits for the other members,
 /// when it does.
@@ -39,6 +45,31 @@ void notifyAgreement(BuildContext context, WidgetRef ref) {
   }
 }
 
+/// The page of a group while the personal space shows, when the user has just
+/// left the group or opened an old link: the way back home.
+class NoGroupPage extends StatelessWidget {
+  /// Creates the page.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.spaceSettings)),
+      body: Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.group_off_outlined,
+            title: l10n.spaceNone,
+            action: l10n.spaceBackHome,
+            onAction: () => const HomeRoute().go(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The current shared space: members, invitations, shared settings,
 /// requests and history.
 class SpacePage extends ConsumerWidget {
@@ -48,15 +79,19 @@ class SpacePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final space = ref.watch(currentSpaceProvider).value;
     final me = ref.watch(authUserIdProvider).value;
-    if (space == null || space.isPersonal || me == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (space != null && space.isPersonal) return const NoGroupPage();
+    if (space == null || me == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: WaitingForSync()),
+      );
     }
     final members = ref.watch(spaceMembersProvider(space.id)).value ?? const [];
     final requests =
         ref.watch(spaceRequestsProvider(space.id)).value ?? const [];
-    final categories = ref.watch(categoriesByIdProvider);
     final busy = ref.watch(sharingControllerProvider).isLoading;
     final controller = ref.read(sharingControllerProvider.notifier);
     final mine = members.where((m) => m.userId == me).firstOrNull;
@@ -73,21 +108,15 @@ class SpacePage extends ConsumerWidget {
       (r) => r.kind == SpaceRequestKind.combinedView,
     );
 
-    ref.listen(sharingControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
-
     Widget requestTile(SpaceRequest request) {
       final author = names[request.createdBy] ?? l10n.requestFormerMember;
       return ListTile(
-        title: Text(requestText(l10n, request, categories, names: names)),
+        title: RequestText(request: request),
         subtitle: Text(
           l10n.requestBy(
             author,
             requestStatusLabel(l10n, request.status),
-            l10n.formatDate(request.createdAt),
+            l10n.formatShortDate(request.createdAt),
           ),
         ),
         trailing: Wrap(
@@ -146,6 +175,7 @@ class SpacePage extends ConsumerWidget {
                 title: l10n.spaceRename,
                 label: l10n.spaceName,
                 initial: space.name,
+                maxLength: spaceNameMaxLength,
               );
               if (name != null) await controller.rename(space.id, name);
             },
@@ -161,108 +191,131 @@ class SpacePage extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: controller.refresh,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
-            _Header(l10n.spaceMembers),
-            for (final member in members)
-              ListTile(
-                leading: CircleAvatar(
-                  foregroundImage: member.avatarUrl == null
-                      ? null
-                      : NetworkImage(member.avatarUrl!),
-                  child: const Icon(Icons.person_outline),
-                ),
-                title: Text(
-                  member.userId == me
-                      ? l10n.spaceYou(member.displayName)
-                      : member.displayName,
-                ),
-                subtitle: member.isOwner ? Text(l10n.spaceOwner) : null,
-                trailing: member.trustAll
-                    ? Tooltip(
-                        message: l10n.spaceTrustAll,
-                        child: const Icon(Icons.verified_user_outlined),
-                      )
-                    : null,
-              ),
-            ListTile(
-              leading: const Icon(Icons.person_add_alt),
-              title: Text(l10n.spaceInvite),
-              onTap: busy ? null : () => _invite(context, ref, space),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.balance_outlined),
-              title: Text(l10n.balanceTitle),
-              subtitle: Text(l10n.balanceHelp),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => const BalanceRoute().go(context),
-            ),
-            const Divider(),
-            SpaceAccountsSection(space: space, me: me),
-            const Divider(),
-            SwitchListTile(
-              title: Text(l10n.spaceTrustAll),
-              subtitle: Text(l10n.spaceTrustAllHelp),
-              value: mine?.trustAll ?? false,
-              onChanged: busy || mine == null
-                  ? null
-                  : (trust) => controller.change(
-                      (s) => s.setTrustAll(space.id, trust: trust),
-                    ),
-            ),
-            SwitchListTile(
-              title: Text(l10n.spaceCombinedView),
-              subtitle: Text(
-                combinedAsked && !space.combinedView
-                    ? l10n.spaceCombinedViewWaiting
-                    : l10n.spaceCombinedViewHelp,
-              ),
-              value: space.combinedView || combinedAsked,
-              onChanged: busy
-                  ? null
-                  : (enabled) async {
-                      final done = await controller.change(
-                        (s) => s.setCombinedView(space.id, enabled: enabled),
-                      );
-                      if (done && enabled && context.mounted) {
-                        notifyAgreement(context, ref);
-                      }
-                    },
-            ),
-            ListTile(
-              title: Text(l10n.spaceExpenseMode),
-              subtitle: Text(expenseModeLabel(l10n, space.sharedExpenseMode)),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: busy ? null : () => _pickMode(context, ref, space),
-            ),
-            ListTile(
-              title: Text(l10n.spaceExpenseSplit),
-              subtitle: Text(splitText(l10n, space.expenseSplit, names)),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: busy || members.isEmpty
-                  ? null
-                  : () => _pickSplit(context, ref, space, members, me),
-            ),
+            // What waits for an answer comes first.
             if (pending.isNotEmpty) ...[
-              const Divider(),
-              _Header(l10n.spacePending),
-              for (final request in pending) requestTile(request),
+              SectionHeader(title: l10n.spacePending, padding: _first),
+              Card(
+                child: Column(
+                  children: [
+                    for (final request in pending) requestTile(request),
+                  ],
+                ),
+              ),
             ],
-            const Divider(),
-            _Header(l10n.spaceHistory),
-            if (history.isEmpty) ListTile(title: Text(l10n.spaceHistoryEmpty)),
-            for (final request in history) requestTile(request),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(l10n.spaceLeave),
-              onTap: busy
+            SectionHeader(
+              title: l10n.spaceMembers,
+              padding: pending.isEmpty ? _first : _next,
+            ),
+            Card(
+              child: Column(
+                children: [
+                  for (final member in members)
+                    ListTile(
+                      leading: MemberAvatar.of(member),
+                      title: Text(
+                        member.userId == me
+                            ? l10n.spaceYou(member.displayName)
+                            : member.displayName,
+                      ),
+                      subtitle: member.isOwner ? Text(l10n.spaceOwner) : null,
+                      trailing: member.trustAll
+                          ? Tooltip(
+                              message: l10n.spaceTrustAll,
+                              child: const Icon(Icons.verified_user_outlined),
+                            )
+                          : null,
+                    ),
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                      child: const Icon(Icons.person_add_alt),
+                    ),
+                    title: Text(l10n.spaceInvite),
+                    onTap: busy ? null : () => _invite(context, ref, space),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _BalanceCard(spaceId: space.id),
+            SpaceAccountsSection(space: space, me: me),
+            SectionHeader(title: l10n.spaceRules),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: Text(l10n.spaceTrustAll),
+                    subtitle: Text(l10n.spaceTrustAllHelp),
+                    value: mine?.trustAll ?? false,
+                    onChanged: busy || mine == null
+                        ? null
+                        : (trust) => controller.change(
+                            (s) => s.setTrustAll(space.id, trust: trust),
+                          ),
+                  ),
+                  SwitchListTile(
+                    title: Text(l10n.spaceCombinedView),
+                    subtitle: Text(
+                      combinedAsked && !space.combinedView
+                          ? l10n.spaceCombinedViewWaiting
+                          : l10n.spaceCombinedViewHelp,
+                    ),
+                    value: space.combinedView || combinedAsked,
+                    onChanged: busy
+                        ? null
+                        : (enabled) async {
+                            final done = await controller.change(
+                              (s) =>
+                                  s.setCombinedView(space.id, enabled: enabled),
+                            );
+                            if (done && enabled && context.mounted) {
+                              notifyAgreement(context, ref);
+                            }
+                          },
+                  ),
+                  ListTile(
+                    title: Text(l10n.spaceExpenseMode),
+                    subtitle: Text(
+                      expenseModeLabel(l10n, space.sharedExpenseMode),
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: busy ? null : () => _pickMode(context, ref, space),
+                  ),
+                  ListTile(
+                    title: Text(l10n.spaceExpenseSplit),
+                    subtitle: Text(splitText(l10n, space.expenseSplit, names)),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: busy || members.isEmpty
+                        ? null
+                        : () => _pickSplit(context, ref, space, members, me),
+                  ),
+                ],
+              ),
+            ),
+            SectionHeader(title: l10n.spaceHistory),
+            Card(
+              child: Column(
+                children: [
+                  if (history.isEmpty)
+                    ListTile(title: Text(l10n.spaceHistoryEmpty)),
+                  for (final request in history) requestTile(request),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.logout),
+              label: Text(l10n.spaceLeave),
+              onPressed: busy
                   ? null
                   : () async {
-                      if (!await confirmDelete(
+                      if (!await confirmAction(
                         context,
                         l10n.spaceLeaveConfirm(spaceLabel(l10n, space)),
+                        l10n.spaceLeave,
                       )) {
                         return;
                       }
@@ -277,6 +330,9 @@ class SpacePage extends ConsumerWidget {
       ),
     );
   }
+
+  static const _first = EdgeInsets.fromLTRB(4, 8, 4, 8);
+  static const _next = EdgeInsets.fromLTRB(4, 28, 4, 8);
 
   Future<void> _pickMode(
     BuildContext context,
@@ -343,26 +399,41 @@ class SpacePage extends ConsumerWidget {
         showFailure(context, failure);
       case Ok(:final value):
         final link = invitationLink(value, dev: AppConfig.isDev).toString();
-        await showModalBottomSheet<void>(
-          context: context,
-          showDragHandle: true,
-          isScrollControlled: true,
+        await showSheet<void>(
+          context,
           builder: (_) => _InviteSheet(link: link),
         );
     }
   }
 }
 
-class _Header extends StatelessWidget {
-  const new(this.title);
+/// What the user owes or is owed in the group: the way to the details.
+class _BalanceCard extends ConsumerWidget {
+  const new({required this.spaceId});
 
-  final String title;
+  final String spaceId;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final me = ref.watch(authUserIdProvider).value;
+    final debts = ref.watch(settlePlanProvider(spaceId)).value ?? const [];
+    final mine = debts.where((d) => d.fromUser == me || d.toUser == me);
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.balance_outlined),
+        title: Text(l10n.balanceTitle),
+        subtitle: Text(
+          mine.isEmpty
+              ? l10n.balanceSettled
+              : [for (final debt in mine) debtText(context, ref, debt)]
+                    .join('\n'),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => unawaited(const BalanceRoute().push<void>(context)),
+      ),
+    );
+  }
 }
 
 /// Asks for the default split: equal parts or a percentage per member.
@@ -469,19 +540,26 @@ class _SplitDialogState extends State<_SplitDialog> {
   }
 }
 
-class _InviteSheet extends StatelessWidget {
+class _InviteSheet extends StatefulWidget {
   const new({required this.link});
 
   final String link;
 
   @override
+  State<_InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends State<_InviteSheet> {
+  bool _copied = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final link = widget.link;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.spaceInviteHelp, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -499,13 +577,13 @@ class _InviteSheet extends StatelessWidget {
               spacing: 8,
               children: [
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.copy),
-                  label: Text(l10n.spaceInviteCopy),
+                  icon: Icon(_copied ? Icons.check : Icons.copy),
+                  label: Text(
+                    _copied ? l10n.spaceInviteCopied : l10n.spaceInviteCopy,
+                  ),
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: link));
-                    if (context.mounted) {
-                      showMessage(context, l10n.spaceInviteCopied);
-                    }
+                    if (mounted) setState(() => _copied = true);
                   },
                 ),
                 FilledButton.icon(
