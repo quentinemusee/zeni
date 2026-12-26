@@ -290,7 +290,7 @@ for each row execute function private.forget_space_notifications();
 
 -- One row per install of the app that receives pushes.
 create table private.devices (
-  -- The FCM registration token.
+  -- The FCM registration token, or the Firebase installation id replacing it.
   token text primary key check (length(token) between 1 and 1024),
   user_id uuid not null references auth.users (id) on delete cascade,
   -- The language of the app on this phone.

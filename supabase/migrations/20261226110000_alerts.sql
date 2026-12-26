@@ -595,7 +595,8 @@ begin
 end;
 $$;
 
--- 07:00 UTC: 8 or 9 in the morning in Paris, three hours after the syncs.
+-- 07:00 UTC: 8 or 9 in the morning in Paris. The alerts of the scheduled syncs,
+-- three hours earlier, wait for this push: nobody is woken up by their budget.
 select cron.schedule(
   'notify-daily',
   '0 7 * * *',

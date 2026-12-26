@@ -6,8 +6,16 @@
 
 import { psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
-import { adminClient, bankProvider, requireUser } from "../_shared/context.ts";
+import {
+  adminClient,
+  bankProvider,
+  inBackground,
+  pushSender,
+  requireUser,
+} from "../_shared/context.ts";
 import { handler, HttpError, json, readBody, requireString, UUID } from "../_shared/http.ts";
+import { raiseAlerts } from "../_shared/notifications/alerts.ts";
+import { SupabaseNotificationStore } from "../_shared/notifications/store.ts";
 import { SupabaseSyncStore } from "../_shared/supabase_store.ts";
 
 Deno.serve(handler(async (request) => {
@@ -82,5 +90,10 @@ Deno.serve(handler(async (request) => {
     if (!(syncError instanceof SyncLimitError)) throw syncError;
     sync = "rate_limited";
   }
+  await inBackground(raiseAlerts(
+    new SupabaseNotificationStore(admin),
+    pushSender,
+    sync === "ok" ? [connectionId as string] : [],
+  ));
   return json({ connection_id: connectionId, accounts: authorization.accounts.length, sync });
 }));

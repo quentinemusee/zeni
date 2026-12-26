@@ -1,9 +1,11 @@
-/** Runtime wiring of the Edge Functions: Supabase client, user, provider. */
+/** Runtime wiring of the Edge Functions: Supabase client, user, bank and push providers. */
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { EnableBankingProvider } from "./bank/enable_banking.ts";
 import type { BankDataProvider } from "./bank/provider.ts";
 import { HttpError } from "./http.ts";
+import { FcmSender, parseServiceAccount } from "./notifications/fcm.ts";
+import type { PushSender } from "./notifications/push.ts";
 
 function env(name: string): string | null {
   const value = Deno.env.get(name);
@@ -48,4 +50,25 @@ export function bankRedirectUrl(): string {
 
 export function cronSecret(): string | null {
   return env("BANK_SYNC_CRON_SECRET");
+}
+
+let fcmSender: FcmSender | null = null;
+
+/**
+ * Sends the pushes, or null until the secret is set. One for all requests:
+ * it keeps Google's access token.
+ */
+export function pushSender(): PushSender | null {
+  const serviceAccount = env("FCM_SERVICE_ACCOUNT");
+  if (serviceAccount === null) return null;
+  return fcmSender ??= new FcmSender({ serviceAccount: parseServiceAccount(serviceAccount) });
+}
+
+/** Lets the answer leave before [work] is done, where the runtime can. */
+export async function inBackground(work: Promise<void>): Promise<void> {
+  const { EdgeRuntime } = globalThis as {
+    EdgeRuntime?: { waitUntil(work: Promise<void>): void };
+  };
+  if (EdgeRuntime === undefined) await work;
+  else EdgeRuntime.waitUntil(work);
 }

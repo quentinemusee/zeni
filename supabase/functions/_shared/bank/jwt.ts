@@ -1,4 +1,4 @@
-/** RS256 JWT signing with Web Crypto, for the Enable Banking API. */
+/** RS256 JWT signing with Web Crypto, for the Enable Banking and Google APIs. */
 
 const encoder = new TextEncoder();
 
