@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/domain/usecases/budget_changes.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
@@ -24,24 +24,20 @@ class ProjectPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overview = ref.watch(budgetOverviewProvider).value;
-    final project = projectId == null
-        ? null
-        : overview?.projects.where((p) => p.goalId == projectId).firstOrNull;
-    if (projectId != null && project == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    return _ProjectForm(
-      key: ValueKey(project?.goalId),
-      project: project,
-      defaultCurrency:
-          overview?.summaries.firstOrNull?.currency ?? Currency.eur,
+    final overview = ref.watch(currentBudgetOverviewProvider).value;
+    final currency = overview?.summaries.firstOrNull?.currency ?? Currency.eur;
+    if (projectId == null) return _ProjectForm(defaultCurrency: currency);
+    return EditedItem(
+      loaded: overview != null,
+      item: overview?.projects.where((p) => p.goalId == projectId).firstOrNull,
+      builder: (context, project) =>
+          _ProjectForm(project: project, defaultCurrency: currency),
     );
   }
 }
 
 class _ProjectForm extends ConsumerStatefulWidget {
-  const new({required this.project, required this.defaultCurrency, super.key});
+  const new({required this.defaultCurrency, this.project});
 
   final SavingsGoalProgress? project;
   final Currency defaultCurrency;
@@ -163,12 +159,6 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
     final currency = _currency(accounts);
     final dueOn = _dueOn;
 
-    ref.listen(budgetsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
-
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.projectTitle),
@@ -211,6 +201,7 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _accountId,
               decoration: InputDecoration(labelText: l10n.projectAccount),
               items: [

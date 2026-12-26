@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
@@ -16,21 +16,23 @@ class SavingsGoalPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overview = ref.watch(budgetOverviewProvider).value;
-    final goal = overview?.monthlyGoal;
-    return _SavingsGoalForm(
-      key: ValueKey(goal?.goalId),
-      goal: goal,
-      currency:
-          goal?.target.currency ??
-          overview?.summaries.firstOrNull?.currency ??
-          Currency.eur,
+    final overview = ref.watch(currentBudgetOverviewProvider).value;
+    return EditedItem(
+      loaded: overview != null,
+      item: overview == null ? null : (goal: overview.monthlyGoal),
+      builder: (context, item) => _SavingsGoalForm(
+        goal: item.goal,
+        currency:
+            item.goal?.target.currency ??
+            overview?.summaries.firstOrNull?.currency ??
+            Currency.eur,
+      ),
     );
   }
 }
 
 class _SavingsGoalForm extends ConsumerStatefulWidget {
-  const new({required this.goal, required this.currency, super.key});
+  const new({required this.goal, required this.currency});
 
   final SavingsGoalProgress? goal;
   final Currency currency;
@@ -85,12 +87,6 @@ class _SavingsGoalFormState extends ConsumerState<_SavingsGoalForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(budgetsControllerProvider).isLoading;
-
-    ref.listen(budgetsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(

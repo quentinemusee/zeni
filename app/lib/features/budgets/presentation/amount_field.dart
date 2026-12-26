@@ -58,25 +58,3 @@ class AmountField extends StatelessWidget {
     );
   }
 }
-
-/// Asks the user to confirm [message]; true when confirmed.
-Future<bool> confirmDelete(BuildContext context, String message) async {
-  final l10n = context.l10n;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(l10n.delete),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}

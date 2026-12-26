@@ -1,22 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
-import 'package:zeni/features/budgets/domain/entities/budget_overview.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
+import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
+import 'package:zeni/features/budgets/presentation/budget_spending.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
-import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/category_picker.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
-/// Creates a budget, or edits the one with [budgetId] (from the month
-/// shown on the home screen).
+/// Creates a budget, or edits the one with [budgetId] as it is in the current
+/// month: a change never touches the months before.
 class BudgetPage extends ConsumerWidget {
   /// Creates the page.
   const new({this.budgetId, super.key});
@@ -26,46 +28,45 @@ class BudgetPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overview = ref.watch(budgetOverviewProvider).value;
-    final budget = budgetId == null
-        ? null
-        : overview?.budgets.where((b) => b.budgetId == budgetId).firstOrNull;
-    if (budgetId != null && budget == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final overview = ref.watch(currentBudgetOverviewProvider).value;
+    if (budgetId == null) {
+      return _BudgetForm(
+        currency: overview?.summaries.firstOrNull?.currency ?? Currency.eur,
+      );
     }
-    return _BudgetForm(
-      key: ValueKey(budget?.budgetId),
-      budget: budget,
-      currency: _currencyOf(overview, budget),
+    return EditedItem(
+      loaded: overview != null,
+      item: overview?.budgets.where((b) => b.budgetId == budgetId).firstOrNull,
+      builder: (context, budget) =>
+          _BudgetForm(budget: budget, currency: budget.amount.currency),
     );
   }
-
-  static Currency _currencyOf(
-    BudgetOverview? overview,
-    BudgetProgress? budget,
-  ) =>
-      budget?.amount.currency ??
-      overview?.summaries.firstOrNull?.currency ??
-      Currency.eur;
 }
 
 /// What a budget limits: a category, or every expense.
 sealed class _Target {
   const new();
+
+  /// The category, `null` for every expense.
+  String? get categoryId;
 }
 
 final class _Total extends _Target {
   const new();
+
+  @override
+  String? get categoryId => null;
 }
 
 final class _OfCategory extends _Target {
   const new(this.categoryId);
 
+  @override
   final String categoryId;
 }
 
 class _BudgetForm extends ConsumerStatefulWidget {
-  const new({required this.budget, required this.currency, super.key});
+  const new({required this.currency, this.budget});
 
   final BudgetProgress? budget;
   final Currency currency;
@@ -97,11 +98,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final budget = widget.budget;
-    if (!_amountInitialized && budget != null) {
-      _amount.text = budget.amount.toInputString(
-        decimalSeparator: decimalSeparatorOf(context),
-      );
-    }
+    if (!_amountInitialized && budget != null) _setAmount(budget.amount);
     _amountInitialized = true;
   }
 
@@ -114,22 +111,49 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
   Future<void> _pickTarget() async {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
-    final picked = await showModalBottomSheet<_Target>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.75,
-        maxChildSize: 0.95,
-        builder: (context, scrollController) => _TargetPicker(
-          spaceId: space.id,
-          scrollController: scrollController,
+    final l10n = context.l10n;
+    // What is limited already says how much.
+    Widget? limit(_Target target) => switch (_limitOf(target)) {
+      final budget? => Text(context.roundMoney(budget.amount)),
+      null => null,
+    };
+    final picked = await showCategories<_Target>(
+      context,
+      spaceId: space.id,
+      withSystem: false,
+      onPick: _OfCategory.new,
+      trailing: (id) => limit(_OfCategory(id)),
+      first: Builder(
+        builder: (context) => ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.functions)),
+          title: Text(l10n.budgetTotal),
+          trailing: limit(const _Total()),
+          onTap: () => Navigator.of(context).pop(const _Total()),
         ),
       ),
     );
-    if (picked != null) setState(() => _target = picked);
+    if (picked == null || !mounted) return;
+    // Saving would replace the limit already there: start from it.
+    final current = _limitOf(picked);
+    setState(() {
+      _target = picked;
+      if (current != null) {
+        _setAmount(current.amount);
+        _rollover = current.rollover;
+      }
+    });
   }
+
+  BudgetProgress? _limitOf(_Target target) => ref
+      .read(currentBudgetOverviewProvider)
+      .value
+      ?.budgets
+      .where((budget) => budget.categoryId == target.categoryId)
+      .firstOrNull;
+
+  void _setAmount(Money amount) => _amount.text = amount.toInputString(
+    decimalSeparator: decimalSeparatorOf(context),
+  );
 
   Future<void> _save() async {
     final target = _target;
@@ -139,10 +163,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final saved = await ref
         .read(budgetsControllerProvider.notifier)
         .setBudget(
-          categoryId: switch (target) {
-            _Total() => null,
-            _OfCategory(:final categoryId) => categoryId,
-          },
+          categoryId: target.categoryId,
           amount: Money.tryParse(_amount.text, widget.currency)!,
           rollover: _rollover,
         );
@@ -172,20 +193,18 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final busy = ref.watch(budgetsControllerProvider).isLoading;
     final categories = ref.watch(categoriesByIdProvider);
     final target = _target;
-    final category = switch (target) {
-      _OfCategory(:final categoryId) => categories[categoryId],
-      _ => null,
-    };
-
-    ref.listen(budgetsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
+    final category = categories[target?.categoryId];
+    final usual = target == null
+        ? null
+        : SpendingMonth.usual(
+            ref.watch(spendingMonthsProvider(target.categoryId)),
+          );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.budgetTitle),
+        title: Text(
+          widget.budget == null ? l10n.budgetCreateLimit : l10n.budgetEdit,
+        ),
         actions: [
           if (widget.budget != null)
             IconButton(
@@ -211,7 +230,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
                 _OfCategory() =>
                   category == null ? '' : categoryName(l10n, category),
               }),
-              subtitle: Text(l10n.budgetCategory),
+              subtitle: target == null ? null : Text(l10n.budgetCategory),
               trailing: widget.budget == null
                   ? const Icon(Icons.chevron_right)
                   : null,
@@ -224,6 +243,24 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
               currency: widget.currency,
               helperText: l10n.budgetAppliesFromNow,
             ),
+            if (usual != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.history),
+                    label: Text(
+                      l10n.budgetUsual(
+                        l10n.formatRoundMoney(Money(usual, widget.currency)),
+                      ),
+                    ),
+                    onPressed: () => _setAmount(
+                      Money((usual / 100).round() * 100, widget.currency),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -240,49 +277,6 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Every expense, or a visible non-system category of the space.
-class _TargetPicker extends ConsumerWidget {
-  const new({required this.spaceId, required this.scrollController});
-
-  final String spaceId;
-  final ScrollController scrollController;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final categories = (ref.watch(categoriesProvider).value ?? []).where(
-      (category) => category.spaceId == spaceId && !category.isSystem,
-    );
-    final tree = CategoryTree(categories);
-    void pick(_Target target) => Navigator.of(context).pop(target);
-    return ListView(
-      controller: scrollController,
-      children: [
-        ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.functions)),
-          title: Text(l10n.budgetTotal),
-          onTap: () => pick(const _Total()),
-        ),
-        const Divider(),
-        for (final node in tree.nodes) ...[
-          ListTile(
-            leading: CategoryAvatar(category: node.category),
-            title: Text(categoryName(l10n, node.category)),
-            onTap: () => pick(_OfCategory(node.category.id)),
-          ),
-          for (final child in node.children)
-            ListTile(
-              contentPadding: const EdgeInsets.only(left: 56, right: 16),
-              leading: CategoryAvatar(category: child, radius: 16),
-              title: Text(categoryName(l10n, child)),
-              onTap: () => pick(_OfCategory(child.id)),
-            ),
-        ],
-      ],
     );
   }
 }

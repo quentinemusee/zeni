@@ -1,11 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:zeni/app/router/routes.dart';
-import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
@@ -22,6 +18,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
+import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
@@ -163,83 +160,57 @@ void main() {
     ];
   }
 
-  Future<void> openRouter(WidgetTester tester, String location) async {
-    final router = GoRouter(routes: $appRoutes, initialLocation: location);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [...sharingOverrides(), ...overrides()],
-        child: MaterialApp.router(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          routerConfig: router,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
+  group('BudgetsPage', () {
+    Future<void> pump(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(const BudgetsPage(), overrides: overrides());
+      await tester.pumpAndSettle();
+    }
 
-  group('home screen', () {
     testWidgets('shows the month, its budgets and goals', (tester) async {
-      await openRouter(tester, '/');
+      await pump(tester);
 
-      expect(find.text('December 2026'), findsOneWidget);
-      expect(find.text('Dec 1, 2026 – Dec 31, 2026'), findsOneWidget);
-      expect(find.text('€70.00'), findsOneWidget);
-      expect(find.text('€2,510.00'), findsOneWidget);
-      expect(find.text('€150.00'), findsOneWidget);
-      expect(find.text('Groceries'), findsOneWidget);
-      expect(find.text('€35.00 of €80.00'), findsOneWidget);
-      expect(find.text('€45.00 left'), findsOneWidget);
-      expect(find.text('Carried over: €20.00'), findsOneWidget);
+      expect(find.text('December'), findsOneWidget);
+      expect(find.text('Dec 1 – Dec 31'), findsOneWidget);
+      expect(find.text('€70'), findsOneWidget);
+      expect(find.text('€2,510'), findsOneWidget);
+      expect(find.text('€150'), findsOneWidget);
+      // The whole month is over its limit.
       expect(find.text('All spending'), findsOneWidget);
       expect(find.text('€20.00 over'), findsOneWidget);
+      expect(find.text('Over the budget'), findsOneWidget);
+      // 45 euros for the 22 days left.
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('€35 of €80'), findsOneWidget);
+      expect(find.text('€45.00 left, ≈ €2 a day'), findsOneWidget);
       expect(find.text('Monthly savings'), findsOneWidget);
-      expect(find.text('Reached'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Trip'), 100);
-      expect(find.text('By May 10, 2027'), findsOneWidget);
-      expect(find.text('€416.67 per month to reach it'), findsOneWidget);
-      verify(() => budgets.refresh('s1', december)).called(greaterThan(0));
+      expect(find.textContaining('Reached'), findsOneWidget);
+      expect(find.text('Trip'), findsOneWidget);
+      expect(find.textContaining('By May 10, 2027'), findsOneWidget);
+      expect(find.textContaining('€417 per month'), findsOneWidget);
     });
 
     testWidgets('moves between months', (tester) async {
-      await openRouter(tester, '/');
+      await pump(tester);
 
       await tester.tap(find.byTooltip('Previous month'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('November'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      expect(find.text('November 2026'), findsOneWidget);
-      verify(() => budgets.refresh('s1', BudgetMonth(2026, 11))).called(1);
-
-      await tester.tap(find.text('November 2026'));
+      // Tapping the month comes back to the current one.
+      await tester.tap(find.text('November'));
       await tester.pumpAndSettle();
-      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.text('December'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Next month'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text('January 2027'), findsOneWidget);
     });
 
-    testWidgets('asks what to create first', (tester) async {
-      await openRouter(tester, '/');
-
-      await tester.scrollUntilVisible(find.text('Add a goal'), 100);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -200));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add a goal'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('What do you want to do?'), findsOneWidget);
-      expect(find.text('Save every month'), findsOneWidget);
-      expect(find.text('Prepare a project'), findsOneWidget);
-
-      await tester.tap(find.text('Limit a spending'));
-      await tester.pumpAndSettle();
-      expect(find.text('Choose what to limit'), findsOneWidget);
-    });
-
-    testWidgets('invites to create a first goal', (tester) async {
+    testWidgets('invites to give the month a direction', (tester) async {
       when(() => budgets.watchOverview(any(), any())).thenAnswer(
         (_) => Stream.value(
           BudgetOverview(
@@ -250,9 +221,16 @@ void main() {
           ),
         ),
       );
-      await openRouter(tester, '/');
+      await pump(tester);
 
-      expect(find.textContaining('No goal yet'), findsOneWidget);
+      expect(find.text('Give your month a direction'), findsOneWidget);
+      await tester.tap(find.text('Add a goal'));
+      await tester.pumpAndSettle();
+      expect(find.text('What do you want to do?'), findsOneWidget);
+      expect(find.text('Limit a spending'), findsOneWidget);
+      expect(find.text('Save every month'), findsOneWidget);
+      expect(find.text('Prepare a project'), findsOneWidget);
+      expect(find.text('Anticipate a yearly expense'), findsOneWidget);
     });
   });
 
@@ -269,26 +247,23 @@ void main() {
       await tester.pumpApp(const BudgetPage(), overrides: overrides());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      verifyNever(
-        () => budgets.setBudget(
-          spaceId: any(named: 'spaceId'),
-          categoryId: any(named: 'categoryId'),
-          amount: any(named: 'amount'),
-          rollover: any(named: 'rollover'),
-        ),
+      // Nothing to save until it is known what to limit.
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+        isFalse,
       );
 
-      await tester.tap(find.text('Choose what to limit'));
+      await tester.tap(find.text('What to limit?'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Groceries'));
       await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '0');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Enter an amount greater than zero.'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField), '400');
+      // The limit already there carries over: no longer.
       await tester.tap(find.text('Carry over to next month'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -298,10 +273,9 @@ void main() {
           spaceId: 's1',
           categoryId: 'c1',
           amount: const Money.eur(40000),
-          rollover: true,
+          rollover: false,
         ),
       ).called(1);
-      verify(() => budgets.refresh('s1', december)).called(1);
     });
 
     testWidgets('limits the whole month', (tester) async {
@@ -316,7 +290,7 @@ void main() {
       await tester.pumpApp(const BudgetPage(), overrides: overrides());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Choose what to limit'));
+      await tester.tap(find.text('What to limit?'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('All spending'));
       await tester.pumpAndSettle();

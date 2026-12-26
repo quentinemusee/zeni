@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
@@ -7,6 +8,7 @@ import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 part 'provisions_controller.g.dart';
@@ -35,6 +37,20 @@ class ProvisionsController extends _$ProvisionsController {
     return result.isOk;
   }
 
+  /// Runs a change, which the use cases show in the current month; the
+  /// budget screen may show another one.
+  Future<bool> _change(
+    Future<Result<void, Failure>> Function(String spaceId, BudgetMonth month)
+    action,
+  ) async {
+    final totals = ref.read(totalsRefresherProvider.notifier);
+    final elsewhere = ref.read(budgetMonthOffsetProvider) != 0;
+    final done = await _run(action);
+    if (done && elsewhere) totals.soon();
+    if (done && ref.mounted) refreshRequests(ref);
+    return done;
+  }
+
   /// Fetches the provisions, recurring series and balance header.
   Future<bool> refresh() => _run(
     (spaceId, month) =>
@@ -49,7 +65,7 @@ class ProvisionsController extends _$ProvisionsController {
     required List<DueDate> dueDates,
     String? sourceTransactionId,
     String? provisionId,
-  }) => _run(
+  }) => _change(
     (spaceId, month) => ref
         .read(provisionChangesProvider)
         .save(
@@ -65,14 +81,14 @@ class ProvisionsController extends _$ProvisionsController {
   );
 
   /// Deletes a provision.
-  Future<bool> delete(String provisionId) => _run(
+  Future<bool> delete(String provisionId) => _change(
     (spaceId, month) => ref
         .read(provisionChangesProvider)
         .delete(spaceId: spaceId, month: month, provisionId: provisionId),
   );
 
   /// Links [transactionId] to [provisionId], or unlinks it when null.
-  Future<bool> link(String transactionId, String? provisionId) => _run(
+  Future<bool> link(String transactionId, String? provisionId) => _change(
     (spaceId, month) => ref
         .read(provisionChangesProvider)
         .link(

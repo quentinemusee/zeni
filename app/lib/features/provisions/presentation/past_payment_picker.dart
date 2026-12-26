@@ -1,18 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
-import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
+import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// Lets the user search and pick a past debit of [spaceId].
 Future<AccountTransaction?> pickPastPayment(
   BuildContext context,
   String spaceId,
-) => showModalBottomSheet<AccountTransaction>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
+) => showSheet<AccountTransaction>(
+  context,
   builder: (_) => DraggableScrollableSheet(
     expand: false,
     initialChildSize: 0.9,
@@ -47,16 +47,15 @@ class _PastPaymentListState extends ConsumerState<PastPaymentList> {
   bool _matches(AccountTransaction transaction, String needle) {
     if (needle.isEmpty) return true;
     final amount = context.l10n.formatMoney(-transaction.amount);
-    return TransactionFilter.fold(transaction.rawLabel).contains(needle) ||
-        TransactionFilter.fold(transaction.counterparty ?? '')
-            .contains(needle) ||
-        TransactionFilter.fold(amount).contains(needle);
+    return foldText(transaction.rawLabel).contains(needle) ||
+        foldText(transaction.title).contains(needle) ||
+        foldText(amount).contains(needle);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final needle = TransactionFilter.fold(_query.trim());
+    final needle = foldText(_query.trim());
     final payments = [
       for (final transaction
           in ref.watch(transactionsProvider).value ?? <AccountTransaction>[])
@@ -91,8 +90,8 @@ class _PastPaymentListState extends ConsumerState<PastPaymentList> {
                     final transaction = shown[index];
                     return ListTile(
                       title: Text(
-                        transaction.counterparty ?? transaction.rawLabel,
-                        maxLines: 2,
+                        transaction.title,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(l10n.formatDate(transaction.bookedAt)),

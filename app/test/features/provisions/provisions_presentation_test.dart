@@ -8,12 +8,12 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/home/presentation/available_sheet.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
-import 'package:zeni/features/provisions/presentation/balance_header_card.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -104,15 +104,25 @@ void main() {
     clockProvider.overrideWithValue(DateTime(2026, 12, 10, 9)),
   ];
 
-  testWidgets('the header shows what is available', (tester) async {
+  testWidgets('tells where the available amount comes from', (tester) async {
     await tester.pumpApp(
-      const Scaffold(body: BalanceHeaderCard()),
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAvailable(context),
+            child: const Text('open'),
+          ),
+        ),
+      ),
       overrides: overrides(),
     );
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('Available'), findsOneWidget);
-    expect(find.text('€3,884.01'), findsOneWidget);
+    expect(find.text('Where does this amount come from?'), findsOneWidget);
+    expect(find.text('€5,000.00'), findsOneWidget);
     expect(find.text('-€1,100.00'), findsOneWidget);
+    expect(find.text('-€15.99'), findsOneWidget);
+    expect(find.text('€3,884.01'), findsOneWidget);
     expect(find.text('€4,984.01'), findsOneWidget);
   });
 
@@ -126,7 +136,7 @@ void main() {
     expect(find.text('€1,100.00 of €1,200.00 reserved'), findsOneWidget);
     expect(find.text('€20.00 was missing when it was paid'), findsOneWidget);
     expect(find.text('€50.00 more than planned'), findsOneWidget);
-    expect(find.text('STREAMINGCO'), findsOneWidget);
+    expect(find.text('Streamingco'), findsOneWidget);
 
     await tester.tap(find.text('Plan €1,250.00 from now on'));
     await tester.pumpAndSettle();
@@ -204,11 +214,11 @@ void main() {
 
     await tester.tap(find.text('Choose a past payment (optional)'));
     await tester.pumpAndSettle();
-    expect(find.text('BAKERY'), findsOneWidget);
+    expect(find.text('Bakery'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'water');
     await tester.pumpAndSettle();
-    expect(find.text('BAKERY'), findsNothing);
-    await tester.tap(find.text('PRLV WATER COMPANY'));
+    expect(find.text('Bakery'), findsNothing);
+    await tester.tap(find.text('Water Company'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Every year'));
@@ -220,7 +230,7 @@ void main() {
     verify(
       () => provisions.saveProvision(
         spaceId: 's1',
-        name: 'PRLV WATER COMPANY',
+        name: 'Water Company',
         amount: const Money.eur(4500),
         categoryId: null,
         dueDates: const [
