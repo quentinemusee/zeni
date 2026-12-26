@@ -1,76 +1,192 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
+import 'package:zeni/features/transactions/domain/usecases/find_categories.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
-/// Lets the user pick a visible category of [spaceId]; returns its id.
+/// Lets the user pick a visible category of [spaceId], or create one; returns
+/// its id.
 Future<String?> pickCategory(
   BuildContext context,
   String spaceId, {
   String? selectedId,
-}) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (_) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: 0.75,
-    maxChildSize: 0.95,
-    builder: (context, scrollController) => CategoryPickerList(
-      spaceId: spaceId,
-      selectedId: selectedId,
-      scrollController: scrollController,
+}) => showCategories<String>(
+  context,
+  spaceId: spaceId,
+  selectedId: selectedId,
+  onPick: (id) => id,
+);
+
+/// Shows the visible categories of [spaceId] in a sheet, which closes with
+/// what [onPick] makes of the id of the chosen one, or with what [first]
+/// closes it with.
+Future<T?> showCategories<T>(
+  BuildContext context, {
+  required String spaceId,
+  required T Function(String categoryId) onPick,
+  String? selectedId,
+  bool withSystem = true,
+  Widget? first,
+  Widget? Function(String categoryId)? trailing,
+}) => showSheet<T>(
+  context,
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) => _CategoryPicker(
+        spaceId: spaceId,
+        selectedId: selectedId,
+        withSystem: withSystem,
+        first: first,
+        trailing: trailing,
+        scrollController: scrollController,
+        onPick: (id) => Navigator.of(context).pop(onPick(id)),
+      ),
     ),
   ),
 );
 
-/// The visible categories of a space, as two levels.
-class CategoryPickerList extends ConsumerWidget {
-  /// Creates the list.
+/// The categories of a space as two levels, or those a search finds.
+class _CategoryPicker extends ConsumerStatefulWidget {
   const new({
     required this.spaceId,
-    this.selectedId,
-    this.scrollController,
-    super.key,
+    required this.selectedId,
+    required this.withSystem,
+    required this.first,
+    required this.trailing,
+    required this.scrollController,
+    required this.onPick,
   });
 
-  /// The space whose categories are listed.
   final String spaceId;
-
-  /// The current category, shown as selected.
   final String? selectedId;
-
-  /// The sheet's scroll controller.
-  final ScrollController? scrollController;
+  final bool withSystem;
+  final Widget? first;
+  final Widget? Function(String categoryId)? trailing;
+  final ScrollController scrollController;
+  final ValueChanged<String> onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CategoryPicker> createState() => _CategoryPickerState();
+}
+
+class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
+  String _text = '';
+
+  Future<void> _create() async {
+    final id = await ref
+        .read(transactionsControllerProvider.notifier)
+        .createCategory(spaceId: widget.spaceId, name: _text);
+    if (id != null && mounted) widget.onPick(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final categories = (ref.watch(categoriesProvider).value ?? []).where(
-      (category) => category.spaceId == spaceId,
-    );
-    final tree = CategoryTree(categories);
-    return ListView(
-      controller: scrollController,
-      children: [
-        for (final node in tree.nodes) ...[
-          ListTile(
-            leading: CategoryAvatar(category: node.category),
-            title: Text(categoryName(l10n, node.category)),
-            selected: node.category.id == selectedId,
-            onTap: () => Navigator.of(context).pop(node.category.id),
+    final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final categories = {
+      for (final category
+          in ref.watch(categoriesProvider).value ?? <Category>[])
+        if (category.spaceId == widget.spaceId) category.id: category,
+    };
+    String name(Category category) => categoryName(l10n, category);
+
+    /// The fixed ones come last: they are rarely what one looks for.
+    List<Category> offered({bool includeHidden = false}) {
+      final tree = CategoryTree(
+        categories.values,
+        includeHidden: includeHidden,
+      ).flattened;
+      return [
+        ...tree.where((category) => !category.isSystem),
+        if (widget.withSystem) ...tree.where((category) => category.isSystem),
+      ];
+    }
+
+    Widget tile(Category category, {required bool indented, String? parent}) =>
+        ListTile(
+          contentPadding: indented
+              ? const EdgeInsets.only(left: 56, right: 16)
+              : null,
+          leading: CategoryAvatar(
+            category: category,
+            radius: indented ? 16 : 20,
           ),
-          for (final child in node.children)
-            ListTile(
-              contentPadding: const EdgeInsets.only(left: 56, right: 16),
-              leading: CategoryAvatar(category: child, radius: 16),
-              title: Text(categoryName(l10n, child)),
-              selected: child.id == selectedId,
-              onTap: () => Navigator.of(context).pop(child.id),
+          title: Text(name(category)),
+          subtitle: parent == null ? null : Text(l10n.categoryIn(parent)),
+          trailing: category.id == widget.selectedId
+              ? const Icon(Icons.check)
+              : widget.trailing?.call(category.id),
+          selected: category.id == widget.selectedId,
+          onTap: busy ? null : () => widget.onPick(category.id),
+        );
+
+    final text = foldText(_text);
+    final exists = categories.values.any(
+      (category) => foldText(name(category)) == text,
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: l10n.categorySearch,
+              prefixIcon: const Icon(Icons.search),
+              counterText: '',
             ),
-        ],
+            maxLength: categoryNameMaxLength,
+            textInputAction: TextInputAction.search,
+            onChanged: (text) => setState(() => _text = text.trim()),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            controller: widget.scrollController,
+            children: _text.isEmpty
+                ? [
+                    if (widget.first case final first?) ...[
+                      first,
+                      const Divider(),
+                    ],
+                    for (final category in offered())
+                      tile(category, indented: !category.isTopLevel),
+                  ]
+                : [
+                    // Hidden ones too: better than creating them twice.
+                    for (final category in findCategories(
+                      offered(includeHidden: true),
+                      _text,
+                      name: name,
+                    ))
+                      tile(
+                        category,
+                        indented: false,
+                        parent: switch (categories[category.parentId]) {
+                          null => null,
+                          final parent => name(parent),
+                        },
+                      ),
+                    if (!exists)
+                      ListTile(
+                        leading: const CircleAvatar(child: Icon(Icons.add)),
+                        title: Text(l10n.categoryCreateNamed(_text)),
+                        onTap: busy ? null : () => unawaited(_create()),
+                      ),
+                  ],
+          ),
+        ),
       ],
     );
   }

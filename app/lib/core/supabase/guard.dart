@@ -19,17 +19,39 @@ Future<Result<T, Failure>> guardRemote<T>(Future<T> Function() call) async {
 }
 
 /// Maps an exception thrown by Supabase or the network stack to a [Failure].
-Failure failureFromError(Object error) => switch (error) {
-  SocketException() ||
-  TimeoutException() ||
-  ClientException() => const NetworkFailure(),
-  AuthRetryableFetchException() => const NetworkFailure(),
-  AuthException() => const UnauthorizedFailure(),
-  // No row returned by `.single()`.
-  PostgrestException(code: 'PGRST116') => const NotFoundFailure(),
-  // RLS or privilege violation.
-  PostgrestException(code: '42501') => const UnauthorizedFailure(),
-  // A value the server rejects (invalid_parameter_value).
-  PostgrestException(code: '22023') => const InvalidInputFailure(),
-  _ => UnexpectedFailure(error),
+Failure failureFromError(Object error) {
+  if (error is ParallelWaitError<Object?, Object?>) {
+    final first = _firstOf(error.errors);
+    if (first != null) return failureFromError(first.error);
+  }
+  return switch (error) {
+    SocketException() ||
+    TimeoutException() ||
+    ClientException() => const NetworkFailure(),
+    AuthRetryableFetchException() => const NetworkFailure(),
+    AuthException() => const UnauthorizedFailure(),
+    // No row returned by `.single()`.
+    PostgrestException(code: 'PGRST116' || 'P0002') => const NotFoundFailure(),
+    // RLS or privilege violation.
+    PostgrestException(code: '42501') => const UnauthorizedFailure(),
+    // A value the server rejects (invalid_parameter_value).
+    PostgrestException(code: '22023') => const InvalidInputFailure(),
+    _ => UnexpectedFailure(error),
+  };
+}
+
+/// The first error of calls awaited together, as `(a, b).wait` gives them.
+AsyncError? _firstOf(Object? errors) => switch (errors) {
+  (final AsyncError? a, final AsyncError? b) => a ?? b,
+  (final AsyncError? a, final AsyncError? b, final AsyncError? c) =>
+    a ?? b ?? c,
+  (
+    final AsyncError? a,
+    final AsyncError? b,
+    final AsyncError? c,
+    final AsyncError? d,
+  ) =>
+    a ?? b ?? c ?? d,
+  final List<AsyncError?> all => all.nonNulls.firstOrNull,
+  _ => null,
 };

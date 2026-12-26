@@ -1,70 +1,93 @@
 import 'package:meta/meta.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';
 
-/// What the transaction list shows.
+/// Which transactions of a list to show.
+enum TransactionChoice {
+  /// Every transaction.
+  all,
+
+  /// The ones without a category yet.
+  toSort,
+
+  /// Money going out, transfers between accounts left out.
+  spending,
+
+  /// Money coming in, transfers between accounts left out.
+  income,
+}
+
+/// What the list of every transaction shows.
 @immutable
 final class TransactionFilter {
-  /// Creates a filter; the default shows everything.
+  /// Creates a filter; the default shows the current budget month.
   const new({
-    this.query = '',
+    this.text = '',
     this.accountIds = const {},
-    this.period,
-    this.uncategorizedId,
+    this.choice = TransactionChoice.all,
+    this.span = PeriodSpan.month,
+    this.offset = 0,
   });
 
-  /// Text the label or the other party must contain (case and accents
-  /// ignored).
-  final String query;
+  /// The search, as typed (see [TransactionQuery]).
+  final String text;
 
   /// Only these accounts; every account when empty.
   final Set<String> accountIds;
 
-  /// Only the transactions booked in this period; every date when null.
-  final TransactionPeriod? period;
+  /// Only the transactions of this choice.
+  final TransactionChoice choice;
 
-  /// Only the transactions of this (uncategorized) category, when set.
-  final String? uncategorizedId;
+  /// The length of the period shown; `null` for every date.
+  final PeriodSpan? span;
 
-  /// Whether [transaction] passes the filter.
-  bool matches(AccountTransaction transaction) {
+  /// How many periods before (negative) or after the current one it is.
+  final int offset;
+
+  /// Whether something is searched.
+  bool get isSearching => text.trim().isNotEmpty;
+
+  /// Whether what is looked for may be of any date: a search, or what is
+  /// left to sort.
+  bool get looksEverywhere => isSearching || choice == TransactionChoice.toSort;
+
+  /// Whether [transaction] passes the choices of accounts, [query] (the
+  /// search, read) and [choice]; the period is up to the caller.
+  /// [searchable] gives the texts the search looks into, folded.
+  bool matches(
+    AccountTransaction transaction, {
+    required TransactionQuery query,
+    required bool Function(AccountTransaction transaction) isToSort,
+    required String Function(AccountTransaction transaction) searchable,
+  }) {
     if (accountIds.isNotEmpty && !accountIds.contains(transaction.accountId)) {
       return false;
     }
-    if (period case final period?
-        when !period.containsDay(transaction.bookedAt)) {
-      return false;
-    }
-    if (uncategorizedId != null && transaction.categoryId != uncategorizedId) {
-      return false;
-    }
-    final needle = fold(query.trim());
-    if (needle.isEmpty) return true;
-    return fold(transaction.rawLabel).contains(needle) ||
-        fold(transaction.counterparty ?? '').contains(needle);
+    final chosen = switch (choice) {
+      TransactionChoice.all => true,
+      TransactionChoice.toSort => isToSort(transaction),
+      TransactionChoice.spending =>
+        transaction.amount.isNegative && !transaction.isTransfer,
+      TransactionChoice.income =>
+        !transaction.amount.isNegative && !transaction.isTransfer,
+    };
+    return chosen &&
+        (query.isEmpty || query.matches(transaction, searchable(transaction)));
   }
 
-  /// A copy with the given fields replaced; [period] is always replaced.
+  /// A copy with the given fields replaced; [span] is always replaced.
   TransactionFilter copyWith({
-    required TransactionPeriod? period,
-    String? query,
+    required PeriodSpan? span,
+    String? text,
     Set<String>? accountIds,
+    TransactionChoice? choice,
+    int? offset,
   }) => TransactionFilter(
-    query: query ?? this.query,
+    text: text ?? this.text,
     accountIds: accountIds ?? this.accountIds,
-    period: period,
-    uncategorizedId: uncategorizedId,
+    choice: choice ?? this.choice,
+    span: span,
+    offset: offset ?? this.offset,
   );
-
-  /// Lower case without accents.
-  static String fold(String text) {
-    const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿ';
-    const to = 'aaaaaaceeeeiiiinooooouuuuyy';
-    final buffer = StringBuffer();
-    for (final char in text.toLowerCase().split('')) {
-      final index = from.indexOf(char);
-      buffer.write(index == -1 ? char : to[index]);
-    }
-    return buffer.toString();
-  }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
@@ -21,10 +22,8 @@ Future<SharesDraft?> showSharesSheet(
   required Money total,
   String? visibleTo,
   List<ExpenseShare>? shares,
-}) => showModalBottomSheet<SharesDraft>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
+}) => showSheet<SharesDraft>(
+  context,
   builder: (_) => SharesSheet(
     spaceId: spaceId,
     total: total,
@@ -62,7 +61,8 @@ class SharesSheet extends ConsumerStatefulWidget {
 
 class _SharesSheetState extends ConsumerState<SharesSheet> {
   final _form = GlobalKey<FormState>();
-  late final TextEditingController _amount;
+  final _amount = TextEditingController();
+  bool _initialized = false;
   final _parts = <String, TextEditingController>{};
   late bool _custom = widget.shares != null;
   String? _error;
@@ -70,20 +70,15 @@ class _SharesSheetState extends ConsumerState<SharesSheet> {
   int get _sign => widget.total.isNegative ? -1 : 1;
 
   @override
-  void initState() {
-    super.initState();
-    _amount = TextEditingController();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_amount.text.isEmpty) {
+    if (!_initialized) {
       _amount.text = Money(
         widget.total.cents.abs(),
         widget.total.currency,
       ).toInputString(decimalSeparator: decimalSeparatorOf(context));
     }
+    _initialized = true;
   }
 
   @override

@@ -19,17 +19,33 @@ final class CategoryNode {
 final class CategoryTree {
   /// Builds the tree of [categories]; hidden ones are left out unless
   /// [includeHidden]. Subcategories whose parent is missing are dropped.
-  new(Iterable<Category> categories, {bool includeHidden = false})
-    : nodes = _build(categories, includeHidden: includeHidden);
+  ///
+  /// [positions] replaces the position of some of them, by id.
+  new(
+    Iterable<Category> categories, {
+    bool includeHidden = false,
+    Map<String, int> positions = const {},
+  }) : nodes = _build(
+         categories,
+         includeHidden: includeHidden,
+         positions: positions,
+       );
 
   static List<CategoryNode> _build(
     Iterable<Category> categories, {
     required bool includeHidden,
+    required Map<String, int> positions,
   }) {
-    final visible = [
-      for (final category in categories)
-        if (includeHidden || !category.hidden) category,
-    ]..sort(_compare);
+    int position(Category category) =>
+        positions[category.id] ?? category.position;
+    final visible =
+        [
+          for (final category in categories)
+            if (includeHidden || !category.hidden) category,
+        ]..sort((a, b) {
+          final byPosition = position(a).compareTo(position(b));
+          return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+        });
     return [
       for (final top in visible)
         if (top.isTopLevel)
@@ -49,10 +65,5 @@ final class CategoryTree {
       yield node.category;
       yield* node.children;
     }
-  }
-
-  static int _compare(Category a, Category b) {
-    final byPosition = a.position.compareTo(b.position);
-    return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
   }
 }

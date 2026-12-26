@@ -1,0 +1,205 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/contrast.dart';
+import '../support/demo_household.dart';
+import '../support/zeni_tester.dart';
+
+/// The app for who sees, touches or reads differently.
+void main() {
+  setUpAll(loadPhoneFonts);
+
+  /// Opens every main screen in turn, and checks each.
+  Future<void> visitScreens(ZeniTester zeni, Check check) async {
+    await check('home');
+    await zeni.tap('Available');
+    await check('available');
+    await zeni.back();
+    await zeni.tap('8 transactions to sort');
+    await check('quick sort');
+    await zeni.back();
+    await zeni.openTab('Accounts');
+    await check('accounts');
+    await zeni.tap('Compte courant');
+    await check('account');
+    await zeni.tapIcon('Account options');
+    await check('account options');
+    await zeni.back();
+    await zeni.openTab('Transactions');
+    await check('transactions');
+    await zeni.tap('Lidl Villeurbanne');
+    await check('transaction');
+    await zeni.tap('Split');
+    await check('split');
+    await zeni.back();
+    await zeni.openTab('Budget');
+    await check('budgets');
+    await zeni.tap('Transport');
+    await check('budget');
+    await zeni.tapIcon('Edit the budget');
+    await check('limit');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('See all');
+    await check('yearly expenses');
+    await zeni.back();
+    await zeni.openTab('Home');
+    await zeni.tapIcon('Profile and settings');
+    await check('settings');
+    await zeni.back();
+    await zeni.tap('Maison');
+    await check('group home');
+    await zeni.tap('Shared space');
+    await check('group');
+    await zeni.tap('Balance');
+    await check('balance');
+  }
+
+  /// Opens the sheets, the dialogs and the forms, and checks each.
+  Future<void> visitForms(ZeniTester zeni, Check check) async {
+    await zeni.tapIcon('Add a shared space');
+    await check('add a space');
+    await zeni.tap('Create a shared space');
+    await check('name of a space');
+    await zeni.tap('Cancel');
+
+    await zeni.openTab('Accounts');
+    await zeni.tapIcon('Add');
+    await check('add an account');
+    await zeni.tap('Manual account');
+    await check('manual account');
+    await zeni.back();
+    await zeni.tapIcon('Add');
+    await zeni.tap('Link a bank');
+    await check('banks');
+    await zeni.back();
+    await zeni.tap('Compte courant');
+    await zeni.tapIcon('Account options');
+    await zeni.tap('Change type');
+    await check('type of an account');
+    await zeni.back();
+    await zeni.tapIcon('Account options');
+    await zeni.tap('Remove this bank');
+    await check('confirmation');
+    await zeni.tap('Cancel');
+
+    await zeni.openTab('Transactions');
+    await zeni.tap('All accounts');
+    await check('accounts shown');
+    await zeni.back();
+    await zeni.tap('Lidl Villeurbanne');
+    await zeni.tap('Shared expense');
+    await check('share an expense');
+    await zeni.tap('Amounts per member');
+    await check('amounts per member');
+    await zeni.back();
+    await zeni.tap('Lidl Villeurbanne');
+    await zeni.tap('Category');
+    await check('category picker');
+    await zeni.type('Find or create a category', 'gar');
+    await check('category search');
+    await zeni.tap('Create “gar”');
+    await check('identical transactions');
+    await zeni.tap('This one only');
+    await zeni.back();
+    await zeni.tapIcon('Show menu');
+    await check('menu');
+    await zeni.tap('Categories');
+    await zeni.tap('Housing');
+    await check('categories');
+    await zeni.tap('Energy');
+    await check('category');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tapIcon('Show menu');
+    await zeni.tap('Rules');
+    await check('rules');
+    await zeni.tap('New rule');
+    await check('new rule');
+    await zeni.tap('Cancel');
+    await zeni.back();
+
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Add a goal');
+    await check('add a goal');
+    await zeni.tap('Save every month');
+    await check('monthly savings');
+    await zeni.back();
+    await zeni.tapIcon('Add a goal');
+    await zeni.tap('Prepare a project');
+    await check('project');
+    await zeni.back();
+    await zeni.tapIcon('Add a goal');
+    await zeni.tap('Anticipate a yearly expense');
+    await check('yearly expense');
+    await zeni.tap('Choose a past payment (optional)');
+    await check('past payments');
+    await zeni.back();
+    await zeni.back();
+
+    await zeni.openTab('Home');
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Budget month starts on');
+    await check('first day of the month');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('Maison');
+    await zeni.tap('Shared space');
+    await zeni.tap('Invite');
+    await check('invite');
+    await zeni.back();
+    await zeni.tap('Compte en ligne');
+    await check('what the others see');
+    await zeni.back();
+    await zeni.tap('Personal expenses marked as common');
+    await check('common expenses');
+    await zeni.back();
+    await zeni.tap('Default split of shared expenses');
+    await zeni.tap('Percentages');
+    await check('default split');
+    await zeni.tap('Cancel');
+    await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
+    await check('invitation');
+  }
+
+  final visits = {'screen': visitScreens, 'form': visitForms};
+  for (final MapEntry(key: kind, value: visit) in visits.entries) {
+    for (final brightness in Brightness.values) {
+      testWidgets('every $kind can be read and touched (${brightness.name})', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final zeni = await ZeniTester.start(tester, brightness: brightness);
+        final problems = <String>[];
+        await visit(zeni, (screen) async {
+          for (final guideline in [
+            androidTapTargetGuideline,
+            labeledTapTargetGuideline,
+          ]) {
+            final result = await guideline.evaluate(tester);
+            if (!result.passed) problems.add('$screen: ${result.reason}');
+          }
+          for (final text in await hardToRead(tester)) {
+            problems.add('$screen: $text');
+          }
+        });
+        semantics.dispose();
+        expect(problems, isEmpty, reason: problems.join('\n'));
+      });
+    }
+
+    testWidgets('no $kind overflows with the largest texts', (tester) async {
+      final zeni = await ZeniTester.start(
+        tester,
+        phone: Phone.small,
+        textScale: 2,
+      );
+      await visit(zeni, (screen) async {
+        expect(tester.takeException(), isNull, reason: 'on the screen $screen');
+      });
+    });
+  }
+}
+
+/// Looks at what the [screen] shows.
+typedef Check = Future<void> Function(String screen);

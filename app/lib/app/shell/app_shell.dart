@@ -1,0 +1,148 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/action_failures.dart';
+import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/sync_notice.dart';
+import 'package:zeni/app/sync/totals_refresher.dart';
+import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
+import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+
+/// The four tabs above their navigation bar; keeps the cache fresh as long
+/// as the user is signed in.
+class AppShell extends ConsumerStatefulWidget {
+  /// Creates the shell around the tabs.
+  const new({required this.navigationShell, super.key});
+
+  /// The tabs, each with its own navigator.
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell>
+    with WidgetsBindingObserver {
+  /// How long the figures stay good when the app comes back.
+  static const _freshness = Duration(minutes: 5);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(sharingControllerProvider.notifier).listen();
+      _sync();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // The day may have changed.
+    ref.invalidate(clockProvider);
+    final synced = ref.read(appSyncProvider).lastSuccess;
+    final now = ref.read(clockProvider);
+    if (synced == null || now.difference(synced) >= _freshness) _sync();
+  }
+
+  void _sync() => unawaited(ref.read(appSyncProvider.notifier).refresh());
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final shell = widget.navigationShell;
+    final space = ref.watch(currentSpaceProvider).value;
+
+    // Known on every page: who is in the space tells whether a change waits
+    // for the others.
+    if (space != null && !space.isPersonal) {
+      ref.listen(spaceMembersProvider(space.id), (_, _) {});
+    }
+
+    // Fetches the figures of each space the user goes to, and of each month
+    // the budget tab shows; the sync takes care of the first ones.
+    ref
+      ..listen(currentSpaceProvider.select((space) => space.value?.id), (
+        previous,
+        next,
+      ) {
+        if (previous != null && next != null && next != previous) {
+          unawaited(ref.read(totalsRefresherProvider.notifier).now());
+        }
+      })
+      ..listen(shownBudgetMonthProvider, (previous, next) {
+        if (previous != null && next != null && next != previous) {
+          unawaited(ref.read(budgetsControllerProvider.notifier).refresh());
+        }
+      })
+      ..listen(appSyncProvider.select((sync) => sync.bankFailure), (
+        _,
+        failure,
+      ) {
+        if (failure != null) showFailure(context, failure);
+      });
+
+    return PopScope(
+      // Back returns to the first tab before it leaves the app.
+      canPop: shell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: ActionFailures(
+        child: Scaffold(
+          body: Column(
+            children: [
+              Expanded(child: shell),
+              const SyncNotice(),
+            ],
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (index) => shell.goBranch(
+              index,
+              // Tapping the tab one is on goes back to its first page.
+              initialLocation: index == shell.currentIndex,
+            ),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home),
+                label: l10n.tabHome,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                selectedIcon: const Icon(Icons.account_balance_wallet),
+                label: l10n.accountsTitle,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.receipt_long_outlined),
+                selectedIcon: const Icon(Icons.receipt_long),
+                label: l10n.transactionsTitle,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.donut_large_outlined),
+                selectedIcon: const Icon(Icons.donut_large),
+                label: l10n.budgetTitle,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

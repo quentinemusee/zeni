@@ -65,6 +65,20 @@ void main() {
       expect(a, isNot(account('a')));
       expect(a.toString(), contains('Livret A'));
     });
+
+    test('shows the end of its IBAN', () {
+      String? end(String? iban) => Account(
+        id: 'a',
+        spaceId: 's',
+        kind: AccountKind.checking,
+        name: '',
+        ibanMasked: iban,
+        balance: const Money.eur(0),
+      ).ibanEnd;
+      expect(end('FR76 •••• •••• 0189'), '•••• 0189');
+      expect(end('0189'), '0189');
+      expect(end(null), isNull);
+    });
   });
 
   group('BankConnection', () {

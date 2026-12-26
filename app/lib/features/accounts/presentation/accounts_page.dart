@@ -3,62 +3,38 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/accounts_overview.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
-import 'package:zeni/features/accounts/domain/entities/institution.dart';
-import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
+import 'package:zeni/features/accounts/presentation/account_options.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/balance_amount.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
-import 'package:zeni/features/accounts/presentation/open_consent.dart';
-import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
+import 'package:zeni/features/accounts/presentation/consent_banner.dart';
+import 'package:zeni/features/accounts/presentation/net_worth_card.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
-/// The accounts, grouped by kind, with the bank links to renew.
-class AccountsPage extends ConsumerStatefulWidget {
+/// What the space owns: the net worth, the way to every operation, then
+/// each account, which opens its own operations.
+class AccountsPage extends ConsumerWidget {
   const new({super.key});
 
   @override
-  ConsumerState<AccountsPage> createState() => _AccountsPageState();
-}
-
-class _AccountsPageState extends ConsumerState<AccountsPage> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(ref.read(accountsControllerProvider.notifier).refresh()),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final loaded = ref.watch(accountsProvider).hasValue;
     final accounts = ref.watch(accountsProvider).value ?? const [];
+    final cards = ref.watch(cardsProvider).value ?? const [];
     final connections = ref.watch(bankConnectionsProvider).value ?? const [];
-    final netWorth = ref.watch(netWorthProvider).value;
     final now = ref.watch(clockProvider);
-    final controller = ref.read(accountsControllerProvider.notifier);
     final busy = ref.watch(accountsControllerProvider).isLoading;
-
-    ref.listen(accountsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
-
-    final connectionsById = {
-      for (final connection in connections) connection.id: connection,
-    };
-    final toRenew = connections
-        .where((c) => c.consentState(now) != ConsentState.valid)
-        .toList();
     final groups = groupAccountsByKind(accounts);
 
     return Scaffold(
@@ -66,9 +42,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         title: Text(l10n.accountsTitle),
         actions: [
           IconButton(
-            tooltip: l10n.netWorthTitle,
-            icon: const Icon(Icons.pie_chart_outline),
-            onPressed: () => const NetWorthRoute().go(context),
+            tooltip: l10n.accountsAdd,
+            icon: const Icon(Icons.add),
+            onPressed: () => unawaited(addAccount(context)),
           ),
         ],
         bottom: busy
@@ -78,341 +54,144 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               )
             : null,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddSheet(context),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.accountsAdd),
-      ),
       body: BankSyncRefreshIndicator(
-        onRefresh: controller.sync,
+        onRefresh: ref.read(appSyncProvider.notifier).syncBanks,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+          key: const PageStorageKey('accounts'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
-            for (final connection in toRenew)
-              _ConsentBanner(
-                connection: connection,
-                now: now,
-                onReconnect: () => openConsent(
-                  context,
-                  controller,
-                  Institution(
-                    name: connection.institutionName,
-                    country: connection.institutionCountry,
-                  ),
-                  connectionId: connection.id,
-                ),
-              ),
-            if (accounts.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  l10n.accountsEmpty,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ),
-            for (final MapEntry(key: kind, value: group) in groups.entries) ...[
-              _GroupHeader(
-                title: kind.groupLabel(l10n),
-                line: netWorth?.line(kind),
-              ),
-              for (final account in group)
-                _AccountTile(
-                  account: account,
-                  connection: account.connectionId == null
-                      ? null
-                      : connectionsById[account.connectionId],
-                  onTap: () => _showAccountSheet(
-                    context,
-                    account,
-                    account.connectionId == null
-                        ? null
-                        : connectionsById[account.connectionId],
+            for (final connection in connections)
+              if (connection.consentState(now) != ConsentState.valid)
+                ConsentBanner(connection: connection),
+            if (accounts.isEmpty && loaded)
+              EmptyState(
+                icon: Icons.account_balance_outlined,
+                title: l10n.accountsEmpty,
+                action: l10n.accountsLinkBank,
+                onAction: () =>
+                    unawaited(const InstitutionsRoute().push<void>(context)),
+              )
+            else if (accounts.isNotEmpty) ...[
+              const NetWorthCard(),
+              const SizedBox(height: 12),
+              const AllTransactionsTile(),
+              for (final MapEntry(key: kind, value: group)
+                  in groups.entries) ...[
+                SectionHeader(title: kind.groupLabel(l10n)),
+                Card(
+                  child: Column(
+                    children: [
+                      for (final account in group)
+                        AccountTile(account: account),
+                      for (final card in cards)
+                        if (card.kind == kind) AccountTile(account: card),
+                    ],
                   ),
                 ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAddSheet(BuildContext context) {
-    final l10n = context.l10n;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.account_balance_outlined),
-              title: Text(l10n.accountsLinkBank),
-              subtitle: Text(l10n.accountsLinkBankHint),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                const InstitutionsRoute().go(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(l10n.accountsAddManual),
-              subtitle: Text(l10n.accountsAddManualHint),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                const ManualAccountRoute().go(context);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAccountSheet(
-    BuildContext context,
-    Account account,
-    BankConnection? connection,
-  ) {
-    final l10n = context.l10n;
-    final controller = ref.read(accountsControllerProvider.notifier);
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.category_outlined),
-              title: Text(l10n.accountChangeKind),
-              subtitle: Text(account.kind.label(l10n)),
-              onTap: () async {
-                Navigator.of(sheetContext).pop();
-                final kind = await _pickKind(context, account.kind);
-                if (kind != null && kind != account.kind) {
-                  await controller.setKind(account.id, kind);
-                }
-              },
-            ),
-            if (account.isManual) ...[
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: Text(l10n.accountEdit),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  ManualAccountRoute(id: account.id).go(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: Text(l10n.delete),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  if (await _confirm(
-                    context,
-                    l10n.accountDeleteConfirm(account.name),
-                    l10n.delete,
-                  )) {
-                    await controller.deleteManual(account.id);
-                  }
-                },
-              ),
-            ],
-            AccountSharingTiles(
-              account: account,
-              close: () => Navigator.of(sheetContext).pop(),
-            ),
-            if (connection != null)
-              ListTile(
-                leading: const Icon(Icons.link_off),
-                title: Text(l10n.bankUnlink),
-                subtitle: Text(connection.institutionName),
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  if (await _confirm(
-                    context,
-                    l10n.bankUnlinkConfirm(connection.institutionName),
-                    l10n.bankUnlink,
-                  )) {
-                    await controller.unlink(connection.id);
-                  }
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<AccountKind?> _pickKind(BuildContext context, AccountKind current) {
-    final l10n = context.l10n;
-    return showDialog<AccountKind>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.accountChangeKind),
-        children: [
-          RadioGroup<AccountKind>(
-            groupValue: current,
-            onChanged: (kind) => Navigator.of(dialogContext).pop(kind),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final kind in AccountKind.values)
-                  RadioListTile<AccountKind>(
-                    value: kind,
-                    title: Text(kind.label(l10n)),
-                    secondary: Icon(kind.icon),
-                  ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool> _confirm(
-    BuildContext context,
-    String message,
-    String action,
-  ) async {
-    final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
-}
-
-class _GroupHeader extends StatelessWidget {
-  const new({required this.title, this.line});
-
-  final String title;
-  final NetWorthLine? line;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.titleSmall?.copyWith(
-      color: theme.colorScheme.primary,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(title, style: style)),
-          if (line != null)
-            BalanceAmount(
-              balance: line!.balance,
-              expected: line!.expectedBalance,
-              style: style,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AccountTile extends StatelessWidget {
-  const new({required this.account, required this.onTap, this.connection});
-
-  final Account account;
-  final BankConnection? connection;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final details = [?account.institutionName, ?account.ibanMasked].join(' · ');
-    final balanceAt = account.balanceAt;
-    final status = account.isManual
-        ? (balanceAt == null
-              ? null
-              : l10n.accountUpdatedOn(l10n.formatDate(balanceAt)))
-        : (connection == null
-              ? null
-              : l10n.consentValidUntil(
-                  l10n.formatDate(connection!.consentExpiresAt),
-                ));
-    return ListTile(
-      leading: Icon(account.kind.icon),
-      title: Text(account.name),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (details.isNotEmpty) Text(details),
-          if (status != null) Text(status, style: theme.textTheme.bodySmall),
-        ],
-      ),
-      trailing: BalanceAmount(
-        balance: account.balance,
-        expected: account.expectedBalance,
-        style: theme.textTheme.titleMedium,
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
-class _ConsentBanner extends StatelessWidget {
-  const new({
-    required this.connection,
-    required this.now,
-    required this.onReconnect,
-  });
-
-  final BankConnection connection;
-  final DateTime now;
-  final VoidCallback onReconnect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final expired = connection.consentState(now) == ConsentState.expired;
-    final text = expired
-        ? l10n.consentExpired(connection.institutionName)
-        : l10n.consentExpiringSoon(
-            connection.institutionName,
-            connection.daysLeft(now),
-          );
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      color: expired
-          ? theme.colorScheme.errorContainer
-          : theme.colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: onReconnect,
-                child: Text(l10n.reconnect),
+              if (groups.keys.any((kind) => kind != AccountKind.checking))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                  child: Text(
+                    l10n.netWorthBudgetNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => unawaited(addAccount(context)),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.accountsAdd),
               ),
-            ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The way to the operations of every account, mixed.
+class AllTransactionsTile extends ConsumerWidget {
+  /// Creates the tile.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final count = ref.watch(accountsWithOperationsProvider).length;
+    if (count == 0) return const SizedBox.shrink();
+    return Card(
+      color: scheme.primaryContainer,
+      child: ListTile(
+        iconColor: scheme.onPrimaryContainer,
+        textColor: scheme.onPrimaryContainer,
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: Text(l10n.allTransactions),
+        subtitle: Text(l10n.allTransactionsHint(count)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showAllTransactions(context, ref),
+      ),
+    );
+  }
+}
+
+/// Shows the operations of every account, without any filter left from
+/// before.
+void showAllTransactions(BuildContext context, WidgetRef ref) {
+  ref.read(transactionFilterStateProvider.notifier).reset();
+  const TransactionsRoute().go(context);
+}
+
+/// An account of the list, which opens its page; a payment card tells what
+/// it spent, as its balance means nothing.
+class AccountTile extends ConsumerWidget {
+  /// Creates the tile.
+  const new({required this.account, super.key});
+
+  /// The account.
+  final Account account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final updated = account.isManual ? account.balanceAt : null;
+    final details = [
+      ?account.institutionName,
+      ?account.ibanEnd,
+      if (updated != null) l10n.accountUpdatedOn(l10n.formatDate(updated)),
+    ].join(' · ');
+    // A card has no balance of its own; its operations may all be on the
+    // account it debits.
+    final spent = account.isCard
+        ? ref.watch(accountSpentThisMonthProvider(account.id))
+        : null;
+    return ListTile(
+      leading: Icon(account.isCard ? Icons.credit_card : account.kind.icon),
+      title: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: details.isEmpty ? null : Text(details),
+      trailing: spent != null
+          ? spent.isZero
+                ? null
+                : Text(
+                    l10n.accountSpentThisMonth(context.money(spent)),
+                    style: muted,
+                  )
+          : Text(
+              context.money(account.expectedBalance ?? account.balance),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+      onTap: () => unawaited(openAccount(context, account.id)),
     );
   }
 }

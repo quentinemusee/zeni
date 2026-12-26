@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
@@ -28,6 +29,7 @@ class SpaceAccountsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final busy = ref.watch(sharingControllerProvider).isLoading;
     final accounts = ref.watch(cachedAccountsProvider).value ?? const [];
     final sources =
@@ -96,11 +98,14 @@ class SpaceAccountsSection extends ConsumerWidget {
                         sameCandidates(account),
                       ),
               ),
-            Switch(
-              value: true,
-              onChanged: busy || !canStop || personal == null
-                  ? null
-                  : (_) => _stop(context, ref, account, personal),
+            Semantics(
+              label: l10n.spaceAccountCommon(account.name),
+              child: Switch(
+                value: true,
+                onChanged: busy || !canStop || personal == null
+                    ? null
+                    : (_) => _stop(context, ref, account, personal),
+              ),
             ),
           ],
         ),
@@ -118,34 +123,39 @@ class SpaceAccountsSection extends ConsumerWidget {
             ? null
             : () =>
                   pickAccountVisibility(context, ref, account.id, space, level),
-        trailing: Switch(
-          value: false,
-          onChanged: busy || !canShare
-              ? null
-              : (_) => _share(context, ref, account, sameCandidates(account)),
+        trailing: Semantics(
+          label: l10n.spaceAccountCommon(account.name),
+          child: Switch(
+            value: false,
+            onChanged: busy || !canShare
+                ? null
+                : (_) => _share(context, ref, account, sameCandidates(account)),
+          ),
         ),
       );
     }
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            l10n.spaceAccounts,
-            style: Theme.of(context).textTheme.titleSmall,
+        SectionHeader(title: l10n.spaceAccounts),
+        Card(
+          child: Column(
+            children: [
+              for (final account in common) commonTile(account),
+              for (final account in mine) personalTile(account),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Text(
+                  l10n.spaceAccountsHelp,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            l10n.spaceAccountsHelp,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-        for (final account in common) commonTile(account),
-        for (final account in mine) personalTile(account),
       ],
     );
   }

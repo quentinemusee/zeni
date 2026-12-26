@@ -4,6 +4,7 @@ import 'package:zeni/app/router/app_router.dart';
 import 'package:zeni/app/theme/app_theme.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 
 class ZeniApp extends ConsumerWidget {
@@ -19,12 +20,15 @@ class ZeniApp extends ConsumerWidget {
     supportedLocales: AppLocalizations.supportedLocales,
     routerConfig: ref.watch(appRouterProvider),
     debugShowCheckedModeBanner: false,
-    builder: (context, child) => AppConfig.isDev
-        ? Banner(
-            message: context.l10n.devBanner,
-            location: BannerLocation.topEnd,
-            child: child,
-          )
-        : child!,
+    builder: (context, child) => AmountPrivacy(
+      hidden: ref.watch(amountsHiddenProvider),
+      child: AppConfig.isDev
+          ? Banner(
+              message: context.l10n.devBanner,
+              location: BannerLocation.topEnd,
+              child: child,
+            )
+          : child!,
+    ),
   );
 }

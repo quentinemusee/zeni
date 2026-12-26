@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
@@ -18,12 +16,6 @@ class BudgetMonthStartTile extends ConsumerWidget {
     final l10n = context.l10n;
     final space = ref.watch(currentSpaceProvider).value;
     final busy = ref.watch(budgetsControllerProvider).isLoading;
-
-    ref.listen(budgetsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
 
     if (space == null) return const SizedBox.shrink();
     return ListTile(

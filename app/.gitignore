@@ -51,3 +51,6 @@ lib/core/l10n/generated/
 # Generated code
 *.g.dart
 *.freezed.dart
+
+# What differs from the expected screenshots
+/test/**/failures/

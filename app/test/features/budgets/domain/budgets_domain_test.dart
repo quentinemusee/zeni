@@ -20,8 +20,9 @@ BudgetProgress _progress({
   int spent = 0,
   int available = 1000,
   String? categoryId = 'c1',
+  String id = 'b1',
 }) => BudgetProgress(
-  budgetId: 'b1',
+  budgetId: id,
   categoryId: categoryId,
   amount: const Money.eur(1000),
   carried: Money.eur(available - 1000),
@@ -76,8 +77,11 @@ void main() {
 
     test('has a key, an order and value semantics', () {
       expect(BudgetMonth(2026, 12).key, DateTime(2026, 12));
-      expect(BudgetMonth(2026, 12).compareTo(BudgetMonth(2027, 1)), -1);
-      expect(BudgetMonth(2027, 1).compareTo(BudgetMonth(2026, 12)), 1);
+      expect(BudgetMonth(2026, 12).compareTo(BudgetMonth(2027, 1)), isNegative);
+      expect(BudgetMonth(2027, 1).compareTo(BudgetMonth(2026, 12)), isPositive);
+      expect(BudgetMonth(2027, 1).compareTo(BudgetMonth(2027, 1)), 0);
+      expect(BudgetMonth(2027, 1).monthsAfter(BudgetMonth(2025, 11)), 14);
+      expect(BudgetMonth(2025, 11).monthsAfter(BudgetMonth(2027, 1)), -14);
       expect(BudgetMonth(2026, 12), isNot(BudgetMonth(2026, 11)));
       expect(BudgetMonth(2026, 12).hashCode, BudgetMonth(2026, 12).hashCode);
       expect(BudgetMonth(2026, 12).toString(), 'BudgetMonth(2026-12)');
@@ -244,6 +248,30 @@ void main() {
       expect(empty.totalBudget, isNull);
       expect(empty.monthlyGoal, isNull);
       expect(empty.hasNoTargets, isTrue);
+    });
+
+    test('puts the budgets that need attention first', () {
+      final overview = BudgetOverview(
+        spaceId: 's1',
+        month: BudgetMonth(2026, 12),
+        startsOn: DateTime(2026, 12),
+        endsOn: DateTime(2026, 12, 31),
+        budgets: [
+          _progress(id: 'calm', spent: 100),
+          _progress(id: 'same2', spent: 200),
+          _progress(id: 'over', spent: 1001),
+          _progress(id: 'total', spent: 5000, categoryId: null),
+          _progress(id: 'same1', spent: 200),
+          _progress(id: 'ahead', spent: 900),
+        ],
+      );
+      expect(
+        [
+          for (final budget in overview.byRisk(DateTime(2026, 12, 10)))
+            budget.budgetId,
+        ],
+        ['over', 'ahead', 'same1', 'same2', 'calm'],
+      );
     });
   });
 

@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
@@ -18,6 +19,7 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/category_picker.dart';
+import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// The label of [frequency].
@@ -41,26 +43,24 @@ class ProvisionPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provisions = ref.watch(provisionsProvider).value;
-    final provision = provisionId == null
-        ? null
-        : provisions?.where((p) => p.id == provisionId).firstOrNull;
-    if (provisionId != null && provision == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (provisionId == null) {
+      return _ProvisionForm(
+        currency: provisions?.firstOrNull?.amount.currency ?? Currency.eur,
+      );
     }
-    final currency =
-        provision?.amount.currency ??
-        provisions?.firstOrNull?.amount.currency ??
-        Currency.eur;
-    return _ProvisionForm(
-      key: ValueKey(provision?.id),
-      provision: provision,
-      currency: currency,
+    return EditedItem(
+      loaded: provisions != null,
+      item: provisions?.where((p) => p.id == provisionId).firstOrNull,
+      builder: (context, provision) => _ProvisionForm(
+        provision: provision,
+        currency: provision.amount.currency,
+      ),
     );
   }
 }
 
 class _ProvisionForm extends ConsumerStatefulWidget {
-  const new({required this.provision, required this.currency, super.key});
+  const new({required this.currency, this.provision});
 
   final Provision? provision;
   final Currency currency;
@@ -122,10 +122,10 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
       _anchor = DueDate.of(picked.bookedAt);
       _setAmount(-picked.amount);
       if (_name.text.trim().isEmpty) {
-        final label = (picked.counterparty ?? picked.rawLabel).trim();
-        _name.text = label.length > provisionNameMaxLength
-            ? label.substring(0, provisionNameMaxLength)
-            : label;
+        final name = picked.title;
+        _name.text = name.length > provisionNameMaxLength
+            ? name.substring(0, provisionNameMaxLength)
+            : name;
       }
       if (category != null && category.systemKind == null) {
         _categoryId = category.id;
@@ -208,12 +208,6 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
     final signature = widget.provision?.signature;
     final anchor = _anchor;
 
-    ref.listen(provisionsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
-
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.provisionTitle),
@@ -236,8 +230,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
               leading: const Icon(Icons.receipt_long_outlined),
               title: Text(
                 source != null
-                    ? '${source.counterparty ?? source.rawLabel} · '
-                          '${l10n.formatMoney(source.amount)}'
+                    ? '${source.title} · ${l10n.formatMoney(source.amount)}'
                     : signature ?? l10n.provisionSourceNone,
               ),
               subtitle: Text(
@@ -264,6 +257,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<ProvisionFrequency>(
+              isExpanded: true,
               initialValue: _frequency,
               decoration: InputDecoration(labelText: l10n.provisionFrequency),
               items: [

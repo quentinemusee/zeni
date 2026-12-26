@@ -1,23 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/features/accounts/domain/entities/account.dart';
+import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/month_bars.dart';
+import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
-import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
-import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
+import 'package:zeni/features/home/presentation/upcoming.dart';
+import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
-import 'package:zeni/features/transactions/presentation/category_labels.dart';
-import 'package:zeni/features/transactions/presentation/transaction_sheet.dart';
+import 'package:zeni/features/transactions/presentation/transaction_filters.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
+import 'package:zeni/features/transactions/presentation/transactions_sliver.dart';
 
-/// The transactions of every visible account, by day.
+/// The transactions of every account together: search, months, then the
+/// list, newest first.
 class TransactionsPage extends ConsumerStatefulWidget {
+  /// Creates the page.
   const new({super.key});
 
   @override
@@ -25,374 +32,434 @@ class TransactionsPage extends ConsumerStatefulWidget {
 }
 
 class _TransactionsPageState extends ConsumerState<TransactionsPage> {
+  /// About where the list starts, under what filters it.
+  static const _listTop = 240.0;
+
+  final _scroll = ScrollController();
+
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => ref.read(transactionsControllerProvider.notifier).refresh(),
-    );
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final controller = ref.read(transactionsControllerProvider.notifier);
-    final busy = ref.watch(transactionsControllerProvider).isLoading;
-    final loaded = ref.watch(transactionsProvider).hasValue;
-    final days = ref.watch(transactionDaysProvider);
-    final filter = ref.watch(transactionFilterStateProvider);
-    final toSortOnly = ref.watch(toSortOnlyProvider);
-    final toSort = ref.watch(toSortInViewCountProvider);
-    final accounts = _syncedAccounts(ref.watch(accountsProvider).value);
-    final empty = (ref.watch(transactionsProvider).value ?? []).isEmpty;
-
-    ref.listen(transactionsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
+    // Another list starts from its top, but what the user is touching stays
+    // under their finger.
+    ref.listen(transactionFilterStateProvider, (previous, next) {
+      if (!_scroll.hasClients) return;
+      if (_scroll.offset > _listTop || previous?.text != next.text) {
+        _scroll.jumpTo(0);
       }
     });
+    final loaded = ref.watch(transactionsProvider).hasValue;
+    final none = ref.watch(transactionsProvider).value?.isEmpty ?? true;
+    final shown = ref.watch(transactionsInViewProvider);
+    final filter = ref.watch(transactionFilterStateProvider);
+    final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final toSort = ref.watch(transactionsToSortProvider).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.transactionsTitle),
-        actions: [
-          IconButton(
-            tooltip: l10n.categoriesTitle,
-            icon: const Icon(Icons.category_outlined),
-            onPressed: () => const CategoriesRoute().go(context),
-          ),
-          IconButton(
-            tooltip: l10n.rulesTitle,
-            icon: const Icon(Icons.rule),
-            onPressed: () => const RulesRoute().go(context),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(168),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Column(
-              children: [
-                TextField(
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: l10n.transactionsSearch,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
+      body: SafeArea(
+        bottom: false,
+        child: BankSyncRefreshIndicator(
+          onRefresh: ref.read(appSyncProvider.notifier).syncBanks,
+          child: CustomScrollView(
+            key: const PageStorageKey('transactions'),
+            controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                toolbarHeight: 72,
+                titleSpacing: 16,
+                title: const _SearchField(),
+                bottom: busy
+                    ? const PreferredSize(
+                        preferredSize: Size.fromHeight(4),
+                        child: LinearProgressIndicator(),
+                      )
+                    : null,
+              ),
+              if (!loaded)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (none)
+                SliverToBoxAdapter(
+                  child: EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: l10n.transactionsEmpty,
                   ),
-                  onChanged: (value) => ref
-                      .read(transactionFilterStateProvider.notifier)
-                      .set(filter.copyWith(period: null, query: value)),
-                ),
-                const _PeriodBar(),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      FilterChip(
-                        label: Text(
-                          '${l10n.transactionsToSortFilter} '
-                          '($toSort)',
-                        ),
-                        selected: toSortOnly,
-                        onSelected: (_) =>
-                            ref.read(toSortOnlyProvider.notifier).toggle(),
-                      ),
-                      const SizedBox(width: 8),
-                      ActionChip(
-                        avatar: const Icon(Icons.account_balance_outlined),
-                        label: Text(
-                          _accountsLabel(l10n, filter.accountIds, accounts),
-                        ),
-                        onPressed: () => showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          showDragHandle: true,
-                          builder: (_) => const _AccountPicker(),
-                        ),
-                      ),
-                    ],
+                )
+              else ...[
+                const SliverToBoxAdapter(child: _QueryChips()),
+                const SliverToBoxAdapter(child: _FilterChips()),
+                const SliverToBoxAdapter(child: _Months()),
+                const SliverToBoxAdapter(child: _PeriodHeader()),
+                if (filter.choice == TransactionChoice.toSort && toSort > 0)
+                  SliverToBoxAdapter(child: _QuickSortCard(count: toSort)),
+                if (!filter.looksEverywhere &&
+                    filter.accountIds.isEmpty &&
+                    filter.offset == 0)
+                  SliverToBoxAdapter(
+                    child: UpcomingSection(
+                      incoming: switch (filter.choice) {
+                        TransactionChoice.income => true,
+                        TransactionChoice.spending => false,
+                        _ => null,
+                      },
+                    ),
                   ),
-                ),
+                if (shown.isEmpty)
+                  SliverToBoxAdapter(
+                    child:
+                        filter.choice == TransactionChoice.toSort && toSort == 0
+                        ? EmptyState(
+                            icon: Icons.done_all,
+                            title: l10n.sortNothing,
+                          )
+                        : EmptyState(
+                            icon: Icons.search_off,
+                            title: l10n.transactionsNoMatch,
+                          ),
+                  )
+                else
+                  TransactionsSliver(transactions: shown),
+                const SliverToBoxAdapter(child: SizedBox(height: 32)),
               ],
-            ),
+            ],
           ),
         ),
       ),
-      body: BankSyncRefreshIndicator(
-        onRefresh: controller.sync,
-        child: Stack(
-          children: [
-            if (!loaded)
-              const Center(child: CircularProgressIndicator())
-            else if (days.isEmpty)
-              ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      empty ? l10n.transactionsEmpty : l10n.transactionsNoMatch,
-                      textAlign: TextAlign.center,
+    );
+  }
+}
+
+enum _MenuEntry { categories, rules }
+
+class _SearchField extends ConsumerStatefulWidget {
+  const new();
+
+  @override
+  ConsumerState<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends ConsumerState<_SearchField> {
+  late final _text = TextEditingController(
+    text: ref.read(transactionFilterStateProvider).text,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    // Another page may ask for a search, and a chip changes it.
+    ref.listen(transactionFilterStateProvider.select((filter) => filter.text), (
+      _,
+      text,
+    ) {
+      if (text != _text.text) _text.text = text;
+    });
+    final searching = ref.watch(
+      transactionFilterStateProvider.select((filter) => filter.isSearching),
+    );
+    final state = ref.read(transactionFilterStateProvider.notifier);
+    return TextField(
+      controller: _text,
+      onChanged: state.search,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: l10n.transactionsSearch,
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: searching
+            ? IconButton(
+                tooltip: l10n.transactionsSearchClear,
+                icon: const Icon(Icons.close),
+                onPressed: () => state.search(''),
+              )
+            : PopupMenuButton<_MenuEntry>(
+                onSelected: (entry) => unawaited(switch (entry) {
+                  _MenuEntry.categories => const CategoriesRoute().push<void>(
+                    context,
+                  ),
+                  _MenuEntry.rules => const RulesRoute().push<void>(context),
+                }),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _MenuEntry.categories,
+                    child: ListTile(
+                      leading: const Icon(Icons.category_outlined),
+                      title: Text(l10n.categoriesTitle),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _MenuEntry.rules,
+                    child: ListTile(
+                      leading: const Icon(Icons.rule),
+                      title: Text(l10n.rulesTitle),
                     ),
                   ),
                 ],
-              )
-            else
-              ListView.builder(
-                itemCount: days.length,
-                itemBuilder: (context, index) {
-                  final day = days[index];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                        child: Text(
-                          DateFormat.yMMMMEEEEd(l10n.localeName)
-                              .format(day.date),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ),
-                      for (final transaction in day.transactions)
-                        TransactionTile(transaction: transaction),
-                    ],
-                  );
-                },
               ),
-            if (busy) const LinearProgressIndicator(),
-          ],
-        ),
       ),
     );
   }
 }
 
-/// The accounts that have transactions: the synced ones.
-List<Account> _syncedAccounts(List<Account>? accounts) => [
-  for (final account in accounts ?? <Account>[])
-    if (!account.isManual) account,
-];
-
-String _accountsLabel(
-  AppLocalizations l10n,
-  Set<String> ids,
-  List<Account> accounts,
-) {
-  if (ids.isEmpty) return l10n.transactionsAllAccounts;
-  if (ids.length == 1) {
-    final account = accounts.where((a) => a.id == ids.first).firstOrNull;
-    if (account != null) return account.name;
-  }
-  return l10n.transactionsAccountsSelected(ids.length);
-}
-
-String _spanLabel(AppLocalizations l10n, PeriodSpan? span) => switch (span) {
-  null => l10n.transactionsPeriodAll,
-  PeriodSpan.month => l10n.transactionsPeriodMonth,
-  PeriodSpan.twoMonths => l10n.transactionsPeriodTwoMonths,
-  PeriodSpan.quarter => l10n.transactionsPeriodQuarter,
-  PeriodSpan.semester => l10n.transactionsPeriodSemester,
-  PeriodSpan.year => l10n.transactionsPeriodYear,
-};
-
-String _periodLabel(AppLocalizations l10n, TransactionPeriod? period) {
-  if (period == null) return l10n.transactionsPeriodAll;
-  String month(BudgetMonth month, {required bool withYear}) =>
-      (withYear
-              ? DateFormat.yMMMM(l10n.localeName)
-              : DateFormat.MMMM(l10n.localeName))
-          .format(month.key);
-  if (period.span == PeriodSpan.month) {
-    return month(period.first, withYear: true);
-  }
-  return l10n.transactionsPeriodRange(
-    month(period.first, withYear: period.first.year != period.last.year),
-    month(period.last, withYear: true),
-  );
-}
-
-/// The period shown, with arrows to move by whole periods and a menu to
-/// change its length.
-class _PeriodBar extends ConsumerWidget {
+/// How the app read the search; removing a chip rewrites it.
+class _QueryChips extends ConsumerWidget {
   const new();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final span = ref.watch(transactionPeriodSpanProvider);
-    final offset = ref.watch(transactionPeriodOffsetProvider);
-    final period = ref.watch(shownTransactionPeriodProvider);
-    final move = ref.read(transactionPeriodOffsetProvider.notifier);
-    return Row(
-      children: [
-        IconButton(
-          tooltip: l10n.transactionsPeriodPrevious,
-          icon: const Icon(Icons.chevron_left),
-          onPressed: span == null ? null : () => move.move(-1),
-        ),
-        Expanded(
-          // A null value would read as a dismissed menu: wrap the choice.
-          child: PopupMenuButton<({PeriodSpan? span})>(
-            tooltip: l10n.transactionsPeriodSpan,
-            initialValue: (span: span),
-            onSelected: (choice) => ref
-                .read(transactionPeriodSpanProvider.notifier)
-                .set(choice.span),
-            itemBuilder: (context) => [
-              for (final choice in <PeriodSpan?>[...PeriodSpan.values, null])
-                PopupMenuItem(
-                  value: (span: choice),
-                  child: Text(_spanLabel(l10n, choice)),
-                ),
-            ],
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    _periodLabel(l10n, period),
-                    style: Theme.of(context).textTheme.titleSmall,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(Icons.arrow_drop_down),
-              ],
-            ),
-          ),
-        ),
-        if (offset != 0)
-          IconButton(
-            tooltip: l10n.transactionsPeriodCurrent,
-            icon: const Icon(Icons.today),
-            onPressed: move.reset,
-          ),
-        IconButton(
-          tooltip: l10n.transactionsPeriodNext,
-          icon: const Icon(Icons.chevron_right),
-          onPressed: span == null || offset >= 0 ? null : () => move.move(1),
-        ),
-      ],
-    );
-  }
-}
-
-/// Chooses the accounts shown, one by one or a whole bank at once.
-class _AccountPicker extends ConsumerWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final accounts = _syncedAccounts(ref.watch(accountsProvider).value);
-    final filter = ref.watch(transactionFilterStateProvider);
-    final all = {for (final account in accounts) account.id};
-    // No choice means every account.
-    final chosen = filter.accountIds.isEmpty ? all : filter.accountIds;
-    void choose(Set<String> ids) => ref
-        .read(transactionFilterStateProvider.notifier)
-        .set(
-          filter.copyWith(
-            period: null,
-            accountIds: ids.isEmpty || ids.containsAll(all) ? {} : ids,
-          ),
-        );
-    final banks = <String, List<Account>>{};
-    for (final account in accounts) {
-      banks
-          .putIfAbsent(
-            account.institutionName ?? l10n.transactionsAccountsOtherBank,
-            () => [],
-          )
-          .add(account);
-    }
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
+    final query = ref.watch(transactionQueryProvider);
+    if (query.parts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Wrap(
+        spacing: 8,
         children: [
-          ListTile(
-            title: Text(
-              l10n.transactionsAccountsTitle,
-              style: Theme.of(context).textTheme.titleMedium,
+          for (final part in query.parts)
+            InputChip(
+              label: Text(queryPartLabel(context, part)),
+              onDeleted: () => ref
+                  .read(transactionFilterStateProvider.notifier)
+                  .search(query.without(part)),
             ),
-            trailing: TextButton(
-              onPressed: filter.accountIds.isEmpty ? null : () => choose({}),
-              child: Text(l10n.transactionsAllAccounts),
-            ),
-          ),
-          for (final MapEntry(key: bank, value: members) in banks.entries) ...[
-            CheckboxListTile(
-              tristate: true,
-              title: Text(bank, style: Theme.of(context).textTheme.titleSmall),
-              value: members.every((a) => chosen.contains(a.id))
-                  ? true
-                  : members.any((a) => chosen.contains(a.id))
-                  ? null
-                  : false,
-              onChanged: (_) {
-                final ids = {for (final account in members) account.id};
-                choose(
-                  chosen.containsAll(ids)
-                      ? chosen.difference(ids)
-                      : chosen.union(ids),
-                );
-              },
-            ),
-            for (final account in members)
-              CheckboxListTile(
-                contentPadding: const EdgeInsets.only(left: 40, right: 16),
-                title: Text(account.name),
-                value: chosen.contains(account.id),
-                onChanged: (selected) => choose(
-                  selected ?? false
-                      ? chosen.union({account.id})
-                      : chosen.difference({account.id}),
-                ),
-              ),
-          ],
         ],
       ),
     );
   }
 }
 
-/// One transaction of the list.
-class TransactionTile extends ConsumerWidget {
-  /// Creates the tile.
-  const new({required this.transaction, super.key});
+class _FilterChips extends ConsumerWidget {
+  const new();
 
-  /// The transaction.
-  final AccountTransaction transaction;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final filter = ref.watch(transactionFilterStateProvider);
+    final state = ref.read(transactionFilterStateProvider.notifier);
+    final accounts = ref.watch(accountsWithOperationsProvider);
+    final toSort = ref.watch(transactionsToSortProvider).length;
+    Widget choice(TransactionChoice choice, String label) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        label: Text(label),
+        selected: filter.choice == choice,
+        onSelected: (_) => state.choose(choice),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          if (accounts.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(accountsLabel(l10n, filter.accountIds, accounts)),
+                    const Icon(Icons.arrow_drop_down, size: 20),
+                  ],
+                ),
+                selected: filter.accountIds.isNotEmpty,
+                showCheckmark: false,
+                onSelected: (_) => unawaited(
+                  showSheet<void>(
+                    context,
+                    builder: (_) => const AccountPicker(),
+                  ),
+                ),
+              ),
+            ),
+          if (toSort > 0 || filter.choice == TransactionChoice.toSort)
+            choice(
+              TransactionChoice.toSort,
+              '${l10n.transactionsToSortFilter} ($toSort)',
+            ),
+          choice(TransactionChoice.spending, l10n.flowSpending),
+          choice(TransactionChoice.income, l10n.flowIncome),
+        ],
+      ),
+    );
+  }
+}
+
+/// The months of what is shown: compares them, and chooses one.
+class _Months extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final months = ref.watch(transactionMonthsProvider);
+    if (months.length < 2) return const SizedBox(height: 8);
+    final l10n = context.l10n;
+    final filter = ref.watch(transactionFilterStateProvider);
+    final period = ref.watch(shownTransactionPeriodProvider);
+    final today = ref.watch(clockProvider);
+    final spent = months.fold(0, (sum, m) => sum + m.flow.outgoing.cents);
+    final earned = months.fold(0, (sum, m) => sum + m.flow.incoming.cents);
+    // A search for a salary compares what came in.
+    final income =
+        filter.choice == TransactionChoice.income ||
+        (filter.isSearching && earned > spent);
+    Money amount(MonthFlow month) =>
+        income ? month.flow.incoming : month.flow.outgoing;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: MonthBars(
+        months: [
+          for (final month in months)
+            MonthBar(
+              label: l10n.formatShortMonth(month.month.key),
+              value: amount(month).cents,
+              semanticLabel: income
+                  ? '${l10n.formatMonth(month.month.key, today).capitalized}, '
+                        '${l10n.flowIn} ${context.money(amount(month))}'
+                  : l10n.transactionsMonthSpent(
+                      l10n.formatMonth(month.month.key, today).capitalized,
+                      context.money(amount(month)),
+                    ),
+              selected: period?.contains(month.month) ?? filter.span == null,
+            ),
+        ],
+        onTap: (index) => ref
+            .read(transactionFilterStateProvider.notifier)
+            .showMonth(months[index].month),
+      ),
+    );
+  }
+}
+
+/// The period shown, with arrows to move by whole periods and a menu to
+/// change its length, and what moved during it.
+class _PeriodHeader extends ConsumerWidget {
+  const new();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final category = ref.watch(
-      categoriesByIdProvider.select((map) => map[transaction.categoryId]),
+    final filter = ref.watch(transactionFilterStateProvider);
+    final period = ref.watch(shownTransactionPeriodProvider);
+    final shown = ref.watch(transactionsInViewProvider);
+    final flow = MoneyFlow.of(shown);
+    final state = ref.read(transactionFilterStateProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                // A null value would read as a dismissed menu: wrap the
+                // choice.
+                child: PopupMenuButton<({PeriodSpan? span})>(
+                  tooltip: l10n.transactionsPeriodSpan,
+                  initialValue: (span: filter.span),
+                  onSelected: (choice) => state.showSpan(choice.span),
+                  itemBuilder: (context) => [
+                    for (final choice in <PeriodSpan?>[
+                      ...PeriodSpan.values,
+                      null,
+                    ])
+                      PopupMenuItem(
+                        value: (span: choice),
+                        child: Text(spanLabel(l10n, choice)),
+                      ),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            periodLabel(l10n, period, ref.watch(clockProvider)),
+                            style: theme.textTheme.titleLarge,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const Icon(Icons.arrow_drop_down),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (filter.span != null) ...[
+                IconButton(
+                  tooltip: l10n.transactionsPeriodPrevious,
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: () => state.move(-1),
+                ),
+                IconButton(
+                  tooltip: l10n.transactionsPeriodNext,
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: filter.offset >= 0 ? null : () => state.move(1),
+                ),
+              ],
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FlowTotals(incoming: flow.incoming, outgoing: flow.outgoing),
+                Text(
+                  l10n.transactionsCount(shown.length),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
-    final subtitle = [
-      if (transaction.isSplit)
-        l10n.transactionSplitBadge
-      else if (category != null)
-        categoryName(l10n, category),
-      if (transaction.isPending) l10n.transactionPending,
-    ].join(' · ');
-    return ListTile(
-      leading: CategoryAvatar(category: transaction.isSplit ? null : category),
-      title: Text(
-        transaction.rawLabel,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+  }
+}
+
+/// The way to sort them all in a few taps.
+class _QuickSortCard extends StatelessWidget {
+  const new({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      color: scheme.primaryContainer,
+      child: ListTile(
+        iconColor: scheme.onPrimaryContainer,
+        textColor: scheme.onPrimaryContainer,
+        leading: const Icon(Icons.bolt),
+        title: Text(l10n.sortTitle),
+        subtitle: Text(l10n.todoSortHint),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => unawaited(const QuickSortRoute().push<void>(context)),
       ),
-      subtitle: Text(subtitle),
-      trailing: Text(
-        l10n.formatMoney(transaction.amount),
-        style: theme.textTheme.bodyLarge?.copyWith(
-          color: transaction.amount.isNegative ? null : Colors.green.shade700,
-          fontStyle: transaction.isPending ? FontStyle.italic : null,
-        ),
-      ),
-      onTap: () => showTransactionSheet(context, transaction.id),
     );
   }
 }

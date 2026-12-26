@@ -1306,7 +1306,7 @@ packages:
     source: hosted
     version: "4.14.1"
   webview_flutter_platform_interface:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: webview_flutter_platform_interface
       sha256: "1221c1b12f5278791042f2ec2841743784cf25c5a644e23d6680e5d718824f04"
@@ -1354,7 +1354,7 @@ packages:
     source: hosted
     version: "2.2.4"
   yet_another_json_isolate:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: yet_another_json_isolate
       sha256: f0d2984665cebe98832b0a1de9ad54835f1eff12907981e944a85bde18a94d6c

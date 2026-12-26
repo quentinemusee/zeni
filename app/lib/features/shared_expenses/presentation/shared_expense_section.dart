@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
@@ -15,8 +17,10 @@ import 'package:zeni/features/sharing/presentation/space_switcher.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
+import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/category_picker.dart';
+import 'package:zeni/features/transactions/presentation/spending_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// The name of [userId] among the members of [spaceId], "You" for the user.
@@ -32,31 +36,23 @@ String memberName(
       l10n.requestFormerMember;
 }
 
-/// Asks the user to confirm [message] with the [action] button.
-Future<bool> confirmAction(
-  BuildContext context,
-  String message,
-  String action,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+/// The category of a shared [transaction] in its group; the user may see
+/// another one in their own space. For the `build` of a widget.
+Category? groupCategory(WidgetRef ref, AccountTransaction transaction) {
+  final spaceId = transaction.sharedSpaceId;
+  final categories = ref.watch(categoriesByIdProvider);
+  final parts = ref.watch(transactionPartsProvider).value?[transaction.id];
+  return categories[parts
+          ?.where((part) => categories[part.categoryId]?.spaceId == spaceId)
+          .firstOrNull
+          ?.categoryId] ??
+      (transaction.spaceId == spaceId
+          ? categories[transaction.categoryId]
+          : null);
+}
 
-/// Shares [transaction] with a group the user picks.
+/// Shares [transaction] with a group the user picks, from the sheet that
+/// shows it: its shared part then shows there.
 Future<void> shareExpense(
   BuildContext context,
   WidgetRef ref,
@@ -65,7 +61,12 @@ Future<void> shareExpense(
   final l10n = context.l10n;
   final spaces = spacesToShareWith(ref.read(spacesProvider).value ?? const []);
   if (spaces.isEmpty) {
-    showMessage(context, l10n.sharedExpenseNoSpace);
+    final add = await confirmAction(
+      context,
+      l10n.sharedExpenseNoSpace,
+      l10n.spaceAdd,
+    );
+    if (add && context.mounted) Navigator.of(context).pop<PageAction>(addSpace);
     return;
   }
   final space = spaces.length == 1
@@ -94,7 +95,7 @@ Future<void> shareExpense(
     visibleTo: spaceLabel(l10n, space),
   );
   if (draft == null) return;
-  final shared = await ref
+  await ref
       .read(sharedExpensesControllerProvider.notifier)
       .share(
         transactionId: transaction.id,
@@ -102,7 +103,6 @@ Future<void> shareExpense(
         amount: draft.amount == transaction.amount ? null : draft.amount,
         shares: draft.shares,
       );
-  if (shared && context.mounted) showMessage(context, l10n.sharedExpenseSaved);
 }
 
 /// The shared part of a transaction: its group, who paid, its category in
@@ -140,16 +140,7 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
     final space = (ref.watch(spacesProvider).value ?? const [])
         .where((s) => s.id == _spaceId)
         .firstOrNull;
-    final categories = ref.watch(categoriesByIdProvider);
-    final splits =
-        ref.watch(transactionSplitsProvider(transaction.id)).value ?? const [];
-    final categoryId =
-        splits
-            .where((s) => categories[s.categoryId]?.spaceId == _spaceId)
-            .firstOrNull
-            ?.categoryId ??
-        (transaction.spaceId == _spaceId ? transaction.categoryId : null);
-    final category = categories[categoryId];
+    final category = groupCategory(ref, transaction);
     final busy = ref.watch(sharedExpensesControllerProvider).isLoading;
     final controller = ref.read(sharedExpensesControllerProvider.notifier);
     final payer = transaction.paidBy;
@@ -172,9 +163,10 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                 [
                   if (payer != null)
                     l10n.sharedExpensePaidBy(
+                      mine ? 'from' : 'other',
                       memberName(ref, l10n, _spaceId, payer),
                     ),
-                  if (expense != null) l10n.formatMoney(expense.amount),
+                  if (expense != null) context.money(expense.amount),
                 ].join(' · '),
               ),
             ),
@@ -190,9 +182,9 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                 final picked = await pickCategory(
                   context,
                   _spaceId,
-                  selectedId: categoryId,
+                  selectedId: category?.id,
                 );
-                if (picked == null || picked == categoryId) return;
+                if (picked == null || picked == category?.id) return;
                 await controller.setCategory(transaction.id, picked);
               },
             ),
@@ -203,7 +195,7 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                 ListTile(
                   dense: true,
                   title: Text(memberName(ref, l10n, _spaceId, share.userId)),
-                  trailing: Text(l10n.formatMoney(share.amount)),
+                  trailing: Text(context.money(share.amount)),
                 ),
             if (mine && expense != null)
               OverflowBar(

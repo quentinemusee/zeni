@@ -55,20 +55,41 @@ class DriftTransactionsRepository implements TransactionsRepository {
             ..where((table) => table.transactionId.equals(transactionId))
             ..orderBy([(table) => OrderingTerm.asc(table.amountCents)]))
           .watch()
-          .map(
-            (rows) => [
-              for (final row in rows)
-                TransactionSplit(
-                  id: row.id,
-                  transactionId: row.transactionId,
-                  categoryId: row.categoryId,
-                  amount: Money(
-                    row.amountCents,
-                    Currency.fromCode(row.currency),
-                  ),
-                ),
-            ],
-          );
+          .map((rows) => [for (final row in rows) _split(row)]);
+
+  @override
+  Stream<Map<String, List<TransactionSplit>>> watchParts() {
+    final splits = _database.transactionSplitsTable;
+    final transactions = _database.transactionsTable;
+    final query =
+        _database.select(splits).join([
+            innerJoin(
+              transactions,
+              transactions.id.equalsExp(splits.transactionId),
+              useColumns: false,
+            ),
+          ])
+          ..where(
+            transactions.splitCount.isBiggerThanValue(1) |
+                transactions.sharedSpaceId.isNotNull(),
+          )
+          ..orderBy([OrderingTerm.asc(splits.amountCents)]);
+    return query.watch().map((rows) {
+      final parts = <String, List<TransactionSplit>>{};
+      for (final row in rows) {
+        final split = _split(row.readTable(splits));
+        (parts[split.transactionId] ??= []).add(split);
+      }
+      return parts;
+    });
+  }
+
+  static TransactionSplit _split(TransactionSplitRow row) => TransactionSplit(
+    id: row.id,
+    transactionId: row.transactionId,
+    categoryId: row.categoryId,
+    amount: Money(row.amountCents, Currency.fromCode(row.currency)),
+  );
 
   @override
   Stream<List<CategorizationRule>> watchRules() =>
@@ -234,7 +255,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
   ) => _write(() => _remote.split(transactionId, parts));
 
   @override
-  Future<Result<void, Failure>> createCategory({
+  Future<Result<String, Failure>> createCategory({
     required String spaceId,
     required String name,
     String? parentId,

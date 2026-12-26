@@ -15,10 +15,17 @@ extension L10nContext on BuildContext {
 /// Locale-aware formatting of domain values.
 extension L10nFormatting on AppLocalizations {
   /// Formats [money] with the currency symbol, following the current locale.
-  String formatMoney(Money money) => NumberFormat.simpleCurrency(
-    locale: localeName,
-    name: money.currency.code,
-    decimalDigits: money.currency.decimalDigits,
+  String formatMoney(Money money) => _currencyFormat(
+    localeName,
+    money.currency.code,
+    money.currency.decimalDigits,
+  ).format(money.majorUnits);
+
+  /// Formats [money] without cents.
+  String formatRoundMoney(Money money) => _currencyFormat(
+    localeName,
+    money.currency.code,
+    0,
   ).format(money.majorUnits);
 
   /// Formats a calendar [date] (day, month, year) in the local time zone.
@@ -28,6 +35,62 @@ extension L10nFormatting on AppLocalizations {
   /// Formats a day of the year ([month] and [day], every year).
   String formatDayOfYear(int month, int day) =>
       DateFormat.MMMMd(localeName).format(DateTime(2000, month, day));
+
+  /// Formats a [date] near today, without its year: `9 déc.`.
+  String formatShortDate(DateTime date) =>
+      DateFormat.MMMd(localeName).format(date);
+
+  /// Formats a [date] for the title of a day, seen from [today]: `Hier`,
+  /// `mardi 9 décembre`, with the year when it is not the current one.
+  String formatDay(DateTime date, DateTime today) =>
+      switch (_daysBetween(today, date)) {
+        0 => dayToday,
+        -1 => dayYesterday,
+        1 => dayTomorrow,
+        _ =>
+          (date.year == today.year
+                  ? DateFormat.MMMMEEEEd(localeName)
+                  : DateFormat.yMMMMEEEEd(localeName))
+              .format(date),
+      };
+
+  /// How far a due [date] is from [today]: `demain`, `dans 12 jours`, `en
+  /// retard de 2 jours`.
+  String formatDue(DateTime date, DateTime today) {
+    final days = _daysBetween(today, date);
+    if (days == 0) return dayToday;
+    if (days == 1) return dayTomorrow;
+    return days < 0 ? dueLate(-days) : dueIn(days);
+  }
+
+  /// The name of the month of [date], with its year unless it is [today]'s.
+  String formatMonth(DateTime date, DateTime today) => date.year == today.year
+      ? DateFormat.MMMM(localeName).format(date)
+      : formatMonthOfYear(date);
+
+  /// The name of the month of [date] with its year: `novembre 2026`.
+  String formatMonthOfYear(DateTime date) =>
+      DateFormat.yMMMM(localeName).format(date);
+
+  /// The short name of the month of [date]: `déc.`.
+  String formatShortMonth(DateTime date) =>
+      DateFormat.MMM(localeName).format(date);
+
+  static int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+  static final _currencyFormats = <(String, String, int), NumberFormat>{};
+
+  /// Building a format is slow; a list of transactions asks for hundreds.
+  static NumberFormat _currencyFormat(String locale, String code, int digits) =>
+      _currencyFormats[(locale, code, digits)] ??= NumberFormat.simpleCurrency(
+        locale: locale,
+        name: code,
+        decimalDigits: digits,
+      );
 
   /// The user-facing message for [failure].
   String failureMessage(Failure failure) => switch (failure) {
@@ -43,4 +106,11 @@ extension L10nFormatting on AppLocalizations {
     InvalidSplitFailure() => failureInvalidSplit,
     InvalidInputFailure() => failureInvalidInput,
   };
+}
+
+/// Text helpers for translated fragments.
+extension Capitalized on String {
+  /// This text with a capital first letter: `mardi 9` becomes `Mardi 9`.
+  String get capitalized =>
+      isEmpty ? this : this[0].toUpperCase() + substring(1);
 }

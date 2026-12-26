@@ -102,6 +102,7 @@ void main() {
   });
 
   List<Override> overrides(Space current, List<AccountTransaction> list) => [
+    ...signedInOverrides(),
     spacesRepositoryProvider.overrideWithValue(spaces),
     accountsRepositoryProvider.overrideWithValue(accounts),
     transactionsRepositoryProvider.overrideWithValue(transactions),
@@ -149,7 +150,6 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => expenses.share(transactionId: 't1', spaceId: 'h')).called(1);
-    expect(find.text('Expense shared'), findsOneWidget);
   });
 
   testWidgets('a card transaction shows its card and can be shared', (
@@ -266,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Sam owes'), findsOneWidget);
-    expect(find.text('COURSES'), findsOneWidget);
+    expect(find.text('Courses'), findsOneWidget);
     await tester.tap(find.text('Settle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settle').last);

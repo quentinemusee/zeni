@@ -94,3 +94,9 @@ bool sameSplit(Map<String, int>? a, Map<String, int>? b) {
   return a.length == b.length &&
       a.entries.every((entry) => b[entry.key] == entry.value);
 }
+
+/// The space to show among [spaces]: the one with [selectedId] if the user
+/// is still a member, else the personal one; `null` until they are synced.
+Space? shownSpace(Iterable<Space> spaces, String? selectedId) =>
+    spaces.where((space) => space.id == selectedId).firstOrNull ??
+    spaces.where((space) => space.isPersonal).firstOrNull;

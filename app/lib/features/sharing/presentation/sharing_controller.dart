@@ -1,22 +1,27 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
-import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
-import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
-import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
-import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
-import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 
 part 'sharing_controller.g.dart';
+
+/// Fetches the requests of the space shown after a change there: it may wait
+/// for the other members. A failure stays silent: the change was sent, and
+/// the next sync tells.
+void refreshRequests(Ref ref) {
+  final space = ref.read(currentSpaceProvider).value;
+  if (space == null || space.isPersonal) return;
+  unawaited(ref.read(sharingRepositoryProvider).refresh(space.id));
+}
 
 /// Changes to shared spaces; the error of the state is a [Failure].
 @riverpod
@@ -83,7 +88,7 @@ class SharingController extends _$SharingController {
       if (personal != null) {
         ref.read(selectedSpaceIdProvider.notifier).select(personal.id);
       }
-      await ref.read(accountsRepositoryProvider).refresh();
+      await refreshAll();
       return true;
     }
     return false;
@@ -171,14 +176,8 @@ class SharingController extends _$SharingController {
     return result.isOk;
   }
 
-  Future<void> refreshAll() async {
-    await ref.read(spacesRepositoryProvider).refresh();
-    await refresh();
-    await ref.read(accountsRepositoryProvider).refresh();
-    await ref.read(transactionsRepositoryProvider).refresh();
-    await ref.read(budgetsControllerProvider.notifier).refresh();
-    await ref.read(provisionsControllerProvider.notifier).refresh();
-  }
+  /// Fetches everything again: a change here shows on every screen.
+  Future<void> refreshAll() => ref.read(appSyncProvider.notifier).refresh();
 
   /// Follows the other members' changes while signed in: each change
   /// fetches the current space again.

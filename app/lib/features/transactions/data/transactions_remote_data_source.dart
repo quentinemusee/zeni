@@ -133,14 +133,14 @@ class TransactionsRemoteDataSource {
     },
   );
 
-  /// See `public.create_category`.
-  Future<void> createCategory({
+  /// See `public.create_category`; returns its id.
+  Future<String> createCategory({
     required String spaceId,
     required String name,
     String? parentId,
     String? icon,
     String? color,
-  }) => _client.rpc<void>(
+  }) => _client.rpc<String>(
     'create_category',
     params: {
       'p_space_id': spaceId,

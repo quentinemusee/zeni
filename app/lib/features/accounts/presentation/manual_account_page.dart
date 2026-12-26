@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// Creates a manual account, or edits the one with [accountId].
@@ -20,19 +20,18 @@ class ManualAccountPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(accountsProvider);
-    if (accountId != null && !accounts.hasValue) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    final account = accountId == null
-        ? null
-        : accounts.value!.where((a) => a.id == accountId).firstOrNull;
-    return _ManualAccountForm(key: ValueKey(account?.id), account: account);
+    if (accountId == null) return const _ManualAccountForm();
+    final accounts = ref.watch(accountsProvider).value;
+    return EditedItem(
+      loaded: accounts != null,
+      item: accounts?.where((a) => a.id == accountId).firstOrNull,
+      builder: (context, account) => _ManualAccountForm(account: account),
+    );
   }
 }
 
 class _ManualAccountForm extends ConsumerStatefulWidget {
-  const new({required this.account, super.key});
+  const new({this.account});
 
   final Account? account;
 
@@ -63,9 +62,8 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     super.didChangeDependencies();
     final account = widget.account;
     if (!_balanceInitialized && account != null) {
-      final separator = context.l10n.localeName.startsWith('fr') ? ',' : '.';
       _balance.text = account.balance.toInputString(
-        decimalSeparator: separator,
+        decimalSeparator: decimalSeparatorOf(context),
       );
     }
     _balanceInitialized = true;
@@ -104,12 +102,6 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     // Keeps the personal space loaded for _save.
     ref.watch(currentSpaceProvider);
     final currency = widget.account?.balance.currency ?? Currency.eur;
-
-    ref.listen(accountsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(

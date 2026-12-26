@@ -15,6 +15,9 @@ enum CategorySystemKind {
   uncategorized,
 }
 
+/// The longest name a category can have.
+const categoryNameMaxLength = 50;
+
 /// A category or subcategory of a space.
 @immutable
 final class Category {

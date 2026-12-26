@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/category_picker.dart';
+import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
@@ -24,46 +25,57 @@ class SplitPage extends ConsumerWidget {
     final transaction = (ref.watch(transactionsProvider).value ?? [])
         .where((t) => t.id == transactionId)
         .firstOrNull;
+    final splits = ref.watch(transactionSplitsProvider(transactionId)).value;
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.splitTitle)),
-      body: transaction == null
+      body: transaction == null || splits == null
           ? const Center(child: CircularProgressIndicator())
-          : SplitEditor(transaction: transaction),
+          : SplitEditor(transaction: transaction, splits: splits),
     );
   }
 }
 
 class _Part {
-  new(this.categoryId, Money amount)
-    : controller = TextEditingController(
-        text: amount.isZero
-            ? ''
-            : Money(
-                amount.cents.abs(),
-                amount.currency,
-              ).toInputString(decimalSeparator: ','),
-      );
+  new(this.categoryId, [String text = ''])
+    : controller = TextEditingController(text: text);
 
   String? categoryId;
   final TextEditingController controller;
 }
 
-/// The parts of a transaction being split.
+/// The parts of a transaction being split: only the new parts are typed,
+/// the first one keeps the rest.
 class SplitEditor extends ConsumerStatefulWidget {
   /// Creates the editor.
-  const new({required this.transaction, super.key});
+  const new({required this.transaction, this.splits = const [], super.key});
 
   /// The transaction to split.
   final AccountTransaction transaction;
+
+  /// Its parts so far, when it is already split.
+  final List<TransactionSplit> splits;
 
   @override
   ConsumerState<SplitEditor> createState() => _SplitEditorState();
 }
 
 class _SplitEditorState extends ConsumerState<SplitEditor> {
+  late final bool _again = widget.splits.length > 1;
+  late String? _restCategory = _again
+      ? widget.splits.first.categoryId
+      : widget.transaction.categoryId;
   late final List<_Part> _parts = [
-    _Part(widget.transaction.categoryId, widget.transaction.amount),
-    _Part(null, Money(0, widget.transaction.amount.currency)),
+    if (_again)
+      for (final split in widget.splits.skip(1))
+        _Part(
+          split.categoryId,
+          Money(
+            split.amount.cents.abs(),
+            split.amount.currency,
+          ).toInputString(decimalSeparator: decimalSeparatorOf(context)),
+        )
+    else
+      _Part(null),
   ];
 
   @override
@@ -77,7 +89,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
   SplitDraft get _draft {
     final total = widget.transaction.amount;
     final sign = total.isNegative ? -1 : 1;
-    return SplitDraft(total, [
+    final parts = [
       for (final part in _parts)
         SplitPart(
           categoryId: part.categoryId,
@@ -89,65 +101,107 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
             total.currency,
           ),
         ),
+    ];
+    return SplitDraft(total, [
+      SplitPart(
+        categoryId: _restCategory,
+        amount: SplitDraft(total, parts).remaining,
+      ),
+      ...parts,
     ]);
   }
+
+  Future<String?> _pick(String? selected) =>
+      pickCategory(context, widget.transaction.spaceId, selectedId: selected);
 
   Future<void> _save() async {
     final saved = await ref
         .read(transactionsControllerProvider.notifier)
         .split(widget.transaction.id, _draft);
-    if (saved && mounted) Navigator.of(context).maybePop();
+    if (saved && mounted) await Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final categories = ref.watch(categoriesByIdProvider);
     final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final total = widget.transaction.amount;
     final draft = _draft;
-
-    ref.listen(transactionsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        showFailure(context, error);
-      }
-    });
+    final rest = draft.parts.first.amount;
+    final tooMuch = !rest.isZero && rest.isNegative != total.isNegative;
+    String nameOf(String? id) => categories[id] == null
+        ? l10n.transactionCategory
+        : categoryName(l10n, categories[id]!);
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          widget.transaction.rawLabel,
-          style: Theme.of(context).textTheme.titleMedium,
+          l10n.splitOf(
+            widget.transaction.title,
+            l10n.formatMoney(Money(total.cents.abs(), total.currency)),
+          ),
+          style: theme.textTheme.titleMedium,
         ),
-        Text(l10n.formatMoney(widget.transaction.amount)),
         const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            leading: CategoryAvatar(category: categories[_restCategory]),
+            title: Text(nameOf(_restCategory)),
+            subtitle: Text(l10n.splitRest),
+            trailing: Text(
+              l10n.formatMoney(
+                Money(tooMuch ? 0 : rest.cents.abs(), total.currency),
+              ),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            onTap: () async {
+              final picked = await _pick(_restCategory);
+              if (picked != null) setState(() => _restCategory = picked);
+            },
+          ),
+        ),
         for (final (index, part) in _parts.indexed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            // Removing a part leaves the fields of the others alone.
+            key: ObjectKey(part),
+            padding: const EdgeInsets.only(top: 12),
             child: Row(
               children: [
                 Expanded(
                   flex: 3,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await pickCategory(
-                        context,
-                        widget.transaction.spaceId,
-                        selectedId: part.categoryId,
-                      );
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
+                      final picked = await _pick(part.categoryId);
                       if (picked != null) {
                         setState(() => part.categoryId = picked);
                       }
                     },
-                    icon: CategoryAvatar(
-                      category: categories[part.categoryId],
-                      radius: 12,
-                    ),
-                    label: Text(
-                      categories[part.categoryId] == null
-                          ? l10n.splitChooseCategory
-                          : categoryName(l10n, categories[part.categoryId]!),
-                      overflow: TextOverflow.ellipsis,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          CategoryAvatar(category: categories[part.categoryId]),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              nameOf(part.categoryId),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: part.categoryId == null
+                                    ? theme.colorScheme.primary
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -159,44 +213,40 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: InputDecoration(
-                      labelText: l10n.splitAmount,
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
+                    textAlign: TextAlign.end,
+                    decoration: InputDecoration(labelText: l10n.splitAmount),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
-                IconButton(
-                  tooltip: l10n.delete,
-                  onPressed: _parts.length <= 2
-                      ? null
-                      : () => setState(() {
-                          _parts.removeAt(index).controller.dispose();
-                        }),
-                  icon: const Icon(Icons.close),
-                ),
+                if (_parts.length > 1)
+                  IconButton(
+                    tooltip: l10n.delete,
+                    onPressed: () => setState(
+                      () => _parts.removeAt(index).controller.dispose(),
+                    ),
+                    icon: const Icon(Icons.close),
+                  ),
               ],
             ),
           ),
-        TextButton.icon(
-          onPressed: () => setState(
-            () => _parts.add(
-              _Part(null, Money(0, widget.transaction.amount.currency)),
-            ),
-          ),
-          icon: const Icon(Icons.add),
-          label: Text(l10n.splitAddPart),
-        ),
         const SizedBox(height: 8),
-        Text(
-          l10n.splitRemaining(
-            l10n.formatMoney(
-              Money(draft.remaining.cents.abs(), draft.remaining.currency),
-            ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _parts.add(_Part(null))),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.splitAddPart),
           ),
         ),
-        const SizedBox(height: 24),
+        if (tooMuch)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
+            child: Text(
+              l10n.splitTooMuch,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: busy || !draft.isValid ? null : _save,
           child: Text(l10n.save),

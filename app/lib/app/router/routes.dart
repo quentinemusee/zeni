@@ -1,82 +1,123 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/shell/app_shell.dart';
+import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
 import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
-import 'package:zeni/features/accounts/presentation/net_worth_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
+import 'package:zeni/features/budgets/presentation/budget_detail_page.dart';
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
+import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
+import 'package:zeni/features/home/presentation/home_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/shared_expenses/presentation/balance_page.dart';
 import 'package:zeni/features/sharing/presentation/join_page.dart';
 import 'package:zeni/features/sharing/presentation/space_page.dart';
-import 'package:zeni/features/spaces/presentation/home_page.dart';
 import 'package:zeni/features/transactions/presentation/categories_page.dart';
+import 'package:zeni/features/transactions/presentation/quick_sort_page.dart';
 import 'package:zeni/features/transactions/presentation/rules_page.dart';
 import 'package:zeni/features/transactions/presentation/split_page.dart';
 import 'package:zeni/features/transactions/presentation/transactions_page.dart';
 
 part 'routes.g.dart';
 
+/// The navigator above the tabs. What takes the whole screen (forms,
+/// settings, quick sort) shows there; the tabs keep their own navigator.
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
 @TypedGoRoute<SignInRoute>(path: '/sign-in')
 class SignInRoute extends GoRouteData with $SignInRoute {
-  const new();
+  const new({this.from});
+
+  /// The link that opened the app, to follow once signed in.
+  final String? from;
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const SignInPage();
 }
 
-@TypedGoRoute<HomeRoute>(
-  path: '/',
-  routes: [
-    TypedGoRoute<SettingsRoute>(path: 'settings'),
-    TypedGoRoute<AccountsRoute>(
-      path: 'accounts',
+/// The four tabs. `go` to a tab, `push` everything else: Back then returns
+/// to where the user was, whichever tab it was.
+@TypedStatefulShellRoute<AppShellRoute>(
+  branches: [
+    TypedStatefulShellBranch<HomeBranch>(
+      routes: [TypedGoRoute<HomeRoute>(path: '/')],
+    ),
+    TypedStatefulShellBranch<AccountsBranch>(
       routes: [
-        TypedGoRoute<InstitutionsRoute>(path: 'link'),
-        TypedGoRoute<ManualAccountRoute>(path: 'manual'),
-        TypedGoRoute<ConsentRoute>(path: 'consent'),
+        TypedGoRoute<AccountsRoute>(
+          path: '/accounts',
+          routes: [
+            TypedGoRoute<InstitutionsRoute>(path: 'link'),
+            TypedGoRoute<ManualAccountRoute>(path: 'manual'),
+            TypedGoRoute<ConsentRoute>(path: 'consent'),
+            TypedGoRoute<AccountRoute>(path: ':accountId'),
+          ],
+        ),
       ],
     ),
-    TypedGoRoute<NetWorthRoute>(path: 'net-worth'),
-    TypedGoRoute<BudgetRoute>(path: 'budget'),
-    TypedGoRoute<SavingsGoalRoute>(path: 'savings-goal'),
-    TypedGoRoute<ProjectRoute>(path: 'project'),
-    TypedGoRoute<ProvisionsRoute>(path: 'provisions'),
-    TypedGoRoute<ProvisionRoute>(path: 'provision'),
-    TypedGoRoute<SpaceRoute>(
-      path: 'space',
-      routes: [TypedGoRoute<BalanceRoute>(path: 'balance')],
-    ),
-    TypedGoRoute<TransactionsRoute>(
-      path: 'transactions',
+    TypedStatefulShellBranch<TransactionsBranch>(
       routes: [
-        TypedGoRoute<CategoriesRoute>(path: 'categories'),
-        TypedGoRoute<RulesRoute>(path: 'rules'),
-        TypedGoRoute<SplitRoute>(path: 'split/:transactionId'),
+        TypedGoRoute<TransactionsRoute>(
+          path: '/transactions',
+          routes: [
+            TypedGoRoute<QuickSortRoute>(path: 'sort'),
+            TypedGoRoute<CategoriesRoute>(path: 'categories'),
+            TypedGoRoute<RulesRoute>(path: 'rules'),
+            TypedGoRoute<SplitRoute>(path: 'split/:transactionId'),
+          ],
+        ),
+      ],
+    ),
+    TypedStatefulShellBranch<BudgetsBranch>(
+      routes: [
+        TypedGoRoute<BudgetsRoute>(
+          path: '/budgets',
+          routes: [TypedGoRoute<BudgetDetailRoute>(path: ':budgetId')],
+        ),
       ],
     ),
   ],
 )
+class AppShellRoute extends StatefulShellRouteData {
+  const new();
+
+  @override
+  Widget builder(
+    BuildContext context,
+    GoRouterState state,
+    StatefulNavigationShell navigationShell,
+  ) => AppShell(navigationShell: navigationShell);
+}
+
+class HomeBranch extends StatefulShellBranchData {
+  const new();
+}
+
+class AccountsBranch extends StatefulShellBranchData {
+  const new();
+}
+
+class TransactionsBranch extends StatefulShellBranchData {
+  const new();
+}
+
+class BudgetsBranch extends StatefulShellBranchData {
+  const new();
+}
+
 class HomeRoute extends GoRouteData with $HomeRoute {
   const new();
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const HomePage();
-}
-
-class SettingsRoute extends GoRouteData with $SettingsRoute {
-  const new();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsPage();
 }
 
 class AccountsRoute extends GoRouteData with $AccountsRoute {
@@ -87,33 +128,55 @@ class AccountsRoute extends GoRouteData with $AccountsRoute {
       const AccountsPage();
 }
 
+/// An account with its operations.
+class AccountRoute extends GoRouteData with $AccountRoute {
+  const new({required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AccountPage(accountId: accountId);
+}
+
+/// The same page above one that hides the tabs.
+@TypedGoRoute<AccountAboveRoute>(path: '/account/:accountId')
+class AccountAboveRoute extends GoRouteData with $AccountAboveRoute {
+  const new({required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AccountPage(accountId: accountId);
+}
+
+/// Opens an account above what is on the screen: Back returns there.
+///
+/// A page of a tab cannot be pushed above one that hides the tabs.
+Future<void> openAccount(BuildContext context, String accountId) {
+  final shown = GoRouter.of(context).routerDelegate.currentConfiguration;
+  return shown.matches.last is ShellRouteMatch
+      ? AccountRoute(accountId: accountId).push<void>(context)
+      : AccountAboveRoute(accountId: accountId).push<void>(context);
+}
+
 class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {
   const new();
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const InstitutionsPage();
 }
 
-/// The bank consent, started in a web view on the provider's page.
-class ConsentRoute extends GoRouteData with $ConsentRoute {
-  const new({required this.url, this.inBrowser = false});
-
-  /// The provider's consent page.
-  final String url;
-
-  /// Whether the bank page opens in the browser rather than the bank app.
-  final bool inBrowser;
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ConsentPage(url: Uri.parse(url), inBrowser: inBrowser);
-}
-
-/// Creates a manual account, or edits the one with [id].
 class ManualAccountRoute extends GoRouteData with $ManualAccountRoute {
   const new({this.id});
 
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  /// The account to edit; `null` to create one.
   final String? id;
 
   @override
@@ -121,63 +184,20 @@ class ManualAccountRoute extends GoRouteData with $ManualAccountRoute {
       ManualAccountPage(accountId: id);
 }
 
-class NetWorthRoute extends GoRouteData with $NetWorthRoute {
-  const new();
+class ConsentRoute extends GoRouteData with $ConsentRoute {
+  const new({required this.url, this.inBrowser = false});
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  /// The consent page of the bank.
+  final String url;
+
+  /// Whether it opens in the browser rather than in the app.
+  final bool inBrowser;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NetWorthPage();
-}
-
-/// Creates a budget, or edits the one with [id].
-class BudgetRoute extends GoRouteData with $BudgetRoute {
-  const new({this.id});
-
-  final String? id;
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      BudgetPage(budgetId: id);
-}
-
-/// Sets the monthly savings goal.
-class SavingsGoalRoute extends GoRouteData with $SavingsGoalRoute {
-  const new();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SavingsGoalPage();
-}
-
-/// Creates a project, or edits the one with [id].
-class ProjectRoute extends GoRouteData with $ProjectRoute {
-  const new({this.id});
-
-  final String? id;
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ProjectPage(projectId: id);
-}
-
-/// The provisions and the recurring series.
-class ProvisionsRoute extends GoRouteData with $ProvisionsRoute {
-  const new();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const ProvisionsPage();
-}
-
-/// Creates a provision, or edits the one with [id].
-class ProvisionRoute extends GoRouteData with $ProvisionRoute {
-  const new({this.id});
-
-  final String? id;
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ProvisionPage(provisionId: id);
+      ConsentPage(url: Uri.parse(url), inBrowser: inBrowser);
 }
 
 class TransactionsRoute extends GoRouteData with $TransactionsRoute {
@@ -188,8 +208,20 @@ class TransactionsRoute extends GoRouteData with $TransactionsRoute {
       const TransactionsPage();
 }
 
+class QuickSortRoute extends GoRouteData with $QuickSortRoute {
+  const new();
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const QuickSortPage();
+}
+
 class CategoriesRoute extends GoRouteData with $CategoriesRoute {
   const new();
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
@@ -199,19 +231,130 @@ class CategoriesRoute extends GoRouteData with $CategoriesRoute {
 class RulesRoute extends GoRouteData with $RulesRoute {
   const new();
 
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   @override
   Widget build(BuildContext context, GoRouterState state) => const RulesPage();
 }
 
-/// Splits a transaction into several categories.
 class SplitRoute extends GoRouteData with $SplitRoute {
   const new({required this.transactionId});
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   final String transactionId;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       SplitPage(transactionId: transactionId);
+}
+
+class BudgetsRoute extends GoRouteData with $BudgetsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BudgetsPage();
+}
+
+/// A budget with the operations it counts.
+class BudgetDetailRoute extends GoRouteData with $BudgetDetailRoute {
+  const new({required this.budgetId});
+
+  final String budgetId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BudgetDetailPage(budgetId: budgetId);
+}
+
+@TypedGoRoute<SettingsRoute>(path: '/settings')
+class SettingsRoute extends GoRouteData with $SettingsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsPage();
+}
+
+@TypedGoRoute<BudgetRoute>(path: '/budget')
+class BudgetRoute extends GoRouteData with $BudgetRoute {
+  const new({this.id});
+
+  /// The budget to edit; `null` to create one.
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BudgetPage(budgetId: id);
+}
+
+@TypedGoRoute<SavingsGoalRoute>(path: '/savings-goal')
+class SavingsGoalRoute extends GoRouteData with $SavingsGoalRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SavingsGoalPage();
+}
+
+@TypedGoRoute<ProjectRoute>(path: '/project')
+class ProjectRoute extends GoRouteData with $ProjectRoute {
+  const new({this.id});
+
+  /// The project to edit; `null` to create one.
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ProjectPage(projectId: id);
+}
+
+@TypedGoRoute<ProvisionsRoute>(path: '/provisions')
+class ProvisionsRoute extends GoRouteData with $ProvisionsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ProvisionsPage();
+}
+
+@TypedGoRoute<ProvisionRoute>(path: '/provision')
+class ProvisionRoute extends GoRouteData with $ProvisionRoute {
+  const new({this.id});
+
+  /// The provision to edit; `null` to create one.
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ProvisionPage(provisionId: id);
+}
+
+@TypedGoRoute<SpaceRoute>(
+  path: '/space',
+  routes: [TypedGoRoute<BalanceRoute>(path: 'balance')],
+)
+class SpaceRoute extends GoRouteData with $SpaceRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SpacePage();
+}
+
+class BalanceRoute extends GoRouteData with $BalanceRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BalancePage();
+}
+
+/// A page opened by a link, from a bank or from an invitation: it is already
+/// there, instead of sliding over what the user had left, and nothing of it
+/// remains below. The tabs can then come back at once.
+class _LinkPage extends NoTransitionPage<void> {
+  const new({required super.child});
 }
 
 /// The App Link the bank returns to (prod flavor).
@@ -221,13 +364,14 @@ class BankReturnRoute extends GoRouteData with $BankReturnRoute {
 
   final String? code;
 
-  /// The consent `state` echoed by the bank (shadowed in [build]).
+  /// The consent `state` echoed by the bank (shadowed in [buildPage]).
   final String? state;
   final String? error;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      BankReturnPage(code: code, state: this.state, error: error);
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    child: BankReturnPage(code: code, state: this.state, error: error),
+  );
 }
 
 /// The App Link the bank returns to (dev flavor).
@@ -237,30 +381,14 @@ class DevBankReturnRoute extends GoRouteData with $DevBankReturnRoute {
 
   final String? code;
 
-  /// The consent `state` echoed by the bank (shadowed in [build]).
+  /// The consent `state` echoed by the bank (shadowed in [buildPage]).
   final String? state;
   final String? error;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      BankReturnPage(code: code, state: this.state, error: error);
-}
-
-/// The current shared space.
-class SpaceRoute extends GoRouteData with $SpaceRoute {
-  const new();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) => const SpacePage();
-}
-
-/// Who owes whom in the current shared space.
-class BalanceRoute extends GoRouteData with $BalanceRoute {
-  const new();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const BalancePage();
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    child: BankReturnPage(code: code, state: this.state, error: error),
+  );
 }
 
 /// The App Link of an invitation (prod flavor).
@@ -272,7 +400,8 @@ class InviteRoute extends GoRouteData with $InviteRoute {
   final String? t;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => JoinPage(token: t);
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _LinkPage(child: JoinPage(token: t));
 }
 
 /// The App Link of an invitation (dev flavor).
@@ -284,5 +413,6 @@ class DevInviteRoute extends GoRouteData with $DevInviteRoute {
   final String? t;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => JoinPage(token: t);
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _LinkPage(child: JoinPage(token: t));
 }

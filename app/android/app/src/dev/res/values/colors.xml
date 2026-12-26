@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev app has its own icon color, to tell both apps apart. -->
+<resources>
+    <color name="icon_background">#8A6500</color>
+</resources>

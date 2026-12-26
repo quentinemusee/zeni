@@ -1,0 +1,945 @@
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+
+import 'fake_postgrest.dart';
+
+/// The rows of a fictional household, as the server would hold them:
+/// Camille (signed in) has two banks and shares a home space with Alex.
+///
+/// Fourteen months of transactions up to [today], the same on every run.
+/// Every name, bank reference and amount is made up.
+class DemoHousehold {
+  new({required this.today}) {
+    _spaces();
+    _accounts();
+    _categories(meSpace);
+    _categories(homeSpace);
+    _personalHistory();
+    _homeHistory();
+    _budgets();
+    _provisions();
+    _sharing();
+  }
+
+  static const me = 'user-camille';
+  static const partner = 'user-alex';
+  static const meSpace = 'space-me';
+  static const homeSpace = 'space-home';
+  static const partnerSpace = 'space-alex';
+
+  static const checking = 'acc-checking';
+  static const card = 'acc-card';
+  static const online = 'acc-online';
+  static const livret = 'acc-livret';
+  static const pea = 'acc-pea';
+  static const joint = 'acc-joint';
+  static const partnerAccount = 'acc-partner';
+
+  /// The token of the invitation to « Maison ».
+  static final String invitationToken = 'c0ffee42' * 8;
+
+  static const mainBank = 'conn-main';
+  static const onlineBank = 'conn-online';
+  static const partnerBank = 'conn-partner';
+
+  /// The server's current date.
+  final DateTime today;
+
+  final List<Row> profiles = [
+    {
+      'id': me,
+      'display_name': 'Camille Moreau',
+      'avatar_url': null,
+      'locale': null,
+    },
+  ];
+  final List<Row> spaces = [];
+  final List<Row> members = [];
+  final List<Row> accounts = [];
+  final List<Row> connections = [];
+  final List<Row> categories = [];
+  final List<Row> transactions = [];
+  final List<Row> splits = [];
+  final List<Row> rules = [];
+
+  /// `budget_id, space_id, category_id, versions`: what the limit is worth
+  /// from each month on, `valid_from, amount_cents, rollover`, oldest first;
+  /// without an amount, it ends there.
+  final List<Row> budgets = [];
+
+  /// `goal_id, space_id, kind, name, target_cents, due_on, account_id,
+  /// saved_cents`.
+  final List<Row> goals = [];
+
+  /// `provision_id, space_id, name, amount_cents, category_id, due_dates,
+  /// signature`.
+  final List<Row> provisions = [];
+  final List<Row> provisionMatches = [];
+  final List<Row> requests = [];
+  final List<Row> visibilities = [];
+  final List<Row> accountSources = [];
+  final List<Row> sharedExpenses = [];
+  final List<Row> settlements = [];
+  final List<Row> invitations = [];
+
+  /// The default category [key] of [space].
+  static String category(String space, String key) => '$space/$key';
+
+  /// `2026-12-05`.
+  static String day(DateTime date) =>
+      '${date.year}-${'${date.month}'.padLeft(2, '0')}-'
+      '${'${date.day}'.padLeft(2, '0')}';
+
+  /// The same rules as `public.normalize_label`, for the labels used here.
+  static String normalize(String label) => label
+      .toUpperCase()
+      .replaceAll(RegExp('[ÉÈÊË]'), 'E')
+      .replaceAll(RegExp('[ÀÂÄ]'), 'A')
+      .replaceAll(RegExp('[ÔÖ]'), 'O')
+      .replaceAll('Ç', 'C')
+      .replaceAll(RegExp('[^A-Z0-9&]+'), ' ')
+      .replaceAll(RegExp('(^| )[A-Z&]*[0-9][A-Z0-9&]*'), ' ')
+      .replaceAll(RegExp(' +'), ' ')
+      .trim();
+
+  void _spaces() {
+    spaces.addAll([
+      {
+        'id': meSpace,
+        'kind': 'personal',
+        'name': null,
+        'budget_month_start_day': 1,
+        'combined_view': false,
+        'shared_expense_mode': 'common_balanced',
+        'expense_split': null,
+      },
+      {
+        'id': homeSpace,
+        'kind': 'shared',
+        'name': 'Maison',
+        'budget_month_start_day': 1,
+        'combined_view': false,
+        'shared_expense_mode': 'common_balanced',
+        'expense_split': null,
+      },
+    ]);
+    members.addAll([
+      {
+        'space_id': homeSpace,
+        'user_id': me,
+        'display_name': 'Camille Moreau',
+        'avatar_url': null,
+        'role': 'owner',
+        'trust_all': false,
+        'joined_at': '2026-02-01T10:00:00Z',
+      },
+      {
+        'space_id': homeSpace,
+        'user_id': partner,
+        'display_name': 'Alex Martin',
+        'avatar_url': null,
+        'role': 'member',
+        'trust_all': false,
+        'joined_at': '2026-02-01T10:05:00Z',
+      },
+    ]);
+  }
+
+  void _accounts() {
+    final syncedAt = '${day(today)}T07:40:00Z';
+    connections.addAll([
+      {
+        'id': mainBank,
+        'institution_name': 'Banque des Alpes',
+        'institution_country': 'FR',
+        'consent_expires_at': '2027-03-08T09:00:00Z',
+        'status': 'active',
+        'last_synced_at': syncedAt,
+      },
+      {
+        'id': onlineBank,
+        'institution_name': 'Néo Banque',
+        'institution_country': 'FR',
+        'consent_expires_at':
+            '${day(today.add(const Duration(days: 5)))}T09:00:00Z',
+        'status': 'active',
+        'last_synced_at': syncedAt,
+      },
+    ]);
+    Row account(
+      String id,
+      String space,
+      String kind,
+      String name,
+      int cents, {
+      String? connection,
+      String? bank,
+      String? iban,
+      int? expected,
+      bool isCard = false,
+    }) => {
+      'id': id,
+      'owner_space_id': space,
+      'connection_id': connection,
+      'kind': kind,
+      'name': name,
+      'institution_name': bank,
+      'iban_masked': iban,
+      'currency': 'EUR',
+      'balance_cents': cents,
+      'balance_at': syncedAt,
+      'expected_balance_cents': expected,
+      'is_card': isCard,
+    };
+    accounts.addAll([
+      account(
+        checking,
+        meSpace,
+        'checking',
+        'Compte courant',
+        184632,
+        connection: mainBank,
+        bank: 'Banque des Alpes',
+        iban: 'FR76 •••• 4821',
+        expected: 178292,
+      ),
+      account(
+        card,
+        meSpace,
+        'checking',
+        'Carte Visa',
+        0,
+        connection: mainBank,
+        bank: 'Banque des Alpes',
+        isCard: true,
+      ),
+      account(
+        online,
+        meSpace,
+        'checking',
+        'Compte en ligne',
+        41218,
+        connection: onlineBank,
+        bank: 'Néo Banque',
+        iban: 'FR76 •••• 0917',
+      ),
+      account(
+        livret,
+        meSpace,
+        'savings',
+        'Livret A',
+        825000,
+        connection: onlineBank,
+        bank: 'Néo Banque',
+        iban: 'FR76 •••• 5530',
+      ),
+      account(pea, meSpace, 'investment', 'PEA', 563210, bank: 'Bourse & Co'),
+      account(
+        joint,
+        homeSpace,
+        'checking',
+        'Compte joint',
+        118734,
+        connection: mainBank,
+        bank: 'Banque des Alpes',
+        iban: 'FR76 •••• 3306',
+      ),
+      account(
+        partnerAccount,
+        partnerSpace,
+        'checking',
+        'Compte Alex',
+        93450,
+        connection: partnerBank,
+        bank: 'Caisse du Rhône',
+      ),
+    ]);
+  }
+
+  static const _defaults = <(String, String?, String, String?)>[
+    ('income', null, 'payments', 'income'),
+    ('savings', null, 'savings', 'savings'),
+    ('transfer', null, 'sync_alt', 'transfer'),
+    ('uncategorized', null, 'help_outline', 'uncategorized'),
+    ('housing', null, 'home', null),
+    ('food', null, 'restaurant', null),
+    ('transport', null, 'directions_car', null),
+    ('health', null, 'medical_services', null),
+    ('leisure', null, 'sports_esports', null),
+    ('shopping', null, 'shopping_bag', null),
+    ('finance', null, 'account_balance', null),
+    ('education', null, 'school', null),
+    ('cash', null, 'local_atm', null),
+    ('other', null, 'category', null),
+    ('rent', 'housing', 'key', null),
+    ('energy', 'housing', 'bolt', null),
+    ('internet_phone', 'housing', 'wifi', null),
+    ('home_insurance', 'housing', 'shield', null),
+    ('home_maintenance', 'housing', 'handyman', null),
+    ('groceries', 'food', 'shopping_cart', null),
+    ('restaurants', 'food', 'restaurant', null),
+    ('fuel', 'transport', 'local_gas_station', null),
+    ('tolls_parking', 'transport', 'local_parking', null),
+    ('public_transport', 'transport', 'directions_bus', null),
+    ('train_plane', 'transport', 'train', null),
+    ('vehicle_insurance', 'transport', 'shield', null),
+    ('doctor', 'health', 'local_hospital', null),
+    ('pharmacy', 'health', 'local_pharmacy', null),
+    ('outings', 'leisure', 'local_activity', null),
+    ('sport', 'leisure', 'fitness_center', null),
+    ('holidays', 'leisure', 'beach_access', null),
+    ('subscriptions', 'leisure', 'subscriptions', null),
+    ('culture', 'leisure', 'menu_book', null),
+    ('clothing', 'shopping', 'checkroom', null),
+    ('electronics', 'shopping', 'devices', null),
+    ('home_goods', 'shopping', 'chair', null),
+    ('gifts', 'shopping', 'card_giftcard', null),
+    ('bank_fees', 'finance', 'receipt_long', null),
+    ('taxes', 'finance', 'gavel', null),
+  ];
+
+  void _categories(String space) {
+    for (final (index, (key, parent, icon, system)) in _defaults.indexed) {
+      categories.add({
+        'id': category(space, key),
+        'space_id': space,
+        'parent_id': parent == null ? null : category(space, parent),
+        'name_key': key,
+        'name': null,
+        'icon': icon,
+        'color': null,
+        'system_kind': system,
+        'position': index,
+        'hidden': false,
+      });
+    }
+  }
+
+  /// Adds a transaction; [key] is its category key.
+  Row addTransaction(
+    String id,
+    String account,
+    DateTime date,
+    String label,
+    int cents,
+    String key, {
+    String? counterparty,
+    bool pending = false,
+    bool manual = false,
+    String? pairId,
+  }) {
+    final space =
+        accounts.firstWhere((row) => row['id'] == account)['owner_space_id']!
+            as String;
+    final categoryId = category(space, key);
+    final row = <String, Object?>{
+      'id': id,
+      'account_id': account,
+      'space_id': space,
+      'booked_at': day(date),
+      'amount_cents': cents,
+      'currency': 'EUR',
+      'raw_label': label,
+      'normalized_label': normalize(label),
+      'counterparty': counterparty,
+      'status': pending ? 'pending' : 'booked',
+      'transfer_pair_id': pairId,
+      'split_count': 1,
+      'category_id': categoryId,
+      'manually_categorized': manual,
+      'version': 1,
+      'shared_space_id': null,
+      'paid_by': null,
+    };
+    transactions.add(row);
+    addSplit(row, space, categoryId, cents);
+    return row;
+  }
+
+  /// Puts [cents] of the transaction [row] in [categoryId] of [space].
+  void addSplit(Row row, Object? space, Object? categoryId, int cents) =>
+      splits.add({
+        'id': 'split-${row['id']}-${splits.length}',
+        'transaction_id': row['id'],
+        'space_id': space,
+        'category_id': categoryId,
+        'amount_cents': cents,
+      });
+
+  /// Tells in the transaction [row] what its parts are, as `v_transactions`
+  /// does.
+  void countSplits(Row row) {
+    final parts = [
+      for (final split in splits)
+        if (split['transaction_id'] == row['id']) split,
+    ];
+    row['split_count'] = parts.length;
+    row['category_id'] = parts.length == 1 ? parts.single['category_id'] : null;
+  }
+
+  /// The category of [space] that goes with [categoryId] of another space.
+  String matchingCategory(String space, Object? categoryId) {
+    final match = category(space, '$categoryId'.split('/').last);
+    return categories.any((row) => row['id'] == match)
+        ? match
+        : category(space, 'uncategorized');
+  }
+
+  /// The months shown, oldest first, the current one last.
+  List<BudgetMonth> get months {
+    var month = BudgetMonth(today.year, today.month);
+    final result = [month];
+    for (var i = 0; i < 13; i++) {
+      result.insert(0, month = month.previous);
+    }
+    return result;
+  }
+
+  void _add(
+    BudgetMonth month,
+    int dayOfMonth,
+    String account,
+    String label,
+    int cents,
+    String key, {
+    String? counterparty,
+    String suffix = '',
+    bool manual = false,
+    String? pairId,
+  }) {
+    final date = DateTime(month.year, month.month, dayOfMonth);
+    if (date.isAfter(today)) return;
+    final slug = normalize(label).toLowerCase().replaceAll(' ', '-');
+    addTransaction(
+      '${day(date)}-$slug$suffix',
+      account,
+      date,
+      label,
+      cents,
+      key,
+      counterparty: counterparty,
+      manual: manual,
+      pairId: pairId,
+    );
+  }
+
+  /// A small variation of [cents], the same on every run.
+  static int _vary(int cents, int seed, [int percent = 25]) {
+    final wave = (seed * 7919 + cents * 31) % (2 * percent + 1) - percent;
+    return cents + cents * wave ~/ 100;
+  }
+
+  void _personalHistory() {
+    for (final (i, month) in months.indexed) {
+      String at(int day) =>
+          '${'$day'.padLeft(2, '0')}/${'${month.month}'.padLeft(2, '0')}';
+
+      _add(
+        month,
+        28,
+        checking,
+        'VIR SEPA ATELIER NOVELIS SALAIRE',
+        i == 7 ? 310000 : 245000,
+        'income',
+        counterparty: 'Atelier Novelis',
+      );
+      _add(
+        month,
+        5,
+        checking,
+        'PRLV SEPA REGIE DU RHONE LOYER',
+        -78000,
+        'rent',
+        counterparty: 'Régie du Rhône',
+      );
+      _add(month, 8, checking, 'PRLV SEPA EDF CLIENTS', -6490, 'energy');
+      _add(
+        month,
+        12,
+        checking,
+        'PRLV SEPA FREE MOBILE',
+        -1999,
+        'internet_phone',
+      );
+      _add(
+        month,
+        20,
+        checking,
+        'PRLV SEPA MAIF ASSURANCES',
+        -4230,
+        'home_insurance',
+      );
+      _add(
+        month,
+        1,
+        checking,
+        'CB TCL LYON ${at(1)}',
+        -6700,
+        'public_transport',
+      );
+      _add(month, 10, checking, 'PRLV SEPA SALLE DU PARC', -2990, 'sport');
+      _add(month, 17, online, 'PRLV NETFLIX COM', -1349, 'subscriptions');
+      _add(month, 21, online, 'PRLV SPOTIFY', -1112, 'subscriptions');
+
+      // The monthly transfer to the savings account, both legs.
+      final transferDay = DateTime(month.year, month.month, 2);
+      if (!transferDay.isAfter(today)) {
+        final out = '${day(transferDay)}-livret-out';
+        final into = '${day(transferDay)}-livret-in';
+        addTransaction(
+          out,
+          checking,
+          transferDay,
+          'VIR LIVRET A',
+          -20000,
+          'transfer',
+          pairId: into,
+        );
+        addTransaction(
+          into,
+          livret,
+          transferDay,
+          'VIR DE COMPTE COURANT',
+          20000,
+          'transfer',
+          pairId: out,
+        );
+      }
+
+      for (final (week, groceriesDay) in const [
+        3,
+        7,
+        11,
+        14,
+        18,
+        23,
+        27,
+      ].indexed) {
+        final seed = i * 10 + week;
+        _add(
+          month,
+          groceriesDay,
+          week.isEven ? checking : online,
+          week.isEven
+              ? 'CB CARREFOUR MARKET LYON ${at(groceriesDay)}'
+              : 'CB LIDL 1204 VILLEURBANNE ${at(groceriesDay)}',
+          -_vary(week.isEven ? 5480 : 3260, seed),
+          'groceries',
+        );
+      }
+      for (final (n, d) in const [4, 9, 13, 19, 24, 30].indexed) {
+        if (d > DateTime(month.year, month.month + 1, 0).day) continue;
+        _add(
+          month,
+          d,
+          checking,
+          'CB BOULANGERIE DES PENTES ${at(d)}',
+          -_vary(740, i * 6 + n, 40),
+          'groceries',
+        );
+      }
+      for (final (n, (d, name)) in const [
+        (6, 'LE BOUCHON DES CARNOTS'),
+        (13, 'PIZZERIA NAPOLI'),
+        (22, 'SUSHI WAKO'),
+      ].indexed) {
+        _add(
+          month,
+          d,
+          online,
+          'CB $name LYON ${at(d)}',
+          -_vary(3150, i * 3 + n),
+          'restaurants',
+        );
+      }
+      if (i.isEven) {
+        _add(
+          month,
+          15,
+          checking,
+          'CB SNCF CONNECT ${at(15)}',
+          -_vary(7400, i, 45),
+          'train_plane',
+          counterparty: 'SNCF Connect',
+        );
+      }
+      if (i % 3 == 0) {
+        _add(
+          month,
+          9,
+          checking,
+          'CB PHARMACIE BELLECOUR ${at(9)}',
+          -1860,
+          'pharmacy',
+        );
+        _add(
+          month,
+          16,
+          online,
+          'CB FNAC PART DIEU ${at(16)}',
+          -_vary(5990, i, 40),
+          'culture',
+        );
+      }
+      if (i % 4 == 1) {
+        _add(month, 12, checking, 'CB DR LEROY ${at(12)}', -3000, 'doctor');
+        _add(
+          month,
+          14,
+          checking,
+          'VIR CPAM DU RHONE',
+          2100,
+          'health',
+          counterparty: 'CPAM du Rhône',
+        );
+      }
+      if (month.month == 8) {
+        _add(
+          month,
+          4,
+          checking,
+          'CB CAMPING DES PINS ${at(4)}',
+          -42000,
+          'holidays',
+        );
+        _add(month, 11, online, 'CB SURF SCHOOL ${at(11)}', -12000, 'holidays');
+      }
+    }
+
+    // What the bank labels do not say: still to sort.
+    final month = BudgetMonth(today.year, today.month);
+    for (final (n, d) in const [2, 9, 15].indexed) {
+      _add(
+        month,
+        d,
+        checking,
+        'CB ZETTLE LE COMPTOIR',
+        -_vary(1450, n, 30),
+        'uncategorized',
+        suffix: '-$n',
+      );
+    }
+    _add(
+      month,
+      6,
+      online,
+      'CB SUMUP MARCHE ST ANTOINE',
+      -2350,
+      'uncategorized',
+    );
+    _add(
+      month,
+      8,
+      checking,
+      'VIR INST LEA BERNARD',
+      4500,
+      'uncategorized',
+      counterparty: 'Léa Bernard',
+    );
+    _add(month, 11, online, 'PRLV SEPA HELLOASSO', -2500, 'uncategorized');
+    _add(
+      month,
+      13,
+      checking,
+      'CB CARREFOUR DRIVE ECULLY',
+      -8214,
+      'uncategorized',
+    );
+    _add(month, 14, checking, 'CB DECATHLON BRON', -7499, 'uncategorized');
+
+    addTransaction(
+      'pending-fuel',
+      checking,
+      today,
+      'CB TOTALENERGIES LYON',
+      -6340,
+      'fuel',
+      pending: true,
+    );
+
+    rules.addAll([
+      {
+        'id': 'rule-1',
+        'space_id': meSpace,
+        'match_kind': 'contains',
+        'pattern': 'CARREFOUR MARKET',
+        'category_id': category(meSpace, 'groceries'),
+        'hits': 12,
+      },
+      {
+        'id': 'rule-2',
+        'space_id': meSpace,
+        'match_kind': 'exact',
+        'pattern': 'PRLV SEPA EDF CLIENTS',
+        'category_id': category(meSpace, 'energy'),
+        'hits': 3,
+      },
+    ]);
+  }
+
+  void _homeHistory() {
+    for (final (i, month) in months.indexed) {
+      if (month.compareTo(BudgetMonth(2026, 2)) < 0) continue;
+      String at(int day) =>
+          '${'$day'.padLeft(2, '0')}/${'${month.month}'.padLeft(2, '0')}';
+      _add(
+        month,
+        3,
+        joint,
+        'VIR CAMILLE MOREAU',
+        50000,
+        'income',
+        counterparty: 'Camille Moreau',
+      );
+      _add(
+        month,
+        3,
+        joint,
+        'VIR ALEX MARTIN',
+        50000,
+        'income',
+        counterparty: 'Alex Martin',
+      );
+      _add(
+        month,
+        15,
+        joint,
+        'PRLV SEPA FREE HAUT DEBIT',
+        -3499,
+        'internet_phone',
+      );
+      _add(month, 18, joint, 'PRLV SEPA VEOLIA EAU', -2780, 'housing');
+      for (final (n, d) in const [2, 9, 16, 22, 29].indexed) {
+        if (d > DateTime(month.year, month.month + 1, 0).day) continue;
+        _add(
+          month,
+          d,
+          joint,
+          'CB GRAND FRAIS LYON ${at(d)}',
+          -_vary(6120, i * 5 + n),
+          'groceries',
+        );
+      }
+      _add(
+        month,
+        20,
+        joint,
+        'CB LEROY MERLIN BRON ${at(20)}',
+        -_vary(4800, i, 60),
+        'home_maintenance',
+      );
+    }
+  }
+
+  void _budgets() {
+    final since = day(DateTime(today.year, today.month - 3));
+    Row budget(
+      String id,
+      String space,
+      String? key,
+      int cents, {
+      bool rollover = false,
+    }) => {
+      'budget_id': id,
+      'space_id': space,
+      'category_id': key == null ? null : category(space, key),
+      'versions': <Map<String, Object?>>[
+        {'valid_from': since, 'amount_cents': cents, 'rollover': rollover},
+      ],
+    };
+    budgets.addAll([
+      budget('budget-total', meSpace, null, 190000),
+      budget('budget-groceries', meSpace, 'groceries', 36000, rollover: true),
+      budget('budget-restaurants', meSpace, 'restaurants', 6000),
+      budget('budget-leisure', meSpace, 'leisure', 12000),
+      budget('budget-transport', meSpace, 'transport', 18000),
+      budget('budget-home-groceries', homeSpace, 'groceries', 30000),
+    ]);
+    goals.addAll([
+      {
+        'goal_id': 'goal-monthly',
+        'space_id': meSpace,
+        'kind': 'monthly',
+        'name': null,
+        'target_cents': 25000,
+        'due_on': null,
+        'account_id': null,
+        'saved_cents': null,
+      },
+      {
+        'goal_id': 'goal-japan',
+        'space_id': meSpace,
+        'kind': 'project',
+        'name': 'Voyage au Japon',
+        'target_cents': 350000,
+        'due_on': '2027-10-01',
+        'account_id': null,
+        'saved_cents': 124000,
+      },
+    ]);
+  }
+
+  void _provisions() {
+    Row provision(
+      String id,
+      String space,
+      String name,
+      int cents,
+      String key,
+      DateTime due, {
+      String? signature,
+    }) => {
+      'provision_id': id,
+      'space_id': space,
+      'name': name,
+      'amount_cents': cents,
+      'category_id': category(space, key),
+      'due_dates': ['2000-${day(due).substring(5)}'],
+      'signature': signature,
+    };
+    provisions.addAll([
+      provision(
+        'provision-car',
+        meSpace,
+        'Assurance auto',
+        54000,
+        'vehicle_insurance',
+        DateTime(2027, 3, 15),
+      ),
+      provision(
+        'provision-gifts',
+        meSpace,
+        'Cadeaux de Noël',
+        30000,
+        'gifts',
+        DateTime(2026, 12, 23),
+      ),
+      provision(
+        'provision-tax',
+        homeSpace,
+        'Taxe foncière',
+        96000,
+        'taxes',
+        DateTime(2027, 10, 15),
+      ),
+    ]);
+  }
+
+  void _sharing() {
+    visibilities.addAll([
+      {'account_id': online, 'space_id': homeSpace, 'level': 'balance'},
+      {'account_id': partnerAccount, 'space_id': homeSpace, 'level': 'balance'},
+    ]);
+    accountSources.add({'account_id': joint, 'owner_id': partner});
+    requests.addAll([
+      {
+        'id': 'request-budget',
+        'space_id': homeSpace,
+        'kind': 'budget',
+        'payload': <String, Object?>{
+          'category_id': category(homeSpace, 'home_maintenance'),
+          'amount_cents': 8000,
+          'currency': 'EUR',
+          'rollover': false,
+        },
+        'previous': null,
+        'status': 'pending',
+        'created_by': partner,
+        'decided_by': null,
+        'created_at':
+            '${day(today.subtract(const Duration(days: 1)))}'
+            'T18:12:00Z',
+        'space_request_votes': <Object?>[],
+      },
+      {
+        'id': 'request-provision',
+        'space_id': homeSpace,
+        'kind': 'provision',
+        'payload': <String, Object?>{
+          'name': 'Taxe foncière',
+          'amount_cents': 96000,
+          'currency': 'EUR',
+        },
+        'previous': null,
+        'status': 'applied',
+        'created_by': me,
+        'decided_by': partner,
+        'created_at': '2026-11-20T08:00:00Z',
+        'space_request_votes': <Object?>[
+          <String, Object?>{'user_id': partner, 'accepted': true},
+        ],
+      },
+    ]);
+    // Two expenses paid by Camille for the home, one by Alex.
+    final shared = [
+      for (final row in transactions)
+        if (row['account_id'] == checking &&
+            '${row['raw_label']}'.contains('CARREFOUR MARKET'))
+          row,
+    ].reversed.take(2);
+    for (final row in shared) {
+      shareExpense(row, homeSpace, me);
+    }
+    final paidByAlex = {
+      ...addTransaction(
+        'alex-ikea',
+        joint,
+        today.subtract(const Duration(days: 4)),
+        'CB IKEA LYON',
+        -12990,
+        'home_goods',
+      ),
+      'account_id': partnerAccount,
+    };
+    transactions
+      ..removeLast()
+      ..add(paidByAlex);
+    shareExpense(paidByAlex, homeSpace, partner);
+    settlements.add({
+      'id': 'settlement-1',
+      'space_id': homeSpace,
+      'from_user': partner,
+      'to_user': me,
+      'amount_cents': 4200,
+      'currency': 'EUR',
+      'transaction_id': null,
+      'created_at': '2026-11-30T19:00:00Z',
+    });
+    invitations.add({'token': invitationToken, 'space_id': homeSpace});
+  }
+
+  /// Marks [row] as an expense of [space] paid by [payer], whole or for
+  /// [part] of it, divided into equal parts. What is shared leaves the
+  /// personal space for the same category of [space].
+  void shareExpense(Row row, String space, String payer, {int? part}) {
+    final total = row['amount_cents']! as int;
+    final cents = part ?? total;
+    final own = splits.firstWhere(
+      (split) => split['transaction_id'] == row['id'],
+    );
+    splits.removeWhere((split) => split['transaction_id'] == row['id']);
+    if (cents != total) {
+      addSplit(row, own['space_id'], own['category_id'], total - cents);
+    }
+    addSplit(row, space, matchingCategory(space, own['category_id']), cents);
+    countSplits(row);
+    row['manually_categorized'] = true;
+    row['shared_space_id'] = space;
+    row['paid_by'] = payer;
+    row['version'] = (row['version']! as int) + 1;
+    sharedExpenses.add({
+      'transaction_id': row['id'],
+      'space_id': space,
+      'amount_cents': cents,
+      'payer_id': payer,
+      'balanced': true,
+      'transactions': <String, Object?>{'currency': row['currency']},
+      'shared_expense_shares': equalShares(cents),
+    });
+  }
+
+  /// [cents] in two equal parts, the odd cent for Camille.
+  static List<Object?> equalShares(int cents) => <Object?>[
+    <String, Object?>{'user_id': me, 'amount_cents': cents - cents ~/ 2},
+    <String, Object?>{'user_id': partner, 'amount_cents': cents ~/ 2},
+  ];
+}

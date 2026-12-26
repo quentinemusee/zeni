@@ -1,9 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// The label of [mode].
 String expenseModeLabel(AppLocalizations l10n, SharedExpenseMode mode) =>
@@ -35,14 +42,68 @@ String splitText(
           l10n.memberPercent(names[user] ?? l10n.requestFormerMember, percent),
       ].join(', ');
 
+/// What a [request] changes, in words.
+class RequestText extends ConsumerWidget {
+  /// Creates the text.
+  const new({required this.request, super.key});
+
+  /// The request.
+  final SpaceRequest request;
+
+  /// The amount a waiting request would replace: the server only keeps it
+  /// once the request applies.
+  Money? _replaced(WidgetRef ref) {
+    if (request.status != SpaceRequestStatus.pending) return null;
+    final payload = request.payload;
+    return switch (request.kind) {
+      SpaceRequestKind.budget => switch (ref
+          .watch(currentBudgetOverviewProvider)
+          .value) {
+        final overview? when overview.spaceId == request.spaceId =>
+          overview.budgets
+              .where((b) => b.categoryId == payload['category_id'])
+              .firstOrNull
+              ?.amount,
+        _ => null,
+      },
+      SpaceRequestKind.provision =>
+        (ref.watch(provisionsProvider).value ?? const [])
+            .where((p) => p.id == payload['provision_id'])
+            .firstOrNull
+            ?.amount,
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final members =
+        ref.watch(spaceMembersProvider(request.spaceId)).value ?? const [];
+    return Text(
+      requestText(
+        context.l10n,
+        request,
+        ref.watch(categoriesByIdProvider),
+        names: {for (final m in members) m.userId: m.displayName},
+        replaced: _replaced(ref),
+        money: context.money,
+      ),
+    );
+  }
+}
+
 /// What [request] changes, in words; [categories] name the categories and
-/// [names] the members.
+/// [names] the members. A request that waits does not know yet the amount it
+/// replaces: it is [replaced]. Amounts are written by [money].
 String requestText(
   AppLocalizations l10n,
   SpaceRequest request,
   Map<String, Category> categories, {
   Map<String, String> names = const {},
+  Money? replaced,
+  String Function(Money amount)? money,
 }) {
+  final format = money ?? l10n.formatMoney;
   final payload = request.payload;
   final previous = request.previous;
   final currency = Currency.fromCode(
@@ -52,13 +113,14 @@ String requestText(
     final cents = state?['amount_cents'];
     return state == null || state['deleted'] == true || cents == null
         ? null
-        : l10n.formatMoney(Money((cents as num).toInt(), currency));
+        : format(Money((cents as num).toInt(), currency));
   }
 
   String change(String name) {
     if (request.isDeletion) return l10n.requestDelete(name);
     final after = amount(payload) ?? '';
-    final before = amount(previous);
+    final before =
+        amount(previous) ?? (replaced == null ? null : format(replaced));
     return before == null || before == after
         ? l10n.requestSet(name, after)
         : l10n.requestChange(name, before, after);

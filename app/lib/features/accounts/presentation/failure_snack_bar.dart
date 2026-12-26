@@ -12,8 +12,12 @@ void showFailure(BuildContext context, Failure failure) {
 }
 
 /// Shows a short [message] as a snack bar.
-void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
-}
+void showMessage(BuildContext context, String message) =>
+    showMessageOn(ScaffoldMessenger.of(context), message);
+
+/// Shows a short [message] on [messenger], for a widget that may be gone when
+/// there is something to tell.
+void showMessageOn(ScaffoldMessengerState messenger, String message) =>
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));

@@ -1,4 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
@@ -6,7 +8,6 @@ import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 
 part 'accounts_controller.g.dart';
 
@@ -16,16 +17,6 @@ class AccountsController extends _$AccountsController {
   @override
   FutureOr<void> build() {}
 
-  /// Refreshes the cache from the server, without calling the banks.
-  Future<void> refresh() => _run(ref.read(accountsRepositoryProvider).refresh);
-
-  /// Syncs the banks, then refreshes the cache.
-  Future<void> sync() => _run(
-    () => ref
-        .read(bankSyncsRunningProvider.notifier)
-        .track(ref.read(syncBanksProvider).call),
-  );
-
   /// Changes the kind of an account.
   Future<void> setKind(String accountId, AccountKind kind) => _run(() async {
     final repository = ref.read(accountsRepositoryProvider);
@@ -34,17 +25,24 @@ class AccountsController extends _$AccountsController {
     return await repository.refresh();
   });
 
-  /// Deletes a manual account.
-  Future<void> deleteManual(String accountId) => _run(() async {
+  /// Deletes a manual account; true when done.
+  Future<bool> deleteManual(String accountId) => _run(() async {
     final repository = ref.read(accountsRepositoryProvider);
     final deleted = await repository.deleteManualAccount(accountId);
     if (deleted case Err(:final failure)) return Err(failure);
     return await repository.refresh();
   });
 
-  /// Removes a bank connection.
-  Future<void> unlink(String connectionId) =>
-      _run(() => ref.read(unlinkBankProvider)(connectionId));
+  /// Removes a bank connection, with its accounts and their transactions;
+  /// true when done.
+  Future<bool> unlink(String connectionId) async {
+    final sync = ref.read(appSyncProvider.notifier);
+    final unlinked = await _run(
+      () => ref.read(unlinkBankProvider)(connectionId),
+    );
+    if (unlinked) await sync.refresh();
+    return unlinked;
+  }
 
   /// Creates or updates a manual account; true when saved.
   Future<bool> saveManual({
@@ -86,9 +84,12 @@ class AccountsController extends _$AccountsController {
   }
 
   Future<bool> _run(Future<Result<void, Failure>> Function() action) async {
+    final totals = ref.read(totalsRefresherProvider.notifier);
     state = const AsyncLoading();
     final result = await action();
-    if (!ref.mounted) return false;
+    // The balance of the space may have moved.
+    if (result.isOk) totals.soon();
+    if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
