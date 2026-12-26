@@ -464,11 +464,16 @@ $$;
 -- Writes the notifications a successful sync of p_connection_id gives rise
 -- to. Warnings hold no more than an error code: database logs are not a place
 -- for what users spend.
+--
+-- Budgets are computed for each member, over all their months: this may
+-- outlast the 8 seconds the API gives a statement. Nobody waits for it, and
+-- PostgREST applies the timeout set here.
 create function public.evaluate_alerts(p_connection_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
+set statement_timeout = '60s'
 as $$
 declare
   target uuid;
