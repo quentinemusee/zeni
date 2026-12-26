@@ -125,6 +125,9 @@ The migrations create the jobs (`select * from cron.job`):
      permission and at the `alerts` channel on the phone.
    - `{"sent":0,"failed":0}`: no secret, no phone, or nothing left to push.
    - `failed` above 0, or status 500: the reason is in the logs of `notify`.
+     `SERVICE_DISABLED`: enable the *Firebase Cloud Messaging API* in Google
+     Cloud. `IAM_PERMISSION_DENIED`: the role is missing. `SENDER_ID_MISMATCH`:
+     the app and the service account belong to two Firebase projects.
    - No row: the Vault secrets are missing. Status 401: the two copies of the
      cron secret differ.
 

@@ -64,7 +64,8 @@ export function parseServiceAccount(json: string): ServiceAccount {
 interface FcmErrorBody {
   error?: {
     message?: string;
-    details?: { errorCode?: string; fieldViolations?: { field?: string }[] }[];
+    status?: string;
+    details?: { errorCode?: string; reason?: string; fieldViolations?: { field?: string }[] }[];
   };
 }
 
@@ -164,8 +165,12 @@ function toFcmMessage(message: PushMessage): Record<string, unknown> {
   };
 }
 
+/** The most precise code given: the one of FCM, else those of any Google API. */
 function errorCode(body: FcmErrorBody | null): string {
-  return body?.error?.details?.find((detail) => detail.errorCode !== undefined)?.errorCode ?? "";
+  const details = body?.error?.details ?? [];
+  return details.find((detail) => detail.errorCode !== undefined)?.errorCode ??
+    details.find((detail) => detail.reason !== undefined)?.reason ??
+    body?.error?.status ?? "";
 }
 
 /**

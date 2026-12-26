@@ -93,6 +93,17 @@ function fcmError(status: number, code: string, message = "", violations?: strin
   return { status, body: { error: { code: status, message, details } } };
 }
 
+/** An error of the Google API FCM is behind, about the project or the account. */
+function googleError(status: number, code: string, reason?: string) {
+  const details = reason === undefined ? undefined : [
+    { "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason, domain: "googleapis.com" },
+  ];
+  return {
+    status,
+    body: { error: { code: status, message: "About phone-token", status: code, details } },
+  };
+}
+
 function decode(part: string): Uint8Array<ArrayBuffer> {
   const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
   return Uint8Array.from(
@@ -206,19 +217,21 @@ Deno.test("any other error keeps the phone and names no one", async () => {
       // A service account of another project must not cost every registration.
       fcmError(403, "SENDER_ID_MISMATCH", "SenderId mismatch"),
       fcmError(429, "QUOTA_EXCEEDED"),
-      { status: 404, body: { error: { message: "Project not found: phone-token" } } },
+      googleError(403, "PERMISSION_DENIED", "SERVICE_DISABLED"),
+      googleError(404, "NOT_FOUND"),
       { status: 502, body: "<html>phone-token</html>" },
     ],
   });
   const errors: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     errors.push((await assertRejects(() => sender.send(MESSAGE), Error)).message);
   }
   assertEquals(errors, [
     "FCM 400 INVALID_ARGUMENT",
     "FCM 403 SENDER_ID_MISMATCH",
     "FCM 429 QUOTA_EXCEEDED",
-    "FCM 404",
+    "FCM 403 SERVICE_DISABLED",
+    "FCM 404 NOT_FOUND",
     "FCM 502",
   ]);
 });
