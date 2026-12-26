@@ -1,4 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/money/money.dart';
+import 'package:zeni/features/accounts/domain/entities/account.dart';
+import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -7,11 +13,15 @@ import 'package:zeni/features/transactions/data/transactions_data_providers.dart
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
-import 'package:zeni/features/transactions/domain/entities/transaction_day.dart';
+import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
+import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
+import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
+import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 
 part 'transactions_providers.g.dart';
 
@@ -43,6 +53,54 @@ Stream<List<AccountTransaction>> transactions(Ref ref) {
         ],
       );
 }
+
+/// The transactions of [accountId] passing [choice], newest first.
+@riverpod
+List<AccountTransaction> accountTransactions(
+  Ref ref,
+  String accountId, {
+  TransactionChoice choice = TransactionChoice.all,
+}) => [
+  for (final transaction
+      in ref.watch(transactionsProvider).value ?? <AccountTransaction>[])
+    if (transaction.accountId == accountId &&
+        switch (choice) {
+          TransactionChoice.all => true,
+          TransactionChoice.toSort => ref.watch(isToSortProvider)(transaction),
+          // For one account, a transfer to another one is money going out.
+          TransactionChoice.spending => transaction.amount.isNegative,
+          TransactionChoice.income => !transaction.amount.isNegative,
+        })
+      transaction,
+];
+
+/// What went out of [accountId] this budget month.
+@riverpod
+Money accountSpentThisMonth(Ref ref, String accountId) {
+  final month = ref.watch(currentBudgetMonthProvider);
+  final startDay = ref.watch(currentSpaceProvider).value?.budgetMonthStartDay;
+  if (month == null || startDay == null) return const Money.eur(0);
+  return MoneyFlow.of(
+    ref
+        .watch(accountTransactionsProvider(accountId))
+        .where(
+          (transaction) =>
+              BudgetMonth.containing(
+                transaction.bookedAt,
+                startDay: startDay,
+              ) ==
+              month,
+        ),
+    transfers: true,
+  ).outgoing;
+}
+
+/// Every cached account by id, cards included.
+@riverpod
+Map<String, Account> accountsById(Ref ref) => {
+  for (final account in ref.watch(cachedAccountsProvider).value ?? <Account>[])
+    account.id: account,
+};
 
 /// The categories of the user's spaces, from the cache.
 @riverpod
@@ -76,78 +134,108 @@ Map<String, String> uncategorizedIds(Ref ref) => {
       category.spaceId: category.id,
 };
 
-/// The transactions still to sort in the period shown (whatever the accounts
-/// or the search chosen); none until that period is known.
+/// Whether each transaction is still to sort: it has the "uncategorized"
+/// category of its space.
 @riverpod
-int uncategorizedCount(Ref ref) {
-  final period = ref.watch(shownTransactionPeriodProvider);
-  if (period == null && ref.watch(transactionPeriodSpanProvider) != null) {
-    return 0;
-  }
+bool Function(AccountTransaction transaction) isToSort(Ref ref) {
   final ids = ref.watch(uncategorizedIdsProvider);
-  final transactions = ref.watch(transactionsProvider).value ?? [];
-  return transactions
-      .where(
-        (t) =>
-            t.categoryId != null &&
-            t.categoryId == ids[t.spaceId] &&
-            (period == null || period.containsDay(t.bookedAt)),
-      )
-      .length;
+  return (transaction) =>
+      transaction.categoryId != null &&
+      transaction.categoryId == ids[transaction.spaceId];
 }
 
-/// What the transaction list shows.
+/// Every transaction still to sort in the space shown, newest first.
 @riverpod
+List<AccountTransaction> transactionsToSort(Ref ref) => [
+  ...(ref.watch(transactionsProvider).value ?? const <AccountTransaction>[])
+      .where(ref.watch(isToSortProvider)),
+];
+
+/// What the list of every transaction shows; starts afresh in each space.
+@Riverpod(keepAlive: true)
 class TransactionFilterState extends _$TransactionFilterState {
+  /// The period to come back to after having looked everywhere.
+  ({PeriodSpan? span, int offset})? _before;
+
   @override
-  TransactionFilter build() => const TransactionFilter();
+  TransactionFilter build() {
+    // The accounts and the months of a space mean nothing in another one.
+    ref.watch(currentSpaceProvider.select((space) => space.value?.id));
+    _before = null;
+    return const TransactionFilter();
+  }
 
-  /// Replaces the filter.
-  // Riverpod notifiers expose their state through methods, not setters.
-  // ignore: use_setters_to_change_properties
-  void set(TransactionFilter filter) => state = filter;
-}
+  /// Shows every date when [next] starts looking everywhere, until a period
+  /// is chosen, and comes back to the period shown before when it stops.
+  void _change(TransactionFilter next) {
+    final starts = !state.looksEverywhere && next.looksEverywhere;
+    final ends = state.looksEverywhere && !next.looksEverywhere;
+    if (starts) _before = (span: state.span, offset: state.offset);
+    final before = _before;
+    state = starts
+        ? next.copyWith(span: null, offset: 0)
+        : ends && before != null
+        ? next.copyWith(span: before.span, offset: before.offset)
+        : next;
+  }
 
-/// Whether the list only shows the transactions to sort.
-@riverpod
-class ToSortOnly extends _$ToSortOnly {
-  @override
-  bool build() => false;
+  /// Searches [text]; an empty one ends the search.
+  void search(String text) =>
+      _change(state.copyWith(text: text, span: state.span));
 
-  /// Shows only the transactions to sort, or all of them.
-  void toggle() => state = !state;
-}
+  /// Shows what reads like [title], in every date and account.
+  void searchTitle(String title) {
+    reset();
+    search(TransactionQuery.exactly(title, today: ref.read(clockProvider)));
+  }
 
-/// The span of the period shown; `null` shows every date.
-@riverpod
-class TransactionPeriodSpan extends _$TransactionPeriodSpan {
-  @override
-  PeriodSpan? build() => PeriodSpan.month;
+  /// Shows only the accounts with these [ids], every account when empty.
+  void showAccounts(Set<String> ids) =>
+      state = state.copyWith(accountIds: ids, span: state.span);
+
+  /// Shows only [choice], or everything when it is already shown.
+  void choose(TransactionChoice choice) => _change(
+    state.copyWith(
+      choice: state.choice == choice ? TransactionChoice.all : choice,
+      span: state.span,
+    ),
+  );
 
   /// Shows periods of [span] (every date when `null`), from the current one.
-  void set(PeriodSpan? span) {
-    state = span;
-    ref.read(transactionPeriodOffsetProvider.notifier).reset();
-  }
-}
-
-/// How many periods before (negative) the current one the list shows.
-@riverpod
-class TransactionPeriodOffset extends _$TransactionPeriodOffset {
-  @override
-  int build() => 0;
+  void showSpan(PeriodSpan? span) =>
+      state = state.copyWith(span: span, offset: 0);
 
   /// Moves [count] periods later (earlier when negative).
-  void move(int count) => state += count;
+  void move(int count) =>
+      state = state.copyWith(span: state.span, offset: state.offset + count);
 
-  /// Back to the current period.
-  void reset() => state = 0;
+  /// Shows [month] alone. While looking everywhere, choosing it again shows
+  /// every date.
+  void showMonth(BudgetMonth month) {
+    final current = ref.read(currentBudgetMonthProvider);
+    if (current == null) return;
+    final offset = month.monthsAfter(current);
+    final again = state.span == PeriodSpan.month && state.offset == offset;
+    state = again && state.looksEverywhere
+        ? state.copyWith(span: null, offset: 0)
+        : state.copyWith(span: PeriodSpan.month, offset: offset);
+  }
+
+  /// Shows everything again, from the current month.
+  void reset() {
+    _before = null;
+    state = const TransactionFilter();
+  }
 }
 
 /// The period shown; `null` for every date, or until the space is synced.
 @riverpod
 TransactionPeriod? shownTransactionPeriod(Ref ref) {
-  final span = ref.watch(transactionPeriodSpanProvider);
+  final (span, offset) = ref.watch(
+    transactionFilterStateProvider.select(
+      (filter) => (filter.span, filter.offset),
+    ),
+  );
   final current = ref.watch(currentBudgetMonthProvider);
   final space = ref.watch(currentSpaceProvider).value;
   if (span == null || current == null || space == null) return null;
@@ -155,43 +243,119 @@ TransactionPeriod? shownTransactionPeriod(Ref ref) {
     current,
     span,
     startDay: space.budgetMonthStartDay,
-  ).shifted(ref.watch(transactionPeriodOffsetProvider));
+  ).shifted(offset);
 }
 
-/// The transactions passing the filter and the period, newest first.
+/// The search, read.
+@riverpod
+TransactionQuery transactionQuery(Ref ref) => TransactionQuery.parse(
+  ref.watch(transactionFilterStateProvider.select((filter) => filter.text)),
+  today: ref.watch(clockProvider),
+);
+
+/// The texts the search looks into, by transaction: what the bank wrote,
+/// what the app shows, the category and the account.
+@riverpod
+Map<String, String> searchableTexts(Ref ref) {
+  final l10n = ref.watch(translationsProvider);
+  final categories = ref.watch(categoriesByIdProvider);
+  final names = {
+    for (final category in categories.values)
+      category.id: [
+        if (categories[category.parentId] case final parent?)
+          categoryName(l10n, parent),
+        categoryName(l10n, category),
+      ].join(' '),
+  };
+  final accounts = ref
+      .watch(accountsByIdProvider)
+      .map(
+        (id, account) =>
+            MapEntry(id, [?account.institutionName, account.name].join(' ')),
+      );
+  return {
+    for (final transaction
+        in ref.watch(transactionsProvider).value ?? <AccountTransaction>[])
+      transaction.id: foldText(
+        [
+          transaction.rawLabel,
+          ?transaction.counterparty,
+          transaction.title,
+          ?names[transaction.categoryId],
+          ?accounts[transaction.accountId],
+        ].join(' '),
+      ),
+  };
+}
+
+/// The transactions passing the filter, whatever their date, newest first.
+@riverpod
+List<AccountTransaction> matchingTransactions(Ref ref) {
+  final filter = ref.watch(transactionFilterStateProvider);
+  final query = ref.watch(transactionQueryProvider);
+  final isToSort = ref.watch(isToSortProvider);
+  final texts = query.isEmpty
+      ? const <String, String>{}
+      : ref.watch(searchableTextsProvider);
+  return [
+    for (final transaction
+        in ref.watch(transactionsProvider).value ?? <AccountTransaction>[])
+      if (filter.matches(
+        transaction,
+        query: query,
+        isToSort: isToSort,
+        searchable: (transaction) => texts[transaction.id] ?? '',
+      ))
+        transaction,
+  ];
+}
+
+/// The transactions shown: the matching ones of the period, newest first.
 @riverpod
 List<AccountTransaction> transactionsInView(Ref ref) {
-  final filter = ref
-      .watch(transactionFilterStateProvider)
-      .copyWith(period: ref.watch(shownTransactionPeriodProvider));
-  final transactions = ref.watch(transactionsProvider).value ?? [];
-  return transactions.where(filter.matches).toList();
-}
-
-/// The transactions still to sort among the ones in view.
-@riverpod
-int toSortInViewCount(Ref ref) {
-  final ids = ref.watch(uncategorizedIdsProvider);
-  return ref
-      .watch(transactionsInViewProvider)
-      .where((t) => t.categoryId != null && t.categoryId == ids[t.spaceId])
-      .length;
-}
-
-/// The transactions in view, by day.
-@riverpod
-List<TransactionDay> transactionDays(Ref ref) {
-  final toSortOnly = ref.watch(toSortOnlyProvider);
-  final ids = ref.watch(uncategorizedIdsProvider);
-  return TransactionDay.group(
-    ref
-        .watch(transactionsInViewProvider)
-        .where(
-          (t) =>
-              !toSortOnly ||
-              (t.categoryId != null && t.categoryId == ids[t.spaceId]),
-        ),
+  final matching = ref.watch(matchingTransactionsProvider);
+  final period = ref.watch(shownTransactionPeriodProvider);
+  if (period != null) {
+    return [
+      for (final transaction in matching)
+        if (period.containsDay(transaction.bookedAt)) transaction,
+    ];
+  }
+  // A month chosen but not known yet is not every date.
+  final everyDate = ref.watch(
+    transactionFilterStateProvider.select((filter) => filter.span == null),
   );
+  return everyDate ? matching : const [];
+}
+
+/// What the matching transactions moved each budget month, oldest first.
+@riverpod
+List<MonthFlow> transactionMonths(Ref ref) {
+  final current = ref.watch(currentBudgetMonthProvider);
+  final space = ref.watch(currentSpaceProvider).value;
+  if (current == null || space == null) return const [];
+  return MonthFlow.series(
+    ref.watch(matchingTransactionsProvider),
+    last: current,
+    startDay: space.budgetMonthStartDay,
+    count: 36,
+  );
+}
+
+/// The older transactions that read like [transactionId], newest first.
+@riverpod
+List<AccountTransaction> previousTransactions(Ref ref, String transactionId) {
+  final transactions = ref.watch(transactionsProvider).value ?? [];
+  final source = transactions.where((t) => t.id == transactionId).firstOrNull;
+  if (source == null) return const [];
+  return [
+    for (final transaction in transactions)
+      if (transaction.id != source.id &&
+          transaction.title == source.title &&
+          transaction.amount.isNegative == source.amount.isNegative &&
+          !transaction.bookedAt.isAfter(source.bookedAt))
+        transaction,
+  ];
 }
 
 /// How many other transactions of the space share the label of

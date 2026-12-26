@@ -1,10 +1,11 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
-import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
+import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
+import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 part 'transactions_controller.g.dart';
@@ -14,19 +15,6 @@ part 'transactions_controller.g.dart';
 class TransactionsController extends _$TransactionsController {
   @override
   FutureOr<void> build() {}
-
-  /// Refreshes the cache from the server, without calling the banks.
-  Future<bool> refresh() =>
-      _run(ref.read(transactionsRepositoryProvider).refresh);
-
-  /// Syncs the banks, then refreshes the transactions.
-  Future<bool> sync() => _run(
-    () => ref.read(bankSyncsRunningProvider.notifier).track(() async {
-      final synced = await ref.read(syncBanksProvider)();
-      if (synced case Err(:final failure)) return Err<void, Failure>(failure);
-      return await ref.read(transactionsRepositoryProvider).refresh();
-    }),
-  );
 
   /// Puts a transaction in a category and learns its label.
   Future<bool> setCategory(
@@ -48,24 +36,28 @@ class TransactionsController extends _$TransactionsController {
   Future<bool> split(String transactionId, SplitDraft draft) =>
       _run(() => ref.read(splitTransactionProvider)(transactionId, draft));
 
-  /// Creates a category.
-  Future<bool> createCategory({
+  /// Creates a category; returns its id, or null when it failed.
+  Future<String?> createCategory({
     required String spaceId,
     required String name,
     String? parentId,
     String? icon,
     String? color,
-  }) => _run(
-    () => ref
-        .read(transactionsRepositoryProvider)
-        .createCategory(
-          spaceId: spaceId,
-          name: name,
-          parentId: parentId,
-          icon: icon,
-          color: color,
-        ),
-  );
+  }) async {
+    Result<String, Failure>? result;
+    await _run(
+      () async => result = await ref
+          .read(transactionsRepositoryProvider)
+          .createCategory(
+            spaceId: spaceId,
+            name: name,
+            parentId: parentId,
+            icon: icon,
+            color: color,
+          ),
+    );
+    return result?.valueOrNull;
+  }
 
   /// Renames a category and changes its icon and color.
   Future<bool> updateCategory(
@@ -104,20 +96,36 @@ class TransactionsController extends _$TransactionsController {
 
   /// Adds a "label contains" rule.
   Future<bool> createRule(String spaceId, String fragment, String categoryId) =>
-      _run(
-        () => ref
-            .read(transactionsRepositoryProvider)
-            .createRule(spaceId, fragment, categoryId),
+      _runRule(
+        (transactions) =>
+            transactions.createRule(spaceId, fragment, categoryId),
       );
 
   /// Deletes a rule.
   Future<bool> deleteRule(String ruleId) =>
-      _run(() => ref.read(transactionsRepositoryProvider).deleteRule(ruleId));
+      _runRule((transactions) => transactions.deleteRule(ruleId));
+
+  /// The rules of a group are a common decision.
+  Future<bool> _runRule<T>(
+    Future<Result<T, Failure>> Function(TransactionsRepository transactions)
+    action,
+  ) async {
+    final done = await _run(
+      () => action(ref.read(transactionsRepositoryProvider)),
+    );
+    if (done && ref.mounted) refreshRequests(ref);
+    return done;
+  }
 
   Future<bool> _run<T>(Future<Result<T, Failure>> Function() action) async {
+    // A last decision may arrive while the whole app closes.
+    if (!ref.mounted) return false;
+    final totals = ref.read(totalsRefresherProvider.notifier);
     state = const AsyncLoading();
     final result = await action();
-    if (!ref.mounted) return false;
+    // What a category holds moves the budgets.
+    if (result.isOk) totals.soon();
+    if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
