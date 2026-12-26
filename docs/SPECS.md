@@ -63,7 +63,7 @@ Tout réglage partagé qui demande l'accord de tous (vue combinée, répartition
 
 - Chaque membre peut **donner son autorisation pour tout** dans un espace partagé : les changements proposés par les autres membres s'appliquent alors immédiatement, sans attendre sa confirmation.
 - Si tous les membres sauf l'auteur du changement ont donné cette autorisation, le changement s'applique dès qu'il est fait.
-- Le membre est quand même prévenu par une notification (« Léa a modifié le budget Courses : 400 € → 450 € ») et peut annuler le changement depuis l'historique de l'espace.
+- Le membre est quand même prévenu par une notification (« Léa a modifié un budget ») ; il retrouve le détail (400 € → 450 €) dans l'historique de l'espace et peut y annuler le changement.
 - L'autorisation est désactivée par défaut et se retire à tout moment.
 - Elle ne couvre jamais ce qui appartient à une seule personne : la visibilité de ses comptes perso, son revenu déclaré, ses catégories personnelles. Seul leur propriétaire les change.
 
@@ -232,7 +232,7 @@ Les alertes de budget sont des seuils en pourcentage, aussi nombreux que voulu ;
 - Chaque budget (de catégorie ou total du mois) porte une liste de seuils en pourcentage, de 1 % à 999 %.
 - À la création du compte, un modèle par défaut contient deux seuils : 80 % et 100 %. Il s'applique à chaque nouveau budget et reste modifiable dans les paramètres (ajouter, retirer, changer).
 - Chaque budget peut garder le modèle ou avoir ses propres seuils.
-- Une alerte part une seule fois par seuil et par mois, au moment de la synchronisation qui fait franchir le seuil.
+- Une alerte part une seule fois par seuil et par mois, au moment de la synchronisation qui fait franchir le seuil. Si une synchronisation en franchit plusieurs, seul le plus haut est annoncé.
 - Dans un espace partagé, chaque membre choisit s'il reçoit les alertes des budgets communs.
 
 ### Autres notifications
@@ -247,7 +247,7 @@ Les alertes de budget sont des seuils en pourcentage, aussi nombreux que voulu ;
 | Grosse dépense | Transaction au-dessus d'un montant choisi | Désactivée |
 | Nouvel abonnement détecté | Un prélèvement récurrent apparaît | Activée |
 
-Envoi par Firebase Cloud Messaging, déclenché côté serveur par les Edge Functions après chaque synchronisation. Aucun montant n'apparaît sur l'écran verrouillé si l'utilisateur active l'option « Notifications discrètes ».
+Les notifications restent consultables dans l'app pendant 90 jours. Envoi par Firebase Cloud Messaging, déclenché côté serveur : après une synchronisation demandée dans l'app, dès qu'un changement partagé est proposé ou appliqué, et le matin pour les rappels et les alertes de la synchronisation de la nuit. Aucun montant n'apparaît sur l'écran verrouillé si l'utilisateur active l'option « Notifications discrètes ».
 
 ## Autres fonctionnalités et feuille de route
 
@@ -323,10 +323,12 @@ budget/
     migrations/             schéma SQL, RLS, vues, fonctions
     functions/
       _shared/bank/         BankDataProvider + EnableBankingProvider
+      _shared/notifications/ textes et envoi des notifications
       bank-link/            démarre le consentement
       bank-callback/        termine le consentement
       bank-sync/            synchro planifiée et à la demande
-      notify/               alertes et rappels
+      notify/               envoi des notifications en attente
+      delete-account/       suppression du compte
     tests/                  pgTAP (règles d'accès)
   .github/workflows/        CI
 ```
@@ -358,13 +360,16 @@ Tout est rattaché à un espace (`space`) : l'espace perso d'un utilisateur est 
 | `budgets` | id, space\_id, category\_id (null = total), amount\_cents, rollover, valid\_from, valid\_to | Historisé par période de validité |
 | `savings_goals` | id, space\_id, kind (monthly, project), target\_cents, due\_on, account\_id | Objectif d'épargne ou projet à date |
 | `provisions` | id, space\_id, name, amount\_cents, category\_id, due\_months, match\_pattern, starts\_on | Part mensuelle et réservé calculés par vue |
-| `alert_thresholds` | id, budget\_id (null = modèle par défaut de l'utilisateur), user\_id, percent | 80 et 100 créés à l'inscription |
+| `alert_thresholds` | user\_id, budget\_id (null = modèle par défaut de l'utilisateur), percents | 80 et 100 créés à l'inscription ; un budget sans ligne suit le modèle |
 | `alert_events` | budget\_id, user\_id, percent, month | Garantit une seule alerte par seuil et par mois |
 | `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Règlements entre membres |
 | `contribution_plans` | id, space\_id, mode (equal, income\_ratio, custom), shares, status | Actif quand tous l'ont accepté |
 | `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Demandes d'accord et historique des changements |
 | `change_approvals` | request\_id, user\_id, decision, via\_trust\_all | Trace qui a accepté, et comment |
-| `devices` | user\_id, fcm\_token, discreet\_notifications | Notifications |
+| `notification_settings` | user\_id, discreet, une colonne par type de notification, large\_expense\_cents | Réglages de chacun, créés à l'inscription |
+| `space_alert_mutes` | user\_id, space\_id | Membre qui ne veut pas des alertes d'un espace |
+| `notifications` | id, user\_id, space\_id, kind, payload, created\_at, read\_at, pushed\_at | Boîte de réception de l'app et file d'envoi |
+| `devices` | token, user\_id, locale | Téléphones à prévenir ; illisible depuis l'app |
 
 **Vues et fonctions SQL** : `v_budget_progress` (consommation par budget et par mois), `v_provision_status` (part mensuelle, réservé, manque), `v_space_header` (Solde, Réservé, Disponible), `v_balances_between_members` (équilibre). Toutes appliquent les règles de visibilité de l'utilisateur qui les interroge.
 
@@ -395,7 +400,7 @@ Les règles de visibilité sont appliquées par Postgres (Row Level Security) et
 
 ### Données personnelles
 
-- Suppression de compte depuis l'app : comptes, transactions, règles et connexions bancaires effacés ; consentements révoqués chez le fournisseur.
+- Suppression de compte depuis l'app : comptes, transactions, règles et connexions bancaires effacés ; consentements révoqués chez le fournisseur. La personne quitte d'abord ses espaces partagés, puis ses dépenses y disparaissent de l'historique sans changer ce que les autres membres se doivent.
 - Export de ses données (CSV) en V1.1.
 - Projet Supabase hébergé dans une région de l'Union européenne.
 
