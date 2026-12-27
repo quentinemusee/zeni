@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/lock/lock_gate.dart';
 import 'package:zeni/app/router/app_router.dart';
+import 'package:zeni/app/router/keyboard_focus.dart';
+import 'package:zeni/app/shell/action_progress.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/sync_notice.dart';
 import 'package:zeni/app/theme/app_theme.dart';
@@ -18,6 +20,8 @@ import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 
 class ZeniApp extends ConsumerWidget {
   const new({super.key});
+
+  static final _keyboardFocus = KeyboardFocus();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +42,10 @@ class ZeniApp extends ConsumerWidget {
       routerConfig: ref.watch(appRouterProvider),
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
-        final pages = SyncNotice(child: child!);
+        final pages = FocusTraversalGroup(
+          policy: _keyboardFocus,
+          child: SyncNotice(child: ActionProgress(child: child!)),
+        );
         return PhoneBars(
           child: LockGate(
             child: AmountPrivacy(

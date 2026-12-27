@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
@@ -93,7 +95,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
           balance: Money.tryParse(_balance.text, currency)!,
           institutionName: _institution.text,
         );
-    if (saved && mounted) Navigator.of(context).maybePop();
+    if (saved && mounted) closePage(context);
   }
 
   @override
@@ -163,10 +165,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
                   : null,
             ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: busy ? null : _save,
-              child: Text(l10n.save),
-            ),
+            SaveButton(onPressed: busy ? null : _save),
           ],
         ),
       ),

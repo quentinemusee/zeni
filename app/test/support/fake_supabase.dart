@@ -1363,8 +1363,12 @@ class FakeSupabase {
     }
   }
 
-  Row _request(Object? id) =>
-      data.requests.firstWhere((row) => row['id'] == id);
+  /// A request that is still [status]: nobody decides twice.
+  Row _request(Object? id, {String status = 'pending'}) =>
+      data.requests.firstWhere(
+        (row) => row['id'] == id && row['status'] == status,
+        orElse: () => throw const FakePostgrestError.forbidden(),
+      );
 
   late final Map<String, FakeFunction> _sharingFunctions = {
     'space_member_profiles': FakeFunction(
@@ -1480,7 +1484,12 @@ class FakeSupabase {
       const ['p_account_id', 'p_space_id'],
       returns: 'string',
       (p) {
-        _account(p['p_account_id'])['owner_space_id'] = p['p_space_id'];
+        final account = _account(p['p_account_id']);
+        // A common account is not shared a second time.
+        if (account['owner_space_id'] != DemoHousehold.meSpace) {
+          throw const FakePostgrestError.forbidden();
+        }
+        account['owner_space_id'] = p['p_space_id'];
         return p['p_account_id'];
       },
     ),
@@ -1536,7 +1545,8 @@ class FakeSupabase {
       return const _Nothing();
     }),
     'revert_request': FakeFunction(const ['p_request_id'], (p) {
-      _decide(_request(p['p_request_id']), 'reverted', by: DemoHousehold.me);
+      final request = _request(p['p_request_id'], status: 'applied');
+      _decide(request, 'reverted', by: DemoHousehold.me);
       return const _Nothing();
     }),
   };

@@ -131,7 +131,7 @@ class BudgetsPage extends ConsumerWidget {
   }
 
   static void _open(BuildContext context, String budgetId) =>
-      unawaited(BudgetDetailRoute(budgetId: budgetId).push<void>(context));
+      unawaited(openInTab(context, BudgetDetailRoute(budgetId: budgetId)));
 }
 
 /// The month shown, and the ones around it.

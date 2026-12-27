@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/in_front.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/pushes.dart';
-import 'package:zeni/core/ui/in_front.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';

@@ -11,6 +11,8 @@ class SignInController extends _$SignInController {
   FutureOr<void> build() {}
 
   Future<void> signIn() async {
+    // The second of two quick taps would ask for the account twice.
+    if (state.isLoading) return;
     state = const AsyncLoading();
     final result = await ref.read(authRepositoryProvider).signInWithGoogle();
     if (!ref.mounted) return;

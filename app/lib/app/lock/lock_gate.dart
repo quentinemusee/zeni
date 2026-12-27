@@ -28,11 +28,17 @@ class _LockGateState extends ConsumerState<LockGate>
   /// Whether the launch image of the phone still covers everything.
   bool _launching = true;
 
+  /// What the keys of a keyboard reach while the pages show, and while the
+  /// lock hides them.
+  final _pages = FocusScopeNode(debugLabel: 'Pages');
+  final _lock = FocusScopeNode(debugLabel: 'Lock');
+
   bool get _open => ref.read(appLockProvider).showsPages;
 
   @override
   void initState() {
     super.initState();
+    _giveKeys();
     WidgetsBinding.instance
       // Before the router does: the first one answers the back button.
       ..addObserver(this)
@@ -44,7 +50,18 @@ class _LockGateState extends ConsumerState<LockGate>
   void dispose() {
     _endLaunch();
     WidgetsBinding.instance.removeObserver(this);
+    _pages.dispose();
+    _lock.dispose();
     super.dispose();
+  }
+
+  /// Gives the keys to what is about to show. The pages find back the field or
+  /// the button that had them.
+  void _giveKeys() {
+    _pages.canRequestFocus = _open;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (_open ? _pages : _lock).requestFocus();
+    });
   }
 
   void _endLaunch() {
@@ -71,6 +88,7 @@ class _LockGateState extends ConsumerState<LockGate>
   Widget build(BuildContext context) {
     ref.listen(appLockProvider.select((lock) => lock.showsPages), (_, open) {
       unawaited(SystemNavigator.setFrameworkHandlesBack(open && _pagesGoBack));
+      _giveKeys();
     });
     final lock = ref.watch(appLockProvider);
     final open = lock.showsPages;
@@ -83,8 +101,8 @@ class _LockGateState extends ConsumerState<LockGate>
           offstage: !open,
           child: TickerMode(
             enabled: open,
-            child: ExcludeFocus(
-              excluding: !open,
+            child: FocusScope.withExternalFocusNode(
+              focusScopeNode: _pages,
               child: NotificationListener<NavigationNotification>(
                 onNotification: _onNavigation,
                 child: widget.child,
@@ -93,9 +111,12 @@ class _LockGateState extends ConsumerState<LockGate>
           ),
         ),
         if (!open)
-          Material(
-            // Nothing yet under the launch image.
-            child: lock == LockStatus.locked ? const _LockPage() : null,
+          FocusScope.withExternalFocusNode(
+            focusScopeNode: _lock,
+            child: Material(
+              // Nothing yet under the launch image.
+              child: lock == LockStatus.locked ? const _LockPage() : null,
+            ),
           ),
       ],
     );

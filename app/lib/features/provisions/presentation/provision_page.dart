@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
@@ -178,7 +180,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
         );
     if (saved && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 
@@ -195,7 +197,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
         .delete(provision.id);
     if (deleted && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 
@@ -302,10 +304,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
               onTap: space == null ? null : () => _pickCategory(space.id),
             ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: busy || anchor == null ? null : _save,
-              child: Text(l10n.save),
-            ),
+            SaveButton(onPressed: busy || anchor == null ? null : _save),
           ],
         ),
       ),

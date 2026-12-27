@@ -129,10 +129,10 @@ class QuickSort extends _$QuickSort {
   /// The likeliest categories of [group].
   List<String> suggestionsFor(LabelGroup group) => _suggest(group);
 
-  /// Puts the card shown in [categoryId].
-  void sort(String categoryId) {
-    final card = state.card;
-    if (card == null) return;
+  /// Puts [card], the one shown, in [categoryId].
+  void sort(LabelGroup card, String categoryId) {
+    // The second of two taps may come before the next card shows.
+    if (card != state.card) return;
     _send();
     final decision = (group: card, categoryId: categoryId);
     _waiting = decision;
@@ -144,10 +144,9 @@ class QuickSort extends _$QuickSort {
     );
   }
 
-  /// Leaves the card shown for another time.
-  void later() {
-    final card = state.card;
-    if (card == null) return;
+  /// Leaves [card], the one shown, for another time.
+  void later(LabelGroup card) {
+    if (card != state.card) return;
     state = state._with(
       cards: _after(card),
       later: state.later + card.count,

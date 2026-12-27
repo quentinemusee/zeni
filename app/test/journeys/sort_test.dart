@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/quick_sort_controller.dart';
 
 import '../support/demo_household.dart';
@@ -76,6 +77,27 @@ void main() {
     await zeni.wait(QuickSort.patience);
     expect(stored(zeni, 'CARREFOUR DRIVE'), {'groceries'});
   });
+
+  testWidgets(
+    'a second tap does not sort the next card, that nobody has read',
+    (tester) async {
+      final zeni = await open(tester);
+      // The suggestions stay at the same place from a card to the next.
+      final suggestion = tester.getCenter(find.byType(CategoryAvatar).first);
+      await tester.tapAt(suggestion);
+      await tester.tapAt(suggestion);
+      await zeni.turn(const Duration(milliseconds: 100));
+      await zeni.turn(const Duration(milliseconds: 100));
+      await tester.tapAt(suggestion);
+      await zeni.settle();
+      await zeni.see('3 of 8');
+      await zeni.see('Carrefour Drive Ecully');
+
+      await tester.tapAt(suggestion);
+      await zeni.settle();
+      await zeni.see('4 of 8');
+    },
+  );
 
   testWidgets('a decision taken back was never sent', (tester) async {
     final zeni = await open(tester);

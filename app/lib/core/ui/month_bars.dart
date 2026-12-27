@@ -67,52 +67,52 @@ class MonthBars extends StatelessWidget {
             button: true,
             selected: month.selected,
             label: month.semanticLabel,
-            excludeSemantics: true,
-            onTap: () => onTap(index),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => onTap(index),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 250),
-                    width: 20,
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: month.selected ? colors.jade : colors.track,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(4),
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 250),
+                      width: 20,
+                      height: height,
+                      decoration: BoxDecoration(
+                        color: month.selected ? colors.jade : colors.track,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    height: labelHeight,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
-                      color: month.selected
-                          ? theme.colorScheme.primaryContainer
-                          : null,
-                    ),
-                    child: Text(
-                      month.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      softWrap: false,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                    const SizedBox(height: 4),
+                    Container(
+                      height: labelHeight,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(),
                         color: month.selected
-                            ? theme.colorScheme.onPrimaryContainer
-                            : theme.colorScheme.onSurfaceVariant,
+                            ? theme.colorScheme.primaryContainer
+                            : null,
+                      ),
+                      child: Text(
+                        month.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        softWrap: false,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: month.selected
+                              ? theme.colorScheme.onPrimaryContainer
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
+                    const SizedBox(height: 4),
+                  ],
+                ),
               ),
             ),
           );

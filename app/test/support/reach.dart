@@ -1,4 +1,7 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +50,38 @@ Future<List<String>> outOfReach(WidgetTester tester) async {
   }
   await tester.pump();
   return hidden;
+}
+
+/// What a finger can tap on the screen, and a keyboard cannot reach; also tells
+/// when the key that moves the focus leads to nothing that shows.
+Future<List<String>> outOfKeyboardReach(WidgetTester tester) async {
+  const closing = {'Scrim', 'Dismiss', 'Dismiss menu'};
+  final missed = [
+    for (final node in tester.semantics.simulatedAccessibilityTraversal())
+      if (node.getSemanticsData() case final data
+          when data.hasAction(SemanticsAction.tap) &&
+              data.flagsCollection.isFocused == Tristate.none &&
+              // The escape key does it too.
+              !closing.contains(data.label))
+        '"${data.label}${data.tooltip}" for a keyboard',
+  ];
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await tester.pumpAndSettle();
+  return [...missed, if (!keyboardFocusShows()) 'the focus of a keyboard'];
+}
+
+/// Whether what the keys of a keyboard act on shows, at least in part.
+bool keyboardFocusShows() {
+  final focused = FocusManager.instance.primaryFocus;
+  if (focused == null || focused is FocusScopeNode) return false;
+  final target = find.byElementPredicate((it) => it == focused.context);
+  return const [
+    Alignment.center,
+    Alignment(0, -0.9),
+    Alignment(0, 0.9),
+    Alignment(-0.9, 0),
+    Alignment(0.9, 0),
+  ].any((at) => target.hitTestable(at: at).evaluate().isNotEmpty);
 }
 
 /// Letters, icons and fields.

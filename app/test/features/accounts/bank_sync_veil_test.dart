@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 
+import '../../helpers/paint.dart';
 import '../../helpers/pump_app.dart';
 
 Finder _inVeil(Type type) =>
@@ -36,6 +37,16 @@ void main() {
     expect(container.read(bankSyncsRunningProvider), 1);
     expect(_inVeil(ImageFiltered), findsOneWidget);
     expect(_inVeil(CustomPaint), findsOneWidget);
+    // Two bands of light, that every phone can show.
+    expect(
+      _inVeil(CustomPaint),
+      paints
+        ..clipPath()
+        ..rect()
+        ..clipPath()
+        ..rect(),
+    );
+    expect(_inVeil(CustomPaint), paints..everything(gradientsFillRectangles));
     // The wave keeps moving.
     await tester.pump(const Duration(milliseconds: 600));
     expect(_inVeil(CustomPaint), findsOneWidget);

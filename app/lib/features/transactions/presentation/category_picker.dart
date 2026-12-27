@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
 import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
@@ -51,7 +52,7 @@ Future<T?> showCategories<T>(
         first: first,
         trailing: trailing,
         scrollController: scrollController,
-        onPick: (id) => Navigator.of(context).pop(onPick(id)),
+        onPick: (id) => closePage(context, onPick(id)),
       ),
     ),
   ),

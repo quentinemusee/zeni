@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/ui/balance_curve.dart';
 
+import '../../helpers/paint.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
@@ -40,5 +41,25 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every phone shows what is under the curve', (tester) async {
+    await tester.pumpApp(
+      BalanceCurve(
+        cents: const [10000, 8000, 9000],
+        onRead: (_) {},
+        semanticLabel: 'Three days',
+      ),
+    );
+    expect(
+      find.byType(BalanceCurve),
+      paints
+        ..clipPath()
+        ..rect(),
+    );
+    expect(
+      find.byType(BalanceCurve),
+      paints..everything(gradientsFillRectangles),
+    );
   });
 }

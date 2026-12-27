@@ -141,18 +141,23 @@ class ZeniTester {
   }
 
   /// Waits until nothing moves and nothing is on its way any more.
-  ///
-  /// `pumpAndSettle` is not enough: closing a drift stream only completes in
-  /// a real turn of the event loop, that fake time never gives.
   Future<void> settle() async {
     var quiet = 0;
     for (var i = 0; i < 300; i++) {
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pump(const Duration(milliseconds: 100));
+      await turn(const Duration(milliseconds: 100));
       quiet = tester.binding.hasScheduledFrame ? 0 : quiet + 1;
       if (quiet == 3) return;
     }
     fail('The app is still moving after 30 seconds:\n$_shown');
+  }
+
+  /// Shows the next frame, [time] later, with what drift has answered.
+  ///
+  /// `pump` is not enough: a drift stream only answers, and closes, in a real
+  /// turn of the event loop, that fake time never gives.
+  Future<void> turn(Duration time) async {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(time);
   }
 
   /// Lets [time] go by without touching anything.
@@ -315,18 +320,22 @@ class ZeniTester {
 
   /// Opens [location] as Android does with an App Link.
   Future<void> openLink(String location) async {
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'flutter/navigation',
-      const JSONMethodCodec().encodeMethodCall(
-        MethodCall('pushRouteInformation', <String, Object?>{
-          'location': location,
-          'state': null,
-        }),
-      ),
-      (_) {},
-    );
+    await sendLink(location);
     await settle();
   }
+
+  /// Opens [location], and leaves no time to see it.
+  Future<void> sendLink(String location) =>
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        const JSONMethodCodec().encodeMethodCall(
+          MethodCall('pushRouteInformation', <String, Object?>{
+            'location': location,
+            'state': null,
+          }),
+        ),
+        (_) {},
+      );
 }
 
 /// Loads the fonts of a real phone, so that texts have their real size and

@@ -79,13 +79,10 @@ class _Day extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    void choose() => Navigator.of(context).pop(day);
     return Semantics(
       label: context.l10n.settingsMonthStartDay(day),
       button: true,
       selected: chosen,
-      excludeSemantics: true,
-      onTap: choose,
       child: AspectRatio(
         aspectRatio: 1,
         child: Padding(
@@ -95,11 +92,13 @@ class _Day extends StatelessWidget {
             color: chosen ? scheme.primary : Colors.transparent,
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: choose,
-              child: Center(
-                child: Text(
-                  '$day',
-                  style: TextStyle(color: chosen ? scheme.onPrimary : null),
+              onTap: () => Navigator.of(context).pop(day),
+              child: ExcludeSemantics(
+                child: Center(
+                  child: Text(
+                    '$day',
+                    style: TextStyle(color: chosen ? scheme.onPrimary : null),
+                  ),
                 ),
               ),
             ),

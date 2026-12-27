@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/ui/gradient_fill.dart';
 
 part 'bank_sync_veil.g.dart';
 
@@ -166,13 +167,12 @@ class _WavePainter extends CustomPainter {
     }
     path.close();
     final glow = color.withValues(alpha: alpha * strength);
-    final paint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [glow.withValues(alpha: 0), glow, glow.withValues(alpha: 0)],
-      ).createShader(Rect.fromLTWH(0, top - amplitude, size.width, height));
-    canvas.drawPath(path, paint);
+    fillWithGradient(
+      canvas,
+      path,
+      bounds: Rect.fromLTWH(0, top - amplitude, size.width, height),
+      colors: [glow.withValues(alpha: 0), glow, glow.withValues(alpha: 0)],
+    );
   }
 
   @override

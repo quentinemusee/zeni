@@ -29,15 +29,36 @@ class SharingController extends _$SharingController {
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
+  /// Whether a change is under way. The second of two quick taps comes before
+  /// its button turns grey: what a button sends at once checks this first.
+  bool get _isBusy => state.isLoading;
+
   Future<Result<T, Failure>> _run<T>(
     Future<Result<T, Failure>> Function() action,
   ) async {
     state = const AsyncLoading();
     final result = await action();
+    if (!ref.mounted) return result;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
     };
+    return result;
+  }
+
+  /// Runs a change, tells [then] what it gave, and fetches everything again:
+  /// it shows on every screen. A link may replace the page it comes from
+  /// before the answer, and nothing of this must be lost.
+  Future<Result<T, Failure>> _change<T>(
+    Future<Result<T, Failure>> Function() action, {
+    void Function(T value)? then,
+  }) async {
+    final sync = ref.read(appSyncProvider.notifier);
+    final result = await _run(action);
+    if (result case Ok(:final value)) {
+      then?.call(value);
+      await sync.refresh();
+    }
     return result;
   }
 
@@ -46,52 +67,46 @@ class SharingController extends _$SharingController {
   Future<void> refresh() async {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
+    final expenses = ref.read(sharedExpensesRepositoryProvider);
     if (!space.isPersonal) {
       await ref.read(sharingRepositoryProvider).refresh(space.id);
     }
-    await ref.read(sharedExpensesRepositoryProvider).refresh(space.id);
+    await expenses.refresh(space.id);
   }
 
   /// Creates a shared space and shows it; returns whether it worked.
-  Future<bool> create(String name) async {
-    final created = await _run(
-      () => ref.read(sharingChangesProvider).create(name),
-    );
-    if (created case Ok(:final value)) {
-      ref.read(selectedSpaceIdProvider.notifier).select(value);
-      await refreshAll();
-      return true;
-    }
-    return false;
-  }
+  Future<bool> create(String name) async => (await _change(
+    () => ref.read(sharingChangesProvider).create(name),
+    then: ref.read(selectedSpaceIdProvider.notifier).select,
+  )).isOk;
 
   /// Joins the space of an invitation and shows it.
-  Future<bool> join(String token) async {
-    final joined = await _run(
-      () => ref.read(sharingChangesProvider).join(token),
+  Future<bool> join(String token) async => (await _change(
+    () => ref.read(sharingChangesProvider).join(token),
+    then: ref.read(selectedSpaceIdProvider.notifier).select,
+  )).isOk;
+
+  /// Makes a link that lets others join; returns its token, `null` when it
+  /// failed.
+  Future<String?> invite(String spaceId) async {
+    if (_isBusy) return null;
+    final result = await _run(
+      () => ref.read(sharingRepositoryProvider).createInvitation(spaceId),
     );
-    if (joined case Ok(:final value)) {
-      ref.read(selectedSpaceIdProvider.notifier).select(value);
-      await refreshAll();
-      return true;
-    }
-    return false;
+    return result.valueOrNull;
   }
 
   /// Leaves a shared space; the personal space shows again.
   Future<bool> leave(String spaceId) async {
-    final left = await _run(
+    final selected = ref.read(selectedSpaceIdProvider.notifier);
+    final personal = ref.read(personalSpaceProvider).value;
+    final left = await _change(
       () => ref.read(sharingChangesProvider).leave(spaceId),
+      then: (_) {
+        if (personal != null) selected.select(personal.id);
+      },
     );
-    if (left case Ok()) {
-      final personal = ref.read(personalSpaceProvider).value;
-      if (personal != null) {
-        ref.read(selectedSpaceIdProvider.notifier).select(personal.id);
-      }
-      await refreshAll();
-      return true;
-    }
-    return false;
+    return left.isOk;
   }
 
   /// Renames a shared space.
@@ -104,11 +119,10 @@ class SharingController extends _$SharingController {
     Future<Result<void, Failure>> Function(SharingRepository sharing) change,
   ) async {
     final space = ref.read(currentSpaceProvider).value;
-    if (space == null) return false;
-    final result = await _run(
+    if (space == null || _isBusy) return false;
+    final result = await _change(
       () => ref.read(sharingChangesProvider).inSpace(space.id, change),
     );
-    if (result.isOk) await refreshAll();
     return result.isOk;
   }
 
@@ -136,46 +150,38 @@ class SharingController extends _$SharingController {
   /// Marks a personal bank account as common in [spaceId]; returns the id of
   /// the common account, null when it failed.
   Future<String?> shareAccount(String accountId, String spaceId) async {
-    final result = await _run(
+    if (_isBusy) return null;
+    final result = await _change(
       () =>
           ref.read(sharingRepositoryProvider).shareAccount(accountId, spaceId),
     );
-    if (result case Ok(:final value)) {
-      await refreshAll();
-      return value;
-    }
-    return null;
+    return result.valueOrNull;
   }
 
   /// Says that the common account [accountId] is the same as [intoId].
   Future<bool> mergeAccount(String accountId, String intoId) async {
-    final result = await _run(
+    final result = await _change(
       () => ref
           .read(sharingRepositoryProvider)
           .mergeCommonAccount(accountId, intoId),
     );
-    if (result.isOk) await refreshAll();
     return result.isOk;
   }
 
   /// Stops the user's bank feeding the common account [accountId].
   Future<bool> unshareAccount(String accountId) async {
-    final result = await _run(
+    final result = await _change(
       () => ref.read(sharingRepositoryProvider).unshareAccount(accountId),
     );
-    if (result.isOk) await refreshAll();
     return result.isOk;
   }
 
   /// Moves a manual account to [spaceId], then fetches the accounts again.
   Future<bool> moveAccount(String accountId, String spaceId) async {
-    final result = await _run(
+    if (_isBusy) return false;
+    final result = await _change(
       () => ref.read(sharingRepositoryProvider).moveAccount(accountId, spaceId),
     );
-    if (result.isOk) await refreshAll();
     return result.isOk;
   }
-
-  /// Fetches everything again: a change here shows on every screen.
-  Future<void> refreshAll() => ref.read(appSyncProvider.notifier).refresh();
 }

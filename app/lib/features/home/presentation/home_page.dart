@@ -377,8 +377,10 @@ class _BudgetsToWatch extends ConsumerWidget {
                       // The page follows the month of the budget tab.
                       ref.read(budgetMonthOffsetProvider.notifier).reset();
                       unawaited(
-                        BudgetDetailRoute(budgetId: budget.budgetId)
-                            .push<void>(context),
+                        openInTab(
+                          context,
+                          BudgetDetailRoute(budgetId: budget.budgetId),
+                        ),
                       );
                     },
                   ),

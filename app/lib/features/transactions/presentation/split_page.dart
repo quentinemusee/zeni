@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
@@ -115,11 +117,17 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
   Future<String?> _pick(String? selected) =>
       pickCategory(context, widget.transaction.spaceId, selectedId: selected);
 
+  void _remove(_Part part) {
+    // The second of two quick taps finds it gone.
+    if (!_parts.remove(part)) return;
+    setState(part.controller.dispose);
+  }
+
   Future<void> _save() async {
     final saved = await ref
         .read(transactionsControllerProvider.notifier)
         .split(widget.transaction.id, _draft);
-    if (saved && mounted) await Navigator.of(context).maybePop();
+    if (saved && mounted) closePage(context);
   }
 
   @override
@@ -166,7 +174,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
             },
           ),
         ),
-        for (final (index, part) in _parts.indexed)
+        for (final part in _parts)
           Padding(
             // Removing a part leaves the fields of the others alone.
             key: ObjectKey(part),
@@ -222,9 +230,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
                 if (_parts.length > 1)
                   IconButton(
                     tooltip: l10n.delete,
-                    onPressed: () => setState(
-                      () => _parts.removeAt(index).controller.dispose(),
-                    ),
+                    onPressed: () => _remove(part),
                     icon: const Icon(Icons.close),
                   ),
               ],
@@ -248,10 +254,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
             ),
           ),
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: busy || !draft.isValid ? null : _save,
-          child: Text(l10n.save),
-        ),
+        SaveButton(onPressed: busy || !draft.isValid ? null : _save),
       ],
     );
   }

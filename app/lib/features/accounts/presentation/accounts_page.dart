@@ -13,7 +13,6 @@ import 'package:zeni/features/accounts/domain/entities/accounts_overview.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/account_options.dart';
-import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
@@ -34,7 +33,6 @@ class AccountsPage extends ConsumerWidget {
     final cards = ref.watch(cardsProvider).value ?? const [];
     final connections = ref.watch(bankConnectionsProvider).value ?? const [];
     final now = ref.watch(clockProvider);
-    final busy = ref.watch(accountsControllerProvider).isLoading;
     final groups = groupAccountsByKind(accounts);
 
     return Scaffold(
@@ -47,12 +45,6 @@ class AccountsPage extends ConsumerWidget {
             onPressed: () => unawaited(addAccount(context)),
           ),
         ],
-        bottom: busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
       ),
       body: BankSyncRefreshIndicator(
         onRefresh: ref.read(appSyncProvider.notifier).syncBanks,

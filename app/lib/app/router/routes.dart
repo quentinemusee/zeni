@@ -172,15 +172,24 @@ class AccountAboveRoute extends GoRouteData with $AccountAboveRoute {
       AccountPage(accountId: accountId);
 }
 
-/// Opens an account above what is on the screen: Back returns there.
-///
-/// A page of a tab cannot be pushed above one that hides the tabs.
-Future<void> openAccount(BuildContext context, String accountId) {
-  final shown = GoRouter.of(context).routerDelegate.currentConfiguration;
-  return shown.matches.last is ShellRouteMatch
-      ? AccountRoute(accountId: accountId).push<void>(context)
-      : AccountAboveRoute(accountId: accountId).push<void>(context);
+/// Whether the tabs show, or a page of one of them. Such a page cannot be
+/// pushed above one that hides the tabs: they would exist twice.
+bool _showsTabs(BuildContext context) =>
+    GoRouter.of(context).routerDelegate.currentConfiguration.matches.last
+        is ShellRouteMatch;
+
+/// Opens [route], a page of a tab, above what is on the screen: Back returns
+/// there. When another finger has just opened a page that hides the tabs, that
+/// one stays.
+Future<void> openInTab(BuildContext context, GoRouteData route) async {
+  if (_showsTabs(context)) await route.push<void>(context);
 }
+
+/// Opens an account above what is on the screen: Back returns there.
+Future<void> openAccount(BuildContext context, String accountId) =>
+    _showsTabs(context)
+    ? AccountRoute(accountId: accountId).push<void>(context)
+    : AccountAboveRoute(accountId: accountId).push<void>(context);
 
 /// Opens the form that [route] shows, unless nothing can be changed for now.
 Future<void> openForm(BuildContext context, GoRouteData route) async {
@@ -403,7 +412,7 @@ class BalanceRoute extends GoRouteData with $BalanceRoute {
 /// there, instead of sliding over what the user had left, and nothing of it
 /// remains below. The tabs can then come back at once.
 class _LinkPage extends NoTransitionPage<void> {
-  const new({required super.child});
+  new(GoRouterState state, {required super.child}) : super(key: state.pageKey);
 }
 
 /// The App Link the bank returns to (prod flavor).
@@ -419,6 +428,7 @@ class BankReturnRoute extends GoRouteData with $BankReturnRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
     child: BankReturnPage(code: code, state: this.state, error: error),
   );
 }
@@ -436,6 +446,7 @@ class DevBankReturnRoute extends GoRouteData with $DevBankReturnRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
     child: BankReturnPage(code: code, state: this.state, error: error),
   );
 }
@@ -450,7 +461,7 @@ class InviteRoute extends GoRouteData with $InviteRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      _LinkPage(child: JoinPage(token: t));
+      _LinkPage(state, child: JoinPage(token: t));
 }
 
 /// The App Link of an invitation (dev flavor).
@@ -463,5 +474,5 @@ class DevInviteRoute extends GoRouteData with $DevInviteRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      _LinkPage(child: JoinPage(token: t));
+      _LinkPage(state, child: JoinPage(token: t));
 }

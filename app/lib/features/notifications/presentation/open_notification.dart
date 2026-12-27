@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/in_front.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -35,7 +36,8 @@ Future<AppNotification?> fetchNotification(
       await sync.join().then((_) => find());
 }
 
-/// Shows what [notification] is about, in its space.
+/// Shows what [notification] is about, in its space, unless the user leaves
+/// the page of [context] meanwhile.
 Future<void> openNotification(
   BuildContext context,
   WidgetRef ref,
@@ -55,21 +57,22 @@ Future<void> openNotification(
   if (!found && container.read(appSyncProvider).running) {
     // It may still be on its way.
     await container.read(appSyncProvider.notifier).join();
+    if (!context.mounted || !isInFront(context)) return;
     found = await find();
   }
-  if (!context.mounted) return;
+  if (!context.mounted || !isInFront(context)) return;
   if (!found) return showFailure(context, const NotFoundFailure());
 
   switch (event) {
     case BudgetReached(:final budgetId, :final month):
       ref.read(budgetMonthOffsetProvider.notifier).show(month);
-      await BudgetDetailRoute(budgetId: budgetId).push<void>(context);
+      await openInTab(context, BudgetDetailRoute(budgetId: budgetId));
     case BankExpiring(:final connectionId):
       final connections = await ref
           .read(accountsRepositoryProvider)
           .watchConnections()
           .first;
-      if (!context.mounted) return;
+      if (!context.mounted || !isInFront(context)) return;
       final connection = connections
           .where((connection) => connection.id == connectionId)
           .firstOrNull;
