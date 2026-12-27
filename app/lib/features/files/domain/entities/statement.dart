@@ -28,6 +28,19 @@ final class StatementLine {
 
   /// The other party, when the file names it apart.
   final String? counterparty;
+
+  /// Whether [other] is of the same day, with the same label.
+  bool isLike(StatementLine other) =>
+      other.bookedAt == bookedAt && other.label == label;
+
+  /// The same operation, with [part] more.
+  StatementLine plus(Money part) => StatementLine(
+    number: number,
+    bookedAt: bookedAt,
+    amount: amount + part,
+    label: label,
+    counterparty: counterparty,
+  );
 }
 
 /// Why a row of a file brings no operation.

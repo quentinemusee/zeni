@@ -65,6 +65,15 @@ WrittenDay? readDay(String cell) {
   return calendarDay(day) == null ? null : day;
 }
 
+final _part = RegExp(r'^(\d{1,3}) (?:sur|of) \d{1,3}$');
+
+/// Which part of an operation a row is, from the `2 sur 3` or the `2 of 3` of
+/// the exports of Zeni; `null` when [cell] is something else.
+int? readPart(String cell) {
+  final match = _part.firstMatch(cell);
+  return match == null ? null : int.parse(match[1]!);
+}
+
 int _yearOf(String digits) =>
     int.parse(digits) + (digits.length == 2 ? 2000 : 0);
 

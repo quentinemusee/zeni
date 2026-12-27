@@ -95,6 +95,7 @@ enum _Role {
   moneyIn,
   label,
   note,
+  part,
 
   /// Something the app has no use for, that may look like the others.
   other,
@@ -138,6 +139,7 @@ final List<(_Role, RegExp)> _names = [
     _Role.note,
     RegExp('motif|nature|reference|communication|operation|transaction'),
   ),
+  (_Role.part, RegExp(r'^(partie|part)$')),
 ];
 
 _Role? _roleOf(String name) {
@@ -299,6 +301,12 @@ StatementLayout _layoutOf(
     state: _withRole(texts, _Role.state).firstOrNull?.index,
     balance: (balance ?? money?.balance)?.index,
     account: _account(columns)?.index,
+    part: _withRole(texts, _Role.part)
+        .where(
+          (column) => column.values.every((cell) => readPart(cell) != null),
+        )
+        .firstOrNull
+        ?.index,
     isMonthFirst: isMonthFirst,
   );
 }

@@ -58,6 +58,7 @@ final class StatementLayout {
     this.state,
     this.balance,
     this.account,
+    this.part,
     this.isMonthFirst = false,
     this.isReversed = false,
   });
@@ -92,6 +93,10 @@ final class StatementLayout {
 
   /// The account of the operation, when the file holds several.
   final int? account;
+
+  /// Which part of an operation a row is: Zeni writes a row for each category
+  /// in its own exports.
+  final int? part;
 
   /// Whether the month comes before the day, as Americans write it.
   final bool isMonthFirst;
@@ -135,6 +140,7 @@ final class StatementLayout {
     state: state,
     balance: balance,
     account: account,
+    part: part,
     isMonthFirst: isMonthFirst ?? this.isMonthFirst,
     isReversed: isReversed ?? this.isReversed,
   );

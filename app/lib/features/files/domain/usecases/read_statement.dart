@@ -138,7 +138,14 @@ final class ReadStatement {
       final cells = table.rows[row];
       if (shown != null && cellOf(cells, layout.account) != shown) continue;
       final (:line, :reason) = _lineOf(cells, row, layout, dates);
-      if (line != null) lines.add(line);
+      if (line != null) {
+        final part = readPart(cellOf(cells, layout.part)) ?? 1;
+        if (part > 1 && lines.isNotEmpty && lines.last.isLike(line)) {
+          lines.last = lines.last.plus(line.amount);
+        } else {
+          lines.add(line);
+        }
+      }
       if (reason != null) skipped.add((text: _textOf(cells), reason: reason));
       if (reason == SkipReason.noLabel) unnamed.add(row);
     }
@@ -152,7 +159,9 @@ final class ReadStatement {
       balance: lines.isEmpty
           ? null
           : _runningBalance(table, layout, lines) ??
-                (shown == null ? _writtenBalance(table, lines, unnamed) : null),
+                (shown == null && layout.part == null
+                    ? _writtenBalance(table, lines, unnamed)
+                    : null),
     );
   }
 

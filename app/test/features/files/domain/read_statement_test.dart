@@ -461,6 +461,46 @@ void main() {
       );
     });
 
+    test('puts the parts of an operation together', () {
+      final statement = read(
+        'Date;Opération;Montant;Partie;Libellé de la banque\n'
+        '2026-12-14;Leclerc;-30,00;1 sur 2;CB LECLERC\n'
+        '2026-12-14;Leclerc;-12,50;2 sur 2;CB LECLERC\n'
+        '2026-12-13;Solde travaux;-60,00;;VIR SOLDE TRAVAUX\n'
+        '2026-12-12;Orphelin;-7,00;2 sur 2;CB ORPHELIN\n',
+      );
+      expect(linesOf(statement), [
+        ('CB LECLERC', -4250),
+        ('VIR SOLDE TRAVAUX', -6000),
+        ('CB ORPHELIN', -700),
+      ]);
+      expect(statement.lines.first.number, 1);
+      expect(statement.balance, isNull);
+      expect(
+        linesOf(
+          read(
+            'Date,Part,Amount,Label\n'
+            '2026-12-14,1 of 2,-30.00,LECLERC\n'
+            '2026-12-14,2 of 2,-12.50,LECLERC\n',
+          ),
+        ),
+        [('LECLERC', -4250)],
+      );
+    });
+
+    test('keeps the parts that mean something else', () {
+      expect(
+        linesOf(
+          read(
+            'Date;Part;Montant;Libellé\n'
+            '14/12/2026;A;-30,00;LECLERC\n'
+            '14/12/2026;2 sur 2;-12,50;LECLERC\n',
+          ),
+        ),
+        [('LECLERC', -3000), ('LECLERC', -1250)],
+      );
+    });
+
     test('may only lack a column, which can be told by hand', () {
       final statement = read('Date;Libellé;Prix\n14/12/2026;CARREFOUR;45\n');
       expect(statement.lines, isEmpty);
