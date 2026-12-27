@@ -14,7 +14,8 @@ import 'zeni_tester.dart';
 /// Someone who taps, types, scrolls and goes back at random, with a network
 /// that comes and goes, notifications to tap or to turn off, and a phone that
 /// locks the app when it [locks]. The app must neither crash, nor overflow,
-/// nor spin for ever, nor ask the server for something it does not know.
+/// nor spin for ever, nor leave a sheet without its page, nor ask the server
+/// for something it does not know.
 void monkey(
   int seed, {
   int steps = 160,
@@ -40,6 +41,7 @@ void monkey(
       final error = tester.takeException();
       if (error != null) fail('$error');
       expect(_page, findsWidgets);
+      expect(_leftAlone, findsNothing);
     }
     // The network is back: the app works as if nothing had happened.
     zeni.deviceAuth.answer = DeviceAuthResult.granted;
@@ -59,6 +61,15 @@ final Finder _lock = find.byIcon(Icons.lock_open);
 /// What any page is made of.
 final Finder _page = find.byWidgetPredicate(
   (widget) => widget is Scaffold || widget is BrandLayout,
+);
+
+/// A sheet or a dialog left without the page it belongs to.
+final Finder _leftAlone = find.byElementPredicate(
+  (element) =>
+      (element.widget is BottomSheet || element.widget is Dialog) &&
+      ModalRoute.of(element)!.isFirst,
+  description: 'sheet or dialog without a page',
+  skipOffstage: false,
 );
 
 const _texts = [
