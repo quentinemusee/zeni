@@ -8,7 +8,7 @@ a Supabase project, and how to test them.
 ```
 bank-sync / bank-complete ──► evaluate_alerts ──► public.notifications ──► push
 change in a shared space ──► triggers ──► public.notifications ──► pg_net ──► notify ──► push
-pg_cron 07:00 UTC ──► consent reminders, purge ──► pg_net ──► notify ──► push
+pg_cron 07:00 UTC ──► reminders, purge ──► pg_net ──► notify ──► push
 
 push ──► claim_notifications ──► FCM ──► the phones of the user
 app  ──► public.notifications (select, Realtime): the inbox
@@ -45,6 +45,7 @@ app  ──► public.notifications (select, Realtime): the inbox
 | `large_expense` | after a sync: a booked expense at or above the user's limit, except in the first import of a bank | transaction |
 | `new_subscription` | after a sync: a recurring expense that just appeared, which takes three monthly payments | series |
 | `consent_expiring` | by the job of the morning, the last 7 days of a consent | bank, day |
+| `contribution_missing` | by the job of the morning, to the member whose transfer to the joint account did not come two working days after it was expected | space, month |
 | `change_request` | as long as a request waits for the member's answer | request |
 | `change_applied` | when a change did without a member who trusts all | request |
 
