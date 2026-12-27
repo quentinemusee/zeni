@@ -135,6 +135,17 @@ from (values
   ('b0000000-0000-0000-0000-000000000007',
    'a0000000-0000-0000-0000-000000000004', -2000, 'FONDUE')
 ) as x (id, account, cents, label);
+-- The taxi of the joint account comes from a file that Alice once imported.
+insert into public.account_imports (id, account_id, imported_by, first_on,
+  last_on, added_count, counted_until, old_balance_cents)
+values
+  ('10000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000004',
+   'a11ce000-0000-0000-0000-000000000001', current_date - 5,
+   current_date - 5, 1, current_date, 0);
+update public.transactions
+set import_id = '10000000-0000-0000-0000-000000000001'
+where id = 'b0000000-0000-0000-0000-000000000002';
 select private.refresh_account_transactions(a.id) from public.accounts a;
 
 -- Runs a statement as a user of the app.
