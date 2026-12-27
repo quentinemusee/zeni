@@ -37,6 +37,9 @@ void main() {
     await check('budgets');
     await zeni.tap('Transport');
     await check('budget');
+    await zeni.tap('Alerts');
+    await check('alerts of a budget');
+    await zeni.back();
     await zeni.tapIcon('Edit the budget');
     await check('limit');
     await zeni.back();
@@ -45,6 +48,14 @@ void main() {
     await check('yearly expenses');
     await zeni.back();
     await zeni.openTab('Home');
+    await zeni.tapIcon('Activity, 3 new');
+    await check('activity');
+    await zeni.tapIcon('Choose my alerts');
+    await check('alerts');
+    await zeni.see('Discreet notifications');
+    await check('end of the alerts');
+    await zeni.back();
+    await zeni.back();
     await zeni.tapIcon('Profile and settings');
     await check('settings');
     await zeni.back();
@@ -142,6 +153,13 @@ void main() {
     await zeni.tapIcon('Profile and settings');
     await zeni.tap('Budget month starts on');
     await check('first day of the month');
+    await zeni.back();
+    await zeni.tap('Alerts');
+    await zeni.tap('Other…');
+    await zeni.type('Percentage of the budget', '0');
+    await zeni.tap('Save');
+    await check('another threshold');
+    await zeni.tap('Cancel');
     await zeni.back();
     await zeni.back();
     await zeni.tap('Maison');

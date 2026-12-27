@@ -107,6 +107,15 @@ void main() {
     await zeni.screenshot('budgets');
     await zeni.tap('Transport');
     await zeni.screenshot('budget');
+    await zeni.tap('Alertes');
+    await zeni.screenshot('budget_alerts');
+  });
+
+  screens('activity', (zeni) async {
+    await zeni.tapIcon('Activité, 3 nouveautés');
+    await zeni.screenshot('activity');
+    await zeni.tapIcon('Choisir mes alertes');
+    await zeni.screenshot('alerts');
   });
 
   screens('group', (zeni) async {

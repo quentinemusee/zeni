@@ -22,6 +22,7 @@ import 'package:zeni/features/home/presentation/month_section.dart';
 import 'package:zeni/features/home/presentation/space_chips.dart';
 import 'package:zeni/features/home/presentation/todo_section.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
+import 'package:zeni/features/notifications/presentation/activity_button.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -68,6 +69,7 @@ class HomePage extends ConsumerWidget {
             ),
             onPressed: ref.read(amountsHiddenProvider.notifier).toggle,
           ),
+          const ActivityButton(),
         ],
       ),
       body: RefreshIndicator(

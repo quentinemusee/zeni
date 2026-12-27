@@ -50,46 +50,53 @@ class RequestText extends ConsumerWidget {
   /// The request.
   final SpaceRequest request;
 
-  /// The amount a waiting request would replace: the server only keeps it
-  /// once the request applies.
-  Money? _replaced(WidgetRef ref) {
-    if (request.status != SpaceRequestStatus.pending) return null;
-    final payload = request.payload;
-    return switch (request.kind) {
-      SpaceRequestKind.budget => switch (ref
-          .watch(currentBudgetOverviewProvider)
-          .value) {
-        final overview? when overview.spaceId == request.spaceId =>
-          overview.budgets
-              .where((b) => b.categoryId == payload['category_id'])
-              .firstOrNull
-              ?.amount,
-        _ => null,
-      },
-      SpaceRequestKind.provision =>
-        (ref.watch(provisionsProvider).value ?? const [])
-            .where((p) => p.id == payload['provision_id'])
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      Text(describeRequest(context, ref, request));
+}
+
+/// What [request] changes, in words, with what the cache knows of it. To call
+/// from `build`.
+String describeRequest(
+  BuildContext context,
+  WidgetRef ref,
+  SpaceRequest request,
+) {
+  final members =
+      ref.watch(spaceMembersProvider(request.spaceId)).value ?? const [];
+  return requestText(
+    context.l10n,
+    request,
+    ref.watch(categoriesByIdProvider),
+    names: {for (final m in members) m.userId: m.displayName},
+    replaced: _replaced(ref, request),
+    money: context.money,
+  );
+}
+
+/// The amount a waiting [request] would replace: the server only keeps it
+/// once the request applies.
+Money? _replaced(WidgetRef ref, SpaceRequest request) {
+  if (request.status != SpaceRequestStatus.pending) return null;
+  final payload = request.payload;
+  return switch (request.kind) {
+    SpaceRequestKind.budget => switch (ref
+        .watch(currentBudgetOverviewProvider)
+        .value) {
+      final overview? when overview.spaceId == request.spaceId =>
+        overview.budgets
+            .where((b) => b.categoryId == payload['category_id'])
             .firstOrNull
             ?.amount,
       _ => null,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final members =
-        ref.watch(spaceMembersProvider(request.spaceId)).value ?? const [];
-    return Text(
-      requestText(
-        context.l10n,
-        request,
-        ref.watch(categoriesByIdProvider),
-        names: {for (final m in members) m.userId: m.displayName},
-        replaced: _replaced(ref),
-        money: context.money,
-      ),
-    );
-  }
+    },
+    SpaceRequestKind.provision =>
+      (ref.watch(provisionsProvider).value ?? const [])
+          .where((p) => p.id == payload['provision_id'])
+          .firstOrNull
+          ?.amount,
+    _ => null,
+  };
 }
 
 /// What [request] changes, in words; [categories] name the categories and

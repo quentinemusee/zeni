@@ -15,6 +15,8 @@ import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
+import 'package:zeni/features/notifications/presentation/activity_page.dart';
+import 'package:zeni/features/notifications/presentation/alerts_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
@@ -49,7 +51,12 @@ class SignInRoute extends GoRouteData with $SignInRoute {
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: [
     TypedStatefulShellBranch<HomeBranch>(
-      routes: [TypedGoRoute<HomeRoute>(path: '/')],
+      routes: [
+        TypedGoRoute<HomeRoute>(
+          path: '/',
+          routes: [TypedGoRoute<ActivityRoute>(path: 'activity')],
+        ),
+      ],
     ),
     TypedStatefulShellBranch<AccountsBranch>(
       routes: [
@@ -119,6 +126,15 @@ class HomeRoute extends GoRouteData with $HomeRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const HomePage();
+}
+
+/// What happened lately.
+class ActivityRoute extends GoRouteData with $ActivityRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ActivityPage();
 }
 
 class AccountsRoute extends GoRouteData with $AccountsRoute {
@@ -274,13 +290,24 @@ class BudgetDetailRoute extends GoRouteData with $BudgetDetailRoute {
       BudgetDetailPage(budgetId: budgetId);
 }
 
-@TypedGoRoute<SettingsRoute>(path: '/settings')
+@TypedGoRoute<SettingsRoute>(
+  path: '/settings',
+  routes: [TypedGoRoute<AlertsRoute>(path: 'alerts')],
+)
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const new();
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsPage();
+}
+
+/// What the user wants to be told.
+class AlertsRoute extends GoRouteData with $AlertsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const AlertsPage();
 }
 
 @TypedGoRoute<BudgetRoute>(path: '/budget')

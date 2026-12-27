@@ -23,6 +23,14 @@ class DriftNotificationsRepository implements NotificationsRepository {
   final AppDatabase _database;
   final NotificationsRemoteDataSource _remote;
 
+  /// The last change on its way: the next one waits for it, or the server
+  /// could get them in the wrong order.
+  Future<void> _sending = Future.value();
+
+  /// How many changes started or ended: settings fetched before one of them
+  /// are out of date.
+  int _changes = 0;
+
   /// The column of `public.notification_settings` that turns a kind on.
   static const Map<AlertKind, String> _columns = {
     AlertKind.budgets: 'budget_alerts',
@@ -199,6 +207,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<Result<void, Failure>> refresh() => guardRemote(() async {
+    final changes = _changes;
     final settings = await _remote.fetchSettings();
     if (settings == null) return;
     final (inbox, thresholds, mutedSpaces) = await (
@@ -222,6 +231,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
             ),
         ]),
       );
+      if (changes != _changes) return;
       await _write(
         settings.userId,
         AlertSettings(
@@ -269,17 +279,25 @@ class DriftNotificationsRepository implements NotificationsRepository {
     AlertSettings Function(AlertSettings settings) change,
   ) => guardRemote(() async {
     final select = _database.select(_database.alertSettingsTable);
-    final row = await select.getSingle();
-    final before = _settings(row);
-    await _write(row.userId, change(before));
+    _changes++;
+    final (userId, before) = await _database.transaction(() async {
+      final row = await select.getSingle();
+      final settings = _settings(row);
+      await _write(row.userId, change(settings));
+      return (row.userId, settings);
+    });
+    final sent = _sending.then((_) => _send(userId, before, change(before)));
+    _sending = sent.catchError((Object _) {});
     try {
-      await _send(row.userId, before, change(before));
+      await sent;
     } on Object {
-      await _write(row.userId, before);
+      await _write(userId, before);
       rethrow;
+    } finally {
+      _changes++;
     }
     // Another change, refused meanwhile, may have taken this one back too.
-    await _write(row.userId, change(_settings(await select.getSingle())));
+    await _write(userId, change(_settings(await select.getSingle())));
   });
 
   /// Sends what differs between [before] and [after].

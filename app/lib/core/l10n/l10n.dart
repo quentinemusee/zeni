@@ -69,6 +69,17 @@ extension L10nFormatting on AppLocalizations {
               .format(date),
       };
 
+  /// When something happened, as short as it can be: the time of day when it
+  /// was [today], `Hier`, `9 déc.`.
+  String formatSince(DateTime date, DateTime today) {
+    final local = date.toLocal();
+    return switch (_daysBetween(today, local)) {
+      0 => formatTime(date),
+      -1 => dayYesterday.capitalized,
+      _ => formatShortDate(local),
+    };
+  }
+
   /// How far a due [date] is from [today]: `demain`, `dans 12 jours`, `en
   /// retard de 2 jours`.
   String formatDue(DateTime date, DateTime today) {

@@ -76,13 +76,21 @@ final class AlertSettings {
   AlertSettings withKind(AlertKind kind, {required bool on}) =>
       _copy(kinds: on ? {...kinds, kind} : ({...kinds}..remove(kind)));
 
-  /// These settings with [percents] as the thresholds of [budgetId], or as
-  /// the usual ones.
-  AlertSettings withThresholds(Iterable<int> percents, {String? budgetId}) {
-    final sorted = {...percents}.toList()..sort();
+  /// These settings with the threshold [percent] added or taken away, among
+  /// the usual ones or for [budgetId] only.
+  AlertSettings withThreshold(
+    int percent, {
+    required bool on,
+    String? budgetId,
+  }) {
+    final before = budgetId == null ? thresholds : thresholdsOf(budgetId);
+    final after = [
+      ...before.where((other) => other != percent),
+      if (on) percent,
+    ]..sort();
     return budgetId == null
-        ? _copy(thresholds: sorted)
-        : _copy(ownThresholds: {...ownThresholds, budgetId: sorted});
+        ? _copy(thresholds: after)
+        : _copy(ownThresholds: {...ownThresholds, budgetId: after});
   }
 
   /// These settings with the usual thresholds again for [budgetId].

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/lock/lock_tile.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/budget_month_start_tile.dart';
+import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -71,6 +73,15 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const BudgetMonthStartTile(),
+          // The server may not have told anything about alerts yet.
+          if (ref.watch(
+            alertSettingsProvider.select((settings) => settings.value != null),
+          ))
+            ListTile(
+              title: Text(l10n.alertsTitle),
+              subtitle: Text(l10n.alertsHint),
+              onTap: () => unawaited(const AlertsRoute().push<void>(context)),
+            ),
           const Divider(height: 32),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

@@ -286,11 +286,11 @@ void main() {
         }),
       );
 
-      await change((s) => s.withThresholds(const [120, 80]));
-      verify(() => remote.setThresholds(null, [80, 120]));
+      await change((s) => s.withThreshold(120, on: true));
+      verify(() => remote.setThresholds(null, [80, 100, 120]));
 
-      await change((s) => s.withThresholds(const [90], budgetId: 'rent'));
-      verify(() => remote.setThresholds('rent', [90]));
+      await change((s) => s.withThreshold(90, on: true, budgetId: 'rent'));
+      verify(() => remote.setThresholds('rent', [80, 90, 100, 120]));
 
       await change((s) => s.withUsualThresholds('food'));
       verify(() => remote.resetThresholds('food'));
@@ -309,9 +309,9 @@ void main() {
       expect(settings.kinds, {...AlertKind.values});
       expect(settings.largeExpense, isNull);
       expect(settings.discreet, isTrue);
-      expect(settings.thresholds, [80, 120]);
+      expect(settings.thresholds, [80, 100, 120]);
       expect(settings.ownThresholds, {
-        'rent': [90],
+        'rent': [80, 90, 100, 120],
       });
       expect(settings.mutedSpaces, {'trip'});
     });
@@ -358,6 +358,46 @@ void main() {
       final settings = await cached();
       expect(settings.kinds, isNot(contains(AlertKind.budgets)));
       expect(settings.discreet, isFalse);
+    });
+
+    test('the server gets the changes in their order', () async {
+      final first = Completer<void>();
+      final received = <Object?>[];
+      when(() => remote.setThresholds(any(), any())).thenAnswer((call) {
+        received.add(call.positionalArguments.last);
+        return received.length == 1 ? first.future : Future.value();
+      });
+      final changes = [
+        repository.changeSettings((s) => s.withThreshold(90, on: true)),
+        repository.changeSettings((s) => s.withThreshold(80, on: false)),
+      ];
+      await pumpEventQueue();
+      expect((await cached()).thresholds, [90, 100]);
+      expect(received, [
+        [80, 90, 100],
+      ]);
+
+      first.complete();
+      await changes.wait;
+      expect(received, [
+        [80, 90, 100],
+        [90, 100],
+      ]);
+      expect((await cached()).thresholds, [90, 100]);
+    });
+
+    test('a sync that started before does not undo a change', () async {
+      final old = Completer<NotificationSettingsDto>();
+      when(remote.fetchSettings).thenAnswer((_) => old.future);
+      final sync = repository.refresh();
+      await change((s) => s.withDiscretion(on: true));
+      old.complete(settings);
+
+      expect((await sync).isOk, isTrue);
+      expect((await cached()).discreet, isTrue);
+      // The next one brings what the server has.
+      expect((await repository.refresh()).isOk, isTrue);
+      expect((await cached()).discreet, isFalse);
     });
   });
 }

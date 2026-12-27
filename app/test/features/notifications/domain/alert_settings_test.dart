@@ -30,15 +30,20 @@ void main() {
     expect(settings.thresholdsOf('food'), [50]);
     expect(settings.thresholdsOf('rent'), [80, 100]);
 
-    final usual = settings.withThresholds(const [120, 80, 120]);
-    expect(usual.thresholds, [80, 120]);
-    expect(usual.thresholdsOf('rent'), [80, 120]);
+    final usual = settings.withThreshold(90, on: true);
+    expect(usual.thresholds, [80, 90, 100]);
+    expect(usual.thresholdsOf('rent'), [80, 90, 100]);
     expect(usual.thresholdsOf('food'), [50]);
+    expect(usual.withThreshold(90, on: true).thresholds, [80, 90, 100]);
+    expect(usual.withThreshold(80, on: false).thresholds, [90, 100]);
 
-    final own = settings.withThresholds(const [], budgetId: 'rent');
+    // Its own start from the usual ones.
+    final own = settings.withThreshold(80, on: false, budgetId: 'rent');
     expect(own.thresholds, [80, 100]);
-    expect(own.thresholdsOf('rent'), isEmpty);
-    expect(own.withUsualThresholds('rent').ownThresholds, {
+    expect(own.thresholdsOf('rent'), [100]);
+    final none = own.withThreshold(100, on: false, budgetId: 'rent');
+    expect(none.thresholdsOf('rent'), isEmpty);
+    expect(none.withUsualThresholds('rent').ownThresholds, {
       'food': [50],
     });
   });
