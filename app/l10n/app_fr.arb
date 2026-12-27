@@ -70,6 +70,7 @@
   "fieldRequired": "Obligatoire",
   "fieldInvalidAmount": "Saisissez un montant, par ex. 1234,56",
   "save": "Enregistrer",
+  "saving": "Enregistrement…",
   "delete": "Supprimer",
   "cancel": "Annuler",
   "accountChangeKind": "Changer le type",

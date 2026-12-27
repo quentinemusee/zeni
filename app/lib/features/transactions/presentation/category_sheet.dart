@@ -7,6 +7,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/read_only.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
@@ -175,11 +176,10 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-            child: FilledButton(
+            child: SaveButton(
               onPressed: busy || _name.text.trim().isEmpty
                   ? null
-                  : () => unawaited(_close(_save())),
-              child: Text(l10n.save),
+                  : () => _close(_save()),
             ),
           ),
           if (category != null && copy != null)

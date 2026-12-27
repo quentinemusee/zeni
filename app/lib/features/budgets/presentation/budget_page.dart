@@ -7,6 +7,7 @@ import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
@@ -272,10 +273,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
               onChanged: (value) => setState(() => _rollover = value),
             ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: busy || target == null ? null : _save,
-              child: Text(l10n.save),
-            ),
+            SaveButton(onPressed: busy || target == null ? null : _save),
           ],
         ),
       ),

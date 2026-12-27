@@ -6,6 +6,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
@@ -114,10 +115,7 @@ class _SavingsGoalFormState extends ConsumerState<_SavingsGoalForm> {
               helperText: l10n.savingsGoalHelp,
             ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: busy ? null : _save,
-              child: Text(l10n.save),
-            ),
+            SaveButton(onPressed: busy ? null : _save),
           ],
         ),
       ),
