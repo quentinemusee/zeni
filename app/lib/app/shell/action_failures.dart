@@ -32,7 +32,7 @@ void listenToActions(
 }
 
 /// Tells why an action failed, whichever page started it, and keeps the
-/// actions alive once that page is gone.
+/// actions alive once that page is gone. An open sheet tells it itself.
 class ActionFailures extends ConsumerWidget {
   /// Creates the listener above [child].
   const new({required this.child, super.key});
@@ -44,9 +44,20 @@ class ActionFailures extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     listenToActions(ref, (state) {
       if (state case AsyncError(error: final Failure failure)) {
-        showFailure(context, failure);
+        // Behind the sheet, it would outlive another try that works.
+        if (!_isSheetOpen(context)) showFailure(context, failure);
       }
     });
     return child;
+  }
+
+  static bool _isSheetOpen(BuildContext context) {
+    var isOpen = false;
+    // Only looks at the route on top: nothing is popped.
+    Navigator.of(context, rootNavigator: true).popUntil((route) {
+      isOpen = route is ModalBottomSheetRoute;
+      return true;
+    });
+    return isOpen;
   }
 }

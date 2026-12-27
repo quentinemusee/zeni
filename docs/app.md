@@ -59,9 +59,10 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 - `WaitingForSync` shows until the first figures are there. `EditedItem` keeps
   what a form edits while a sync goes on. `ClosesWhenGone` leaves the page of
   something that no longer exists.
-- Controllers expose the failure of an action, and `ActionFailures` tells it:
-  a page never handles it. Add a new controller to the list of
-  `listenToActions` (`lib/app/shell/action_failures.dart`).
+- Controllers expose the failure of an action, and `ActionFailures` tells it,
+  unless a sheet is open and tells it itself: a page never handles it. Add a
+  new controller to the list of `listenToActions`
+  (`lib/app/shell/action_failures.dart`).
 - Totals are computed by Postgres. The exceptions are series that only show
   (month of the ring, curve of a balance, bars of the last months): the domain
   computes them from the transactions, anchored on the figures of the server.
