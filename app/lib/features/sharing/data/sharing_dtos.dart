@@ -13,6 +13,7 @@ abstract class SpaceMemberDto with _$SpaceMemberDto {
     required bool trustAll,
     required DateTime joinedAt,
     String? avatarUrl,
+    int? monthlyIncomeCents,
   }) = _SpaceMemberDto;
 
   factory fromJson(Map<String, Object?> json) => _$SpaceMemberDtoFromJson(json);

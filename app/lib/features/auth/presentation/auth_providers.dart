@@ -4,6 +4,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
+import 'package:zeni/features/auth/domain/usecases/change_income.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
@@ -26,6 +27,12 @@ ChangeLanguage changeLanguage(Ref ref) => ChangeLanguage(
 
 @riverpod
 ChangeName changeName(Ref ref) => ChangeName(
+  ref.watch(authRepositoryProvider),
+  ref.watch(profileRepositoryProvider),
+);
+
+@riverpod
+ChangeIncome changeIncome(Ref ref) => ChangeIncome(
   ref.watch(authRepositoryProvider),
   ref.watch(profileRepositoryProvider),
 );

@@ -85,6 +85,26 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   computes them from the transactions, anchored on the figures of the server.
   They follow the rules of the server (`SpendingRules`).
 
+### What the members of a group pay each month
+
+`features/contributions/` tells who pays what into the joint account.
+Postgres knows everything: what the group needs each month
+(`contribution_need`), who sent each transfer and which month it pays
+(`contribution_transfers`), who has paid and who is late
+(`contribution_months`). The app only divides an amount between the members, to
+show the parts while they are chosen: `splitNeed` follows the rounding of
+`private.contribution_shares`, and `split_need_test.dart` has the examples of
+`contributions.test.sql`.
+
+- An income belongs to its owner: `UserProfile.income` always shows, while
+  `SpaceMember.income` is `null` unless its owner shows it. Parts by income
+  tell the incomes, so they need every member to show theirs.
+- A part is only late on an account that is known since: read at the bank, or
+  for one kept by hand up to its last transaction.
+- A transfer that several members may have sent has no sender until someone
+  tells it, on the page of the contributions or in its details. The next ones
+  that look like it follow.
+
 ### The cache
 
 `CacheFile` encrypts it (SQLite3 Multiple Ciphers) with a key kept by the

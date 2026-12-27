@@ -31,6 +31,7 @@ void main() {
     changeRequests: false,
     appliedChanges: true,
     newSubscriptions: true,
+    contributionReminders: true,
     largeExpenseCents: 50000,
   );
 
@@ -159,6 +160,19 @@ void main() {
             .having((e) => e.label, 'label', 'FILMS')
             .having((e) => e.amount, 'amount', const Money.eur(-1349)),
       );
+      expect(
+        read('contribution_missing', {
+          'month': '2026-12-01',
+          'due_on': '2026-12-05',
+          'expected_cents': 60000,
+          'received_cents': 20000,
+          'currency': 'EUR',
+        }),
+        isA<ContributionMissing>()
+            .having((e) => e.dueOn, 'day', DateTime(2026, 12, 5))
+            .having((e) => e.expected, 'expected', const Money.eur(60000))
+            .having((e) => e.received, 'received', const Money.eur(20000)),
+      );
     });
 
     test('of a later version of the server is skipped', () {
@@ -199,6 +213,7 @@ void main() {
         AlertKind.banks,
         AlertKind.changes,
         AlertKind.subscriptions,
+        AlertKind.contributions,
       });
       expect(settings.thresholds, [80, 100]);
       expect(settings.ownThresholds, {
@@ -212,6 +227,19 @@ void main() {
       answer(inbox: [subscription('new', '2026-12-16T04:00:00Z')]);
       await repository.refresh();
       expect(await inbox(), [('new', false)]);
+    });
+
+    test('does without what an older server does not tell', () async {
+      answer(
+        settings: NotificationSettingsDto.fromJson(
+          settings.toJson()..remove('contribution_reminders'),
+        ),
+      );
+      await repository.refresh();
+
+      final kinds = (await cached()).kinds;
+      expect(kinds, contains(AlertKind.subscriptions));
+      expect(kinds, isNot(contains(AlertKind.contributions)));
     });
 
     test('has nothing to tell while the server knows no alert', () async {

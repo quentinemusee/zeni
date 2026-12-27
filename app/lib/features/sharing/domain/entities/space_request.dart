@@ -19,6 +19,9 @@ enum SpaceRequestKind {
 
   /// The default split of shared expenses.
   expenseSplit,
+
+  /// The contributions to the joint account.
+  contributionPlan,
 }
 
 /// Where a request stands.

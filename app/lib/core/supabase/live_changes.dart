@@ -58,6 +58,11 @@ class LiveChanges {
     follow('notifications', const [
       'notifications',
     ], event: PostgresChangeEvent.insert);
+    // On their own for the same reason.
+    follow('contributions', const [
+      'contribution_plans',
+      'contributions',
+    ], event: PostgresChangeEvent.all);
     return controller.stream;
   }
 }

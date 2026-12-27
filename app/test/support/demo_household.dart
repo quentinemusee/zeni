@@ -52,9 +52,14 @@ class DemoHousehold {
       'display_name': 'Camille Moreau',
       'avatar_url': null,
       'locale': null,
+      'monthly_income_cents': null,
+      'income_visible': false,
     },
   ];
   final List<Row> spaces = [];
+
+  /// The income of the others is only there if they show it; Camille's is in
+  /// their profile.
   final List<Row> members = [];
   final List<Row> accounts = [];
   final List<Row> connections = [];
@@ -81,6 +86,14 @@ class DemoHousehold {
   final List<Row> accountSources = [];
   final List<Row> sharedExpenses = [];
   final List<Row> settlements = [];
+
+  /// `space_id, valid_from, mode, need_cents, computed_cents, currency,
+  /// due_day, shares`: what the members agreed to pay, from each month on.
+  final List<Row> contributionPlans = [];
+
+  /// `transaction_id, space_id, user_id, source`: who sent a transfer to a
+  /// joint account.
+  final List<Row> contributions = [];
   final List<Row> invitations = [];
   final List<Row> notifications = [];
 
@@ -95,6 +108,7 @@ class DemoHousehold {
       'applied_changes': true,
       'new_subscriptions': true,
       'large_expense_cents': 50000,
+      'contribution_reminders': true,
     },
   ];
 
@@ -137,6 +151,8 @@ class DemoHousehold {
       accountSources,
       sharedExpenses,
       settlements,
+      contributionPlans,
+      contributions,
       invitations,
       notifications,
       notificationSettings,
@@ -154,6 +170,8 @@ class DemoHousehold {
       'display_name': 'Camille Moreau',
       'avatar_url': null,
       'locale': null,
+      'monthly_income_cents': null,
+      'income_visible': false,
     });
     spaces.add({
       'id': meSpace,
@@ -174,6 +192,7 @@ class DemoHousehold {
       'applied_changes': true,
       'new_subscriptions': true,
       'large_expense_cents': null,
+      'contribution_reminders': true,
     });
     alertThresholds.add({
       'user_id': me,
@@ -241,6 +260,7 @@ class DemoHousehold {
         'role': 'member',
         'trust_all': false,
         'joined_at': '2026-02-01T10:05:00Z',
+        'monthly_income_cents': 160000,
       },
     ]);
   }
@@ -956,6 +976,16 @@ class DemoHousehold {
       {'account_id': partnerAccount, 'space_id': homeSpace, 'level': 'balance'},
     ]);
     accountSources.add({'account_id': joint, 'owner_id': partner});
+    contributionPlans.add({
+      'space_id': homeSpace,
+      'valid_from': day(DateTime(today.year, today.month - 3)),
+      'mode': 'equal',
+      'need_cents': 100000,
+      'computed_cents': 49000,
+      'currency': 'EUR',
+      'due_day': 5,
+      'shares': <String, Object?>{me: 50000, partner: 50000},
+    });
     requests.addAll([
       {
         'id': 'request-budget',

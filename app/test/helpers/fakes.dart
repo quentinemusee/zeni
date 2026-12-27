@@ -17,6 +17,8 @@ import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
+import 'package:zeni/features/contributions/data/contributions_data_providers.dart';
+import 'package:zeni/features/contributions/domain/repositories/contributions_repository.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
@@ -149,6 +151,19 @@ MockSharedExpensesRepository emptySharedExpensesRepository() {
   return repository;
 }
 
+class MockContributionsRepository extends Mock
+    implements ContributionsRepository;
+
+/// A contributions repository of a server that does not know about them.
+MockContributionsRepository emptyContributionsRepository() {
+  registerFallbackValue(BudgetMonth(2026, 1));
+  final repository = MockContributionsRepository();
+  when(() => repository.watch(any())).thenAnswer((_) => Stream.value(null));
+  when(() => repository.refresh(any(), any()))
+      .thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository;
 
@@ -171,7 +186,7 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
 }
 
 /// The user `u1` and their sharing without a server: no member, request,
-/// visibility, change or notification.
+/// visibility, change, contribution or notification.
 List<Override> sharingOverrides([
   SharingRepository? sharing,
   SharedExpensesRepository? sharedExpenses,
@@ -187,6 +202,9 @@ List<Override> sharingOverrides([
   ),
   sharedExpensesRepositoryProvider.overrideWithValue(
     sharedExpenses ?? emptySharedExpensesRepository(),
+  ),
+  contributionsRepositoryProvider.overrideWithValue(
+    emptyContributionsRepository(),
   ),
   notificationsRepositoryProvider.overrideWithValue(
     emptyNotificationsRepository(),

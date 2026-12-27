@@ -22,7 +22,8 @@ abstract class NotificationDto with _$NotificationDto {
   static const columns = 'id, space_id, kind, payload, created_at, read_at';
 }
 
-/// The `public.notification_settings` row of the user.
+/// The `public.notification_settings` row of the user. What came later is
+/// null while the server does not know it: the app can be updated before it.
 @freezed
 abstract class NotificationSettingsDto with _$NotificationSettingsDto {
   const factory({
@@ -33,16 +34,12 @@ abstract class NotificationSettingsDto with _$NotificationSettingsDto {
     required bool changeRequests,
     required bool appliedChanges,
     required bool newSubscriptions,
+    bool? contributionReminders,
     int? largeExpenseCents,
   }) = _NotificationSettingsDto;
 
   factory fromJson(Map<String, Object?> json) =>
       _$NotificationSettingsDtoFromJson(json);
-
-  /// The columns to read.
-  static const columns =
-      'user_id, discreet, budget_alerts, consent_reminders, change_requests, '
-      'applied_changes, new_subscriptions, large_expense_cents';
 }
 
 /// A `public.alert_thresholds` row; without a budget, the usual ones.

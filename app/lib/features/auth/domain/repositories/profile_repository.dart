@@ -1,3 +1,4 @@
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
@@ -19,4 +20,12 @@ abstract interface class ProfileRepository {
     String userId,
     AppLanguage language,
   );
+
+  /// Saves the monthly [income] of [userId], `null` when they do not say it,
+  /// and whether the members of their spaces see it.
+  Future<Result<void, Failure>> updateIncome(
+    String userId,
+    Money? income, {
+    required bool isShown,
+  });
 }

@@ -4,10 +4,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yet_another_json_isolate/yet_another_json_isolate.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/contributions/domain/entities/contribution_plan.dart';
+import 'package:zeni/features/contributions/domain/usecases/split_need.dart';
 
 import 'demo_household.dart';
 import 'fake_postgrest.dart';
+
+part 'fake_contributions.dart';
 
 /// Decodes on the spot: a real isolate never answers under fake time.
 class _InlineJson implements YAJsonIsolate {
@@ -208,6 +213,7 @@ class FakeSupabase {
     'provision_matches': data.provisionMatches,
     'shared_expenses': data.sharedExpenses,
     'settlements': data.settlements,
+    'contribution_plans': data.contributionPlans,
     'space_requests': data.requests,
     'account_visibilities': data.visibilities,
     'account_sources': data.accountSources,
@@ -600,6 +606,7 @@ class FakeSupabase {
     ..._provisionFunctions,
     ..._sharingFunctions,
     ..._expenseFunctions,
+    ..._contributionFunctions,
     ..._notificationFunctions,
   };
 
@@ -1304,12 +1311,15 @@ class FakeSupabase {
 
   // -- Net worth -----------------------------------------------------------
 
+  /// What each space of the user holds: its own accounts, and those its
+  /// members show in it.
   List<Row> _netWorth() {
+    final spaces = {for (final space in data.spaces) space['id']};
     final lines = <(Object?, Object?), Row>{};
-    for (final account in data.accounts) {
-      if (account['is_card'] == true) continue;
-      final line = lines[(account['owner_space_id'], account['kind'])] ??= {
-        'space_id': account['owner_space_id'],
+    void add(Object? space, Row account) {
+      if (account['is_card'] == true || !spaces.contains(space)) return;
+      final line = lines[(space, account['kind'])] ??= {
+        'space_id': space,
         'kind': account['kind'],
         'currency': 'EUR',
         'balance_cents': 0,
@@ -1324,10 +1334,16 @@ class FakeSupabase {
         ..['expected_balance_cents'] =
             (line['expected_balance_cents']! as int) + expected;
     }
-    return [
-      for (final line in lines.values)
-        if (data.spaces.any((space) => space['id'] == line['space_id'])) line,
-    ];
+
+    for (final account in data.accounts) {
+      add(account['owner_space_id'], account);
+      for (final shown in data.visibilities) {
+        if (shown['account_id'] == account['id']) {
+          add(shown['space_id'], account);
+        }
+      }
+    }
+    return lines.values.toList();
   }
 
   // -- Sharing -------------------------------------------------------------
@@ -1360,7 +1376,26 @@ class FakeSupabase {
         _space(space)['expense_split'] = payload['split'];
       case 'combined_view':
         _space(space)['combined_view'] = true;
+      case 'contribution_plan':
+        _setPlan(space, payload);
     }
+  }
+
+  /// Alex answers the last thing Camille asked for, on another phone.
+  void answerAsAlex({required bool accept}) {
+    final request = data.requests.lastWhere(
+      (row) =>
+          row['status'] == 'pending' && row['created_by'] == DemoHousehold.me,
+    );
+    (request['space_request_votes']! as List).add(<String, Object?>{
+      'user_id': DemoHousehold.partner,
+      'accepted': accept,
+    });
+    _decide(
+      request,
+      accept ? 'applied' : 'rejected',
+      by: DemoHousehold.partner,
+    );
   }
 
   /// A request that is still [status]: nobody decides twice.
@@ -1377,7 +1412,12 @@ class FakeSupabase {
       (p) => [
         for (final member in data.members)
           if (member['space_id'] == p['p_space_id'])
-            {...member}..remove('space_id'),
+            {
+              ...member,
+              'monthly_income_cents': member['user_id'] == DemoHousehold.me
+                  ? data.profiles.single['monthly_income_cents']
+                  : member['monthly_income_cents'],
+            }..remove('space_id'),
       ],
     ),
     'invitation_preview': FakeFunction(const ['p_token'], returns: 'rows', (p) {

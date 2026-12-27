@@ -4,6 +4,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/contributions/domain/entities/contribution_plan.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -164,6 +165,20 @@ String requestText(
               : null,
           names,
         ),
+      );
+    case SpaceRequestKind.contributionPlan:
+      final plan = ContributionPlan.fromState(payload);
+      if (plan == null) return l10n.requestNoContributions;
+      return l10n.requestContributions(
+        format(plan.need),
+        plan.dueDay,
+        [
+          for (final MapEntry(key: user, value: share) in plan.shares.entries)
+            l10n.memberAmount(
+              names[user] ?? l10n.requestFormerMember,
+              format(share),
+            ),
+        ].join(', '),
       );
     case SpaceRequestKind.rule:
       final pattern =

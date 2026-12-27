@@ -86,6 +86,8 @@ Future<void> openNotification(
       }
     case SpaceChange():
       await const SpaceRoute().push<void>(context);
+    case ContributionMissing():
+      await const ContributionsRoute().push<void>(context);
     case LargeExpense(:final transactionId):
     case NewSubscription(:final transactionId):
       await showTransactionSheet(context, ref, transactionId);

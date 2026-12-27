@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
@@ -51,6 +52,15 @@ void main() {
       expect(member('a'), member('a'));
       expect(member('a').hashCode, member('a').hashCode);
       expect(member('a'), isNot(member('a', trustAll: true)));
+    });
+
+    test('change their income without anything else', () {
+      const income = Money.eur(240000);
+      final earner = member('a', trustAll: true).withIncome(income);
+
+      expect(earner.income, income);
+      expect(earner, isNot(member('a', trustAll: true)));
+      expect(earner.withIncome(null), member('a', trustAll: true));
     });
   });
 

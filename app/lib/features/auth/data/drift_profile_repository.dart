@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
@@ -34,6 +35,8 @@ class DriftProfileRepository implements ProfileRepository {
             displayName: dto.displayName,
             avatarUrl: Value(dto.avatarUrl),
             locale: Value(dto.locale),
+            monthlyIncomeCents: Value(dto.monthlyIncomeCents),
+            incomeVisible: dto.incomeVisible,
           ),
         );
   });
@@ -54,6 +57,22 @@ class DriftProfileRepository implements ProfileRepository {
     await _update(userId, ProfilesTableCompanion(locale: Value(language.code)));
   });
 
+  @override
+  Future<Result<void, Failure>> updateIncome(
+    String userId,
+    Money? income, {
+    required bool isShown,
+  }) => guardRemote(() async {
+    await _remote.updateIncome(userId, income?.cents, isShown: isShown);
+    await _update(
+      userId,
+      ProfilesTableCompanion(
+        monthlyIncomeCents: Value(income?.cents),
+        incomeVisible: Value(isShown),
+      ),
+    );
+  });
+
   Future<void> _update(String userId, ProfilesTableCompanion changes) =>
       (_database.update(
         _database.profilesTable,
@@ -66,5 +85,7 @@ extension on ProfileRow {
     displayName: displayName,
     avatarUrl: avatarUrl,
     language: AppLanguage.fromCode(locale),
+    income: monthlyIncomeCents == null ? null : Money.eur(monthlyIncomeCents!),
+    showsIncome: incomeVisible,
   );
 }

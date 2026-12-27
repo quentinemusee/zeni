@@ -25,4 +25,14 @@ class ProfileRemoteDataSource {
   /// Sets the interface language of [userId] (`null` = device language).
   Future<void> updateLocale(String userId, String? locale) =>
       _client.from('profiles').update({'locale': locale}).eq('id', userId);
+
+  /// Sets the monthly income of [userId] and whether others see it.
+  Future<void> updateIncome(
+    String userId,
+    int? cents, {
+    required bool isShown,
+  }) => _client
+      .from('profiles')
+      .update({'monthly_income_cents': cents, 'income_visible': isShown})
+      .eq('id', userId);
 }

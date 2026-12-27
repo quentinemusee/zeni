@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(29);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice shares "Home" with Bob and Carol, already left "Trip" and
@@ -120,6 +120,8 @@ from (values
    'a11ce000-0000-0000-0000-0000000000a2', -1500, 'FLOWERS'),
   ('b0000000-0000-0000-0000-000000000001',
    'a0000000-0000-0000-0000-000000000001', -80000, 'RENT'),
+  ('b0000000-0000-0000-0000-000000000008',
+   'a0000000-0000-0000-0000-000000000001', 45000, 'MONTHLY TRANSFER'),
   ('b0000000-0000-0000-0000-000000000002',
    'a0000000-0000-0000-0000-000000000004', -3000, 'TAXI'),
   ('b0000000-0000-0000-0000-000000000003',
@@ -297,6 +299,25 @@ from (values
 ) as x (who, split);
 select pg_temp.answer(x.who)
 from (values ('Alicia'), ('Bob'), ('Carol')) as x (who);
+
+-- What each pays to the joint account, since last month and as agreed anew;
+-- the transfers are expected on the last day, still to come.
+insert into public.contribution_plans
+values ('50000000-0000-0000-0000-000000000001',
+  (date_trunc('month', current_date) - interval '1 month')::date, 'custom',
+  90000, 0, 'EUR', 31,
+  '{"a11ce000-0000-0000-0000-000000000001": 45000,
+    "22222222-2222-2222-2222-222222222222": 45000}');
+select pg_temp.as_user('Bob',
+  $$select public.propose_contributions('50000000-0000-0000-0000-000000000001',
+    'custom', 100000, 31, '{"a11ce000-0000-0000-0000-000000000001": 50000,
+      "22222222-2222-2222-2222-222222222222": 30000,
+      "44444444-4444-4444-4444-444444444444": 20000}')$$);
+select pg_temp.answer(x.who) from (values ('Alicia'), ('Carol')) as x (who);
+select pg_temp.as_user('Bob',
+  $$select public.set_contribution('b0000000-0000-0000-0000-000000000008',
+    'a11ce000-0000-0000-0000-000000000001')$$);
+
 select pg_temp.budget('Alicia', null, 60000);
 insert into public.categories (id, space_id, name, created_by)
 values ('d0000000-0000-0000-0000-000000000001',
@@ -591,7 +612,7 @@ select results_eq(
     group by 1, 2 order by 1$$,
   $$values
     ('Holidays', '22222222-2222-2222-2222-222222222222'::uuid, 0::bigint),
-    ('Joint', '22222222-2222-2222-2222-222222222222', 1)$$,
+    ('Joint', '22222222-2222-2222-2222-222222222222', 2)$$,
   'the joint accounts stay, fed by Bob'
 );
 select results_eq(
@@ -608,7 +629,9 @@ select results_eq(
 );
 select results_eq(
   $$select r.kind::text, r.status::text, r.created_by,
-      r.payload -> 'amount_cents', r.payload -> 'split', r.previous -> 'split'
+      r.payload -> 'amount_cents',
+      coalesce(r.payload -> 'split', r.payload -> 'shares'),
+      coalesce(r.previous -> 'split', r.previous -> 'shares')
     from public.space_requests r order by 1, 2, 4, 5$$,
   $$values
     ('budget', 'applied', '22222222-2222-2222-2222-222222222222'::uuid,
@@ -617,11 +640,31 @@ select results_eq(
     ('budget', 'pending', '44444444-4444-4444-4444-444444444444', '9000',
       null, null),
     ('budget', 'pending', null, '60000', null, null),
+    ('contribution_plan', 'applied', '22222222-2222-2222-2222-222222222222',
+      null, '{"22222222-2222-2222-2222-222222222222": 30000,
+        "44444444-4444-4444-4444-444444444444": 20000}',
+      '{"22222222-2222-2222-2222-222222222222": 45000}'),
     ('expense_split', 'applied', null, null, 'null', 'null'),
     ('expense_split', 'applied', '22222222-2222-2222-2222-222222222222',
       null, '{"22222222-2222-2222-2222-222222222222": 30,
         "44444444-4444-4444-4444-444444444444": 20}', 'null')$$,
   'what waited for Alice applies, the rest of the history stays'
+);
+select results_eq(
+  $$select p.need_cents, p.shares from public.contribution_plans p
+    order by p.valid_from$$,
+  $$values
+    (90000::bigint, '{"22222222-2222-2222-2222-222222222222": 45000}'::jsonb),
+    (100000, '{"22222222-2222-2222-2222-222222222222": 30000,
+      "44444444-4444-4444-4444-444444444444": 20000}')$$,
+  'the contributions of the others stay what they were'
+);
+select results_eq(
+  $$select t.raw_label, c.user_id, c.source::text
+    from public.contributions c
+    join public.transactions t on t.id = c.transaction_id$$,
+  $$values ('MONTHLY TRANSFER', null::uuid, 'manual')$$,
+  'what Alice paid to the joint account stays, unnamed'
 );
 select is(
   (select s.expense_split from public.spaces s where s.name = 'Home'),

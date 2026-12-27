@@ -218,10 +218,11 @@ Réglage de l'espace partagé, choisi d'un commun accord :
 
 - Chaque membre déclare son revenu mensuel (facultatif, visible des autres membres seulement s'il l'accepte).
 - L'app propose une répartition : égale, ou au prorata des revenus. Exemple : 2 400 € et 1 600 € de revenus, 1 000 € de besoin commun → 600 € et 400 €.
-- Le besoin commun mensuel est calculé à partir des budgets communs + provisions communes + objectif d'épargne commun, et peut être saisi à la main.
+- Le besoin commun mensuel est calculé à partir des budgets communs + provisions communes + dépenses régulières sans budget (abonnements, factures) + objectif d'épargne commun, et peut être saisi à la main. Ce que le groupe verse déjà chaque mois est aussi proposé.
 - Les membres peuvent modifier la proposition. Une répartition n'entre en vigueur que lorsque tous l'ont acceptée ou ont donné leur autorisation globale ; une modification relance l'accord.
-- Les virements mensuels vers le compte commun sont reconnus automatiquement et cochent la contribution du mois. Un virement supplémentaire est enregistré comme contribution exceptionnelle.
-- Un rappel est envoyé si la contribution du mois n'est pas arrivée à la date prévue.
+- Une nouvelle répartition commence ce mois-ci si le jour prévu n'est pas passé, sinon le mois suivant.
+- Les virements mensuels vers le compte commun sont reconnus automatiquement et cochent la contribution du mois. Un virement supplémentaire est enregistré comme contribution exceptionnelle. Si plusieurs membres peuvent l'avoir envoyé, l'app demande de qui il vient, et s'en souvient.
+- Un rappel est envoyé si la contribution du mois n'est pas arrivée deux jours ouvrés après la date prévue, au membre concerné seulement. Un compte que la banque ne lit pas n'est en retard que d'après les opérations saisies.
 
 ## Alertes et notifications
 
@@ -388,7 +389,8 @@ Tout est rattaché à un espace (`space`) : l'espace perso d'un utilisateur est 
 | `alert_thresholds` | user\_id, budget\_id (null = modèle par défaut de l'utilisateur), percents | 80 et 100 créés à l'inscription ; un budget sans ligne suit le modèle |
 | `alert_events` | budget\_id, user\_id, percent, month | Garantit une seule alerte par seuil et par mois |
 | `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Règlements entre membres |
-| `contribution_plans` | id, space\_id, mode (equal, income\_ratio, custom), shares, status | Actif quand tous l'ont accepté |
+| `contribution_plans` | space\_id, valid\_from, mode (equal, income\_ratio, custom), need\_cents, computed\_cents, due\_day, shares | Écrit quand tous l'ont accepté ; historisé par mois budgétaire ; sans mode = plus rien n'est demandé |
+| `contributions` | transaction\_id, space\_id, user\_id, source (auto, manual, rejected) | De qui vient chaque virement vers le compte commun |
 | `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Demandes d'accord et historique des changements |
 | `change_approvals` | request\_id, user\_id, decision, via\_trust\_all | Trace qui a accepté, et comment |
 | `notification_settings` | user\_id, discreet, une colonne par type de notification, large\_expense\_cents | Réglages de chacun, créés à l'inscription |

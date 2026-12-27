@@ -7,6 +7,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/contributions/data/contributions_data_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
@@ -76,6 +77,8 @@ class TotalsRefresher extends _$TotalsRefresher {
     final results = await Future.wait([
       for (final month in {current, ?shown}) budgets.refresh(space.id, month),
       ref.read(provisionsRepositoryProvider).refresh(space.id, current),
+      if (!space.isPersonal)
+        ref.read(contributionsRepositoryProvider).refresh(space.id, current),
     ]);
     return results.map((result) => result.failureOrNull).nonNulls.firstOrNull;
   }

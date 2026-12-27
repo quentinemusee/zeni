@@ -42,6 +42,13 @@ const PAYLOADS: Payloads = {
     amount_cents: -1349,
     currency: "EUR",
   },
+  contribution_missing: {
+    month: "2026-12-01",
+    due_on: "2026-12-05",
+    expected_cents: 60000,
+    received_cents: 0,
+    currency: "EUR",
+  },
 };
 
 function content<K extends NotificationKind>(
@@ -94,6 +101,16 @@ const EXPECTED: Record<Locale, Record<NotificationKind, [PushText, PushText]>> =
       { title: "Nouvel abonnement détecté", body: "Maison · NETFLIX : 13,49\u00a0€ par mois" },
       { title: "Nouvel abonnement détecté", body: "Maison · NETFLIX" },
     ],
+    contribution_missing: [
+      {
+        title: "Votre contribution n'est pas arrivée",
+        body: "Maison · 600,00\u00a0€ attendus le 5 décembre",
+      },
+      {
+        title: "Votre contribution n'est pas arrivée",
+        body: "Maison · Elle était attendue le 5 décembre",
+      },
+    ],
   },
   en: {
     budget_threshold: [
@@ -122,6 +139,16 @@ const EXPECTED: Record<Locale, Record<NotificationKind, [PushText, PushText]>> =
     new_subscription: [
       { title: "New subscription detected", body: "Maison · NETFLIX: €13.49 per month" },
       { title: "New subscription detected", body: "Maison · NETFLIX" },
+    ],
+    contribution_missing: [
+      {
+        title: "Your contribution has not arrived",
+        body: "Maison · €600.00 expected on December 5",
+      },
+      {
+        title: "Your contribution has not arrived",
+        body: "Maison · It was expected on December 5",
+      },
     ],
   },
 };
@@ -197,6 +224,18 @@ Deno.test("the days left are counted in words", () => {
   assertEquals(title(0, "en"), "BoursoBank: the link expires today");
 });
 
+Deno.test("a contribution paid in part tells what is missing", () => {
+  const partly = content("contribution_missing", { received_cents: 45000 });
+  assertEquals(
+    pushText(partly, "fr").body,
+    "Il manque 150,00\u00a0€ sur les 600,00\u00a0€ attendus le 5 décembre",
+  );
+  assertEquals(
+    pushText(partly, "en").body,
+    "€150.00 missing out of €600.00 expected on December 5",
+  );
+});
+
 Deno.test("every kind of request has a name, whoever asked", () => {
   const body = (request_kind: RequestKind, locale: Locale) =>
     pushText(content("change_request", { request_kind, author_name: null }), locale).body;
@@ -207,6 +246,7 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "budget",
     "provision",
     "rule",
+    "contribution_plan",
   ];
   assertEquals(kinds.map((kind) => body(kind, "fr")), [
     "Un ancien membre propose de modifier la vue combinée",
@@ -215,6 +255,7 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "Un ancien membre propose de modifier un budget",
     "Un ancien membre propose de modifier une provision",
     "Un ancien membre propose de modifier une règle de catégorisation",
+    "Un ancien membre propose de modifier les contributions",
   ]);
   assertEquals(kinds.map((kind) => body(kind, "en")), [
     "A former member wants to change the combined view",
@@ -223,8 +264,9 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "A former member wants to change a budget",
     "A former member wants to change a provision",
     "A former member wants to change a categorization rule",
+    "A former member wants to change the contributions",
   ]);
-  assertThrows(() => body("contribution" as RequestKind, "fr"));
+  assertThrows(() => body("unknown" as RequestKind, "fr"));
 });
 
 Deno.test("a discreet text drops the amounts banks write in labels", () => {

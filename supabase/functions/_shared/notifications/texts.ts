@@ -14,7 +14,8 @@ export type RequestKind =
   | "expense_split"
   | "budget"
   | "provision"
-  | "rule";
+  | "rule"
+  | "contribution_plan";
 
 interface RequestPayload {
   request_id: string;
@@ -57,6 +58,14 @@ export interface Payloads {
     amount_cents: number;
     currency: string;
   };
+  contribution_missing: {
+    month: string;
+    due_on: string;
+    expected_cents: number;
+    /** Less than expected. */
+    received_cents: number;
+    currency: string;
+  };
 }
 
 export type NotificationKind = keyof Payloads;
@@ -89,6 +98,7 @@ const REQUESTS: Record<RequestKind, Record<Locale, string>> = {
   budget: { fr: "un budget", en: "a budget" },
   provision: { fr: "une provision", en: "a provision" },
   rule: { fr: "une règle de catégorisation", en: "a categorization rule" },
+  contribution_plan: { fr: "les contributions", en: "the contributions" },
 };
 
 const FRENCH: Writer = {
@@ -144,6 +154,23 @@ const FRENCH: Writer = {
     title: "Nouvel abonnement détecté",
     body: inSpace(n, labelOf(n, "fr") + amountOf(n, " : ", "fr", " par mois")),
   }),
+  contribution_missing: (n) => {
+    const { due_on, expected_cents, received_cents, currency } = n.payload;
+    const expected = formatMoney(expected_cents, currency, "fr");
+    const missing = formatMoney(expected_cents - received_cents, currency, "fr");
+    const day = formatDay(due_on, "fr");
+    return {
+      title: "Votre contribution n'est pas arrivée",
+      body: inSpace(
+        n,
+        n.discreet
+          ? `Elle était attendue le ${day}`
+          : received_cents === 0
+          ? `${expected} attendus le ${day}`
+          : `Il manque ${missing} sur les ${expected} attendus le ${day}`,
+      ),
+    };
+  },
 };
 
 const ENGLISH: Writer = {
@@ -194,6 +221,23 @@ const ENGLISH: Writer = {
     title: "New subscription detected",
     body: inSpace(n, labelOf(n, "en") + amountOf(n, ": ", "en", " per month")),
   }),
+  contribution_missing: (n) => {
+    const { due_on, expected_cents, received_cents, currency } = n.payload;
+    const expected = formatMoney(expected_cents, currency, "en");
+    const missing = formatMoney(expected_cents - received_cents, currency, "en");
+    const day = formatDay(due_on, "en");
+    return {
+      title: "Your contribution has not arrived",
+      body: inSpace(
+        n,
+        n.discreet
+          ? `It was expected on ${day}`
+          : received_cents === 0
+          ? `${expected} expected on ${day}`
+          : `${missing} missing out of ${expected} expected on ${day}`,
+      ),
+    };
+  },
 };
 
 const WRITERS: Record<Locale, Writer> = { fr: FRENCH, en: ENGLISH };

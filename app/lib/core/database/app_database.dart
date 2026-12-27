@@ -12,6 +12,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/budgets/data/budgets_tables.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
+import 'package:zeni/features/contributions/data/contributions_table.dart';
 import 'package:zeni/features/notifications/data/notifications_tables.dart';
 import 'package:zeni/features/provisions/data/provisions_tables.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_tables.dart';
@@ -55,6 +56,7 @@ part 'app_database.g.dart';
     SettlementsTable,
     MemberBalancesTable,
     SettleTransfersTable,
+    ContributionsTable,
     NotificationsTable,
     AlertSettingsTable,
   ],
@@ -65,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// To increase each time a table changes: the file of another version is
   /// thrown away, and the next sync fills a new one.
-  static const version = 15;
+  static const version = 16;
 
   bool _isClosed = false;
 
