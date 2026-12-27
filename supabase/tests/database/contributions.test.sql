@@ -929,16 +929,30 @@ select results_eq(
   'values (false)',
   'nobody is late while the bank was not read'
 );
-update public.accounts set balance_at = null
-where owner_space_id = pg_temp.home();
+-- Its balance typed today tells nothing of what arrived: only what was
+-- entered does, up to the fifteenth of July.
+update public.accounts
+set connection_id = null, provider_account_ref = null,
+  balance_at = '2026-10-20'
+where id = 'a0000000-0000-0000-0000-000000000000';
+update public.transactions
+set account_id = 'a0000000-0000-0000-0000-000000000009'
+where booked_at > '2026-07-20';
 select results_eq(
-  $$select is_late from pg_temp.months('Bob', '2026-07-20')
-    where month = '2026-07'$$,
-  'values (false)',
-  'nor on an account kept by hand'
+  $$select x.month, y.is_late
+    from (values ('2026-07', '2026-07-20'::date), ('2026-08', '2026-08-20'))
+        as x (month, today),
+      lateral pg_temp.months('Bob', x.today) y
+    where y.month = x.month order by 1$$,
+  $$values ('2026-07', true), ('2026-08', false)$$,
+  'an account kept by hand is known up to its last transaction'
 );
-update public.accounts set balance_at = '2026-07-20'
-where owner_space_id = pg_temp.home();
+update public.accounts
+set connection_id = 'c1000000-0000-0000-0000-000000000000',
+  provider_account_ref = 'joint', balance_at = '2026-07-20'
+where id = 'a0000000-0000-0000-0000-000000000000';
+update public.transactions
+set account_id = 'a0000000-0000-0000-0000-000000000000';
 
 -- ---------------------------------------------------------------------------
 -- Reminders

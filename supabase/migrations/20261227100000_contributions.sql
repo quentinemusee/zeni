@@ -391,8 +391,9 @@ $$;
 -- * received_cents: what counts for their share;
 -- * extra_cents: their exceptional contributions;
 -- * arrived_on: the day their share was paid, null while it is not;
--- * is_late: not paid two working days after it was expected, when the bank
---   has been read since.
+-- * is_late: not paid two working days after it was expected, when the
+--   current accounts are known since: read at the bank or, for those kept by
+--   hand, up to their last transaction.
 create function private.contribution_months_at(
   p_space_id uuid,
   p_today date
@@ -419,9 +420,18 @@ as $$
         as current_month,
       private.space_currency(s.id) as currency,
       (
-        select max(a.balance_at)::date from public.accounts a
+        select max(
+          case
+            when a.connection_id is not null then a.balance_at::date
+            else (
+              select max(t.booked_at) from public.transactions t
+              where t.account_id = a.id
+            )
+          end
+        )
+        from public.accounts a
         where a.owner_space_id = s.id and a.kind = 'checking'
-      ) as read_on
+      ) as known_on
     from public.spaces s
     where s.id = p_space_id
   ),
@@ -473,7 +483,7 @@ as $$
     coalesce(
       t.arrived_on is null
       and p_today > l.last_day
-      and sp.read_on >= l.last_day,
+      and sp.known_on >= l.last_day,
       false
     )
   from totals t
