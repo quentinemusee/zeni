@@ -9,6 +9,7 @@ Future<T?> chooseOne<T extends Object>(
   required List<T> options,
   required T current,
   required String Function(T option) label,
+  IconData Function(T option)? icon,
 }) async {
   if (ReadOnly.refuses(context)) return null;
   final chosen = await showDialog<T>(
@@ -19,6 +20,7 @@ Future<T?> chooseOne<T extends Object>(
         for (final option in options)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            leading: icon == null ? null : Icon(icon(option)),
             title: Text(label(option)),
             selected: option == current,
             trailing: option == current ? const Icon(Icons.check) : null,

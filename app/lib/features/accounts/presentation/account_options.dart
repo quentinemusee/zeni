@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
@@ -64,8 +65,16 @@ class _AccountOptions extends ConsumerWidget {
   final Account account;
 
   Future<void> _changeKind(BuildContext context, WidgetRef ref) async {
-    final kind = await _pickKind(context, account.kind);
-    if (kind == null || kind == account.kind || !context.mounted) return;
+    final l10n = context.l10n;
+    final kind = await chooseOne(
+      context,
+      title: l10n.accountChangeKind,
+      options: AccountKind.values,
+      current: account.kind,
+      label: (kind) => kind.label(l10n),
+      icon: (kind) => kind.icon,
+    );
+    if (kind == null || !context.mounted) return;
     await ref
         .read(accountsControllerProvider.notifier)
         .setKind(account.id, kind);
@@ -97,33 +106,6 @@ class _AccountOptions extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
     await ref.read(accountsControllerProvider.notifier).unlink(connection.id);
-  }
-
-  Future<AccountKind?> _pickKind(BuildContext context, AccountKind current) {
-    final l10n = context.l10n;
-    return showDialog<AccountKind>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.accountChangeKind),
-        children: [
-          RadioGroup<AccountKind>(
-            groupValue: current,
-            onChanged: (kind) => Navigator.of(dialogContext).pop(kind),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final kind in AccountKind.values)
-                  RadioListTile<AccountKind>(
-                    value: kind,
-                    title: Text(kind.label(l10n)),
-                    secondary: Icon(kind.icon),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
