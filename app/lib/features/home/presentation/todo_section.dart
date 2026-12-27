@@ -21,6 +21,8 @@ import 'package:zeni/features/contributions/domain/entities/contributions.dart';
 import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
 import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
@@ -80,6 +82,9 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
       // First, while the user still knows what they were doing.
       if (ref.watch(crashReportingProvider).value == CrashReportStatus.waiting)
         const CrashOfferTile(),
+      // It has just been put on the home screen, where it shows nothing.
+      if (ref.watch(offersWidgetAmountsProvider))
+        const WidgetAmountsOfferTile(),
       for (final request in requests) _RequestTile(request: request),
       for (final connection in expired) _ConsentTile(connection: connection),
       if (ref.watch(lateContributionProvider) case final part?)

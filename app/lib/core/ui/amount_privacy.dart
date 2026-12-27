@@ -11,22 +11,28 @@ part 'amount_privacy.g.dart';
 /// Whether the amounts are hidden, to open the app in public.
 @Riverpod(keepAlive: true)
 class AmountsHidden extends _$AmountsHidden {
-  static const _key = 'amounts_hidden';
+  /// The name of the choice among the local flags.
+  static const flag = 'amounts_hidden';
+
+  late Future<void> _restored;
 
   @override
   bool build() {
-    unawaited(_restore());
+    _restored = _restore();
     return false;
   }
 
+  /// Completes once the choice of the last launch is known.
+  Future<void> whenRestored() => _restored;
+
   Future<void> _restore() async {
-    if (await ref.read(localFlagsProvider).read(_key)) state = true;
+    if (await ref.read(localFlagsProvider).read(flag)) state = true;
   }
 
   /// Hides the amounts, or shows them again.
   void toggle() {
     state = !state;
-    unawaited(ref.read(localFlagsProvider).write(_key, value: state));
+    unawaited(ref.read(localFlagsProvider).write(flag, value: state));
   }
 }
 

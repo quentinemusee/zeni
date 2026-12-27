@@ -8,6 +8,8 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 
@@ -25,6 +27,7 @@ Future<void> showAvailable(BuildContext context) => showSheet<void>(
       onBalance: () => open(() => const AccountsRoute().go(context)),
       onPlans: () =>
           open(() => unawaited(const ProvisionsRoute().push<void>(context))),
+      onKeep: () => open(() => unawaited(addHomeWidget(context))),
     );
   },
 );
@@ -32,13 +35,21 @@ Future<void> showAvailable(BuildContext context) => showSheet<void>(
 /// The computation of what is available, one currency after the other.
 class AvailableSheet extends ConsumerWidget {
   /// Creates the content of the sheet.
-  const new({required this.onBalance, required this.onPlans, super.key});
+  const new({
+    required this.onBalance,
+    required this.onPlans,
+    required this.onKeep,
+    super.key,
+  });
 
   /// Shows the accounts.
   final VoidCallback onBalance;
 
   /// Shows the yearly expenses and the recurring operations.
   final VoidCallback onPlans;
+
+  /// Puts what is available on the home screen of the phone.
+  final VoidCallback onKeep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -97,6 +108,15 @@ class AvailableSheet extends ConsumerWidget {
               label: l10n.headerMonthEnd,
               help: l10n.availableMonthEndHelp,
               amount: header.monthEnd,
+            ),
+          ],
+          if (!(ref.watch(homeWidgetUpdatesProvider).value ?? true)) ...[
+            const Divider(indent: 24, endIndent: 24),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Icons.widgets_outlined),
+              title: Text(l10n.widgetKeep),
+              onTap: onKeep,
             ),
           ],
         ],

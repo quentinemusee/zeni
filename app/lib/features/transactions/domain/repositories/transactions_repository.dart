@@ -27,6 +27,9 @@ abstract interface class TransactionsRepository {
   /// Fetches everything from the server into the cache.
   Future<Result<void, Failure>> refresh();
 
+  /// Fetches the categories alone, for what only needs their names.
+  Future<Result<void, Failure>> refreshCategories();
+
   /// Puts [transactionId] in [categoryId]. With [learn], the label becomes a
   /// rule; with [applyToPast], the identical transactions still sorted
   /// automatically follow. Returns how many of those changed.

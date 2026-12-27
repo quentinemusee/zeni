@@ -12,6 +12,11 @@ class SecureLocalStorage extends LocalStorage {
 
   final FlutterSecureStorage _storage;
 
+  /// Completes once the last session given is on the phone: Supabase does not
+  /// wait for it.
+  Future<void> get saved => _saved;
+  Future<void> _saved = Future.value();
+
   @override
   Future<void> initialize() async {}
 
@@ -22,8 +27,14 @@ class SecureLocalStorage extends LocalStorage {
   Future<String?> accessToken() => _storage.read(key: _sessionKey);
 
   @override
-  Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: _sessionKey, value: persistSessionString);
+  Future<void> persistSession(String persistSessionString) {
+    final saving = _storage.write(
+      key: _sessionKey,
+      value: persistSessionString,
+    );
+    _saved = saving.then((_) {}, onError: (_) {});
+    return saving;
+  }
 
   @override
   Future<void> removePersistedSession() => _storage.delete(key: _sessionKey);

@@ -112,6 +112,20 @@ class CacheFile {
   }
 }
 
+/// A cache that leaves the file alone: for what runs while the app is closed,
+/// and could open or delete the file while the app starts.
+class CacheInMemory extends CacheFile {
+  @override
+  DatabaseConnection open(String userId, {required int version}) =>
+      DatabaseConnection(NativeDatabase.memory());
+
+  @override
+  Future<void> close(GeneratedDatabase database) => database.close();
+
+  @override
+  Future<void> delete() async {}
+}
+
 /// Gives [key] to SQLite, which encrypts every page with it.
 DatabaseSetup _unlock(String key) => (database) {
   // An ordinary SQLite would ignore the key: better no cache than a readable

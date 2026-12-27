@@ -6,6 +6,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/transactions/data/transactions_dtos.dart';
 import 'package:zeni/features/transactions/data/transactions_remote_data_source.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
@@ -194,22 +195,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
                   currency: currency,
                 ),
           ], mode: InsertMode.insertOrReplace)
-          ..insertAll(_database.categoriesTable, [
-            for (final dto in categories)
-              CategoriesTableCompanion.insert(
-                id: dto.id,
-                spaceId: dto.spaceId,
-                parentId: Value(dto.parentId),
-                nameKey: Value(dto.nameKey),
-                name: Value(dto.name),
-                icon: Value(dto.icon),
-                color: Value(dto.color),
-                systemKind: Value(dto.systemKind),
-                position: dto.position,
-                hidden: dto.hidden,
-                createdBy: Value(dto.createdBy),
-              ),
-          ])
+          ..insertAll(_database.categoriesTable, categories.map(_categoryRow))
           ..insertAll(_database.categorizationRulesTable, [
             for (final dto in rules)
               CategorizationRulesTableCompanion.insert(
@@ -224,6 +210,35 @@ class DriftTransactionsRepository implements TransactionsRepository {
       });
     });
   });
+
+  @override
+  Future<Result<void, Failure>> refreshCategories() => guardRemote(() async {
+    final categories = await _remote.fetchCategories();
+    await _database.transaction(() async {
+      await _database.delete(_database.categoriesTable).go();
+      await _database.batch(
+        (batch) => batch.insertAll(
+          _database.categoriesTable,
+          categories.map(_categoryRow),
+        ),
+      );
+    });
+  });
+
+  static CategoriesTableCompanion _categoryRow(CategoryDto dto) =>
+      CategoriesTableCompanion.insert(
+        id: dto.id,
+        spaceId: dto.spaceId,
+        parentId: Value(dto.parentId),
+        nameKey: Value(dto.nameKey),
+        name: Value(dto.name),
+        icon: Value(dto.icon),
+        color: Value(dto.color),
+        systemKind: Value(dto.systemKind),
+        position: dto.position,
+        hidden: dto.hidden,
+        createdBy: Value(dto.createdBy),
+      );
 
   /// Runs [write] on the server, then refreshes the cache.
   Future<Result<T, Failure>> _write<T>(Future<T> Function() write) async {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -124,6 +126,29 @@ void main() {
           (split.categoryId, split.amount.cents),
       ],
       [('food', -1500), ('home', -1000)],
+    );
+  });
+
+  test('the categories may come alone', () async {
+    when(remote.fetchCategories).thenAnswer(
+      (_) async => const [
+        CategoryDto(id: 'food', spaceId: 's1', position: 1, hidden: false),
+      ],
+    );
+    expect((await repository.refreshCategories()).isOk, isTrue);
+    expect(
+      [
+        for (final category in await repository.watchCategories().first)
+          category.id,
+      ],
+      ['food'],
+    );
+    verifyNever(remote.fetchTransactionVersions);
+
+    when(remote.fetchCategories).thenThrow(const SocketException('offline'));
+    expect(
+      (await repository.refreshCategories()).failureOrNull,
+      isA<NetworkFailure>(),
     );
   });
 
