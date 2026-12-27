@@ -36,6 +36,8 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   sheet). Its content must scroll, and leave room for the keyboard when it has
   a field. A sheet that starts something else closes first and returns a
   `PageAction`, that the page runs: its own context is gone.
+- A sheet or a dialog that no gesture opens waits for `leavingRoutesProvider`
+  first: above a page that is leaving, it would stay for ever.
 - The app draws behind the bars of the phone. A page that scrolls above the
   tabs ends its margin with `aboveNavigationBar(context)`, or its last button
   stays under those of the phone.
@@ -95,9 +97,10 @@ given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
 `appVersion`. A plugin called from a screen works on a phone, and breaks the
 tests of the whole app.
 
-- **Lock**: `LockGate` hides the pages, that go on behind it. `DeviceAuth` must
-  only ask while the app is in front, or the answer never comes. The activity
-  has to stay a `FlutterFragmentActivity` with an AppCompat theme.
+- **Lock**: `LockGate` hides the pages, that go on behind it. Nothing moves
+  there, though: a page that leaves does so once the app is open. `DeviceAuth`
+  must only ask while the app is in front, or the answer never comes. The
+  activity has to stay a `FlutterFragmentActivity` with an AppCompat theme.
 - **Launch**: `LockGate` keeps the launch image until it is known whether the
   app is locked: no empty page in between.
 - **Bars**: `PhoneBars` around the app keeps their icons readable, and

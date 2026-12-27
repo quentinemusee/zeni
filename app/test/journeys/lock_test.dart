@@ -202,6 +202,77 @@ void main() {
     await zeni.see('Join a shared space');
   });
 
+  group('a notification tapped behind the lock', () {
+    /// Leaves the app on its settings, choosing a language when [asking], and
+    /// comes back by the notification [id] without opening the lock.
+    Future<ZeniTester> tapped(
+      WidgetTester tester,
+      String id, {
+      bool asking = false,
+    }) async {
+      final zeni = await ZeniTester.start(tester, locks: true);
+      await zeni.tapIcon('Profile and settings');
+      if (asking) await zeni.tap('Language');
+      zeni.deviceAuth.answer = DeviceAuthResult.refused;
+      await zeni.leaveFor(const Duration(hours: 1));
+      zeni.pushes.tap(id);
+      await zeni.settle();
+      await zeni.see(locked);
+      zeni.deviceAuth.answer = DeviceAuthResult.granted;
+      return zeni;
+    }
+
+    for (final (id, name, shown) in [
+      ('notification-3', 'an expense', 'Label from the bank'),
+      ('notification-0', 'a bank', 'Where to approve the access?'),
+    ]) {
+      for (final asking in [false, true]) {
+        final above = asking ? 'a question' : 'a page';
+
+        testWidgets('shows $name once open, left on $above', (tester) async {
+          final zeni = await tapped(tester, id, asking: asking);
+          await zeni.tap('Unlock');
+          await zeni.see(shown);
+          await zeni.back();
+          await zeni.see('Activity');
+          await zeni.back();
+          await zeni.see('Hello Camille');
+        });
+
+        testWidgets('leaves nothing of $name to the link that follows, left on '
+            '$above', (tester) async {
+          final zeni = await tapped(tester, id, asking: asking);
+          await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
+          await zeni.tap('Unlock');
+          await zeni.see('Join a shared space');
+          // There is nothing to go back to.
+          await zeni.back();
+          await zeni.see('Join a shared space');
+        });
+      }
+    }
+
+    testWidgets('gives way to the next one', (tester) async {
+      final zeni = await tapped(tester, 'notification-3');
+      zeni.pushes.tap('notification-0');
+      await zeni.settle();
+      await zeni.tap('Unlock');
+      await zeni.see('Where to approve the access?');
+      await zeni.back();
+      await zeni.see('Activity');
+      zeni.dontSee('Label from the bank');
+    });
+
+    testWidgets('leaves nothing to who has to sign in', (tester) async {
+      final zeni = await tapped(tester, 'notification-3');
+      await zeni.server.client.auth.signOut();
+      await zeni.settle();
+      await zeni.see('Continue with Google');
+      await zeni.back();
+      await zeni.see('Continue with Google');
+    });
+  });
+
   testWidgets('signed out, there is nothing to lock', (tester) async {
     final zeni = await ZeniTester.start(tester, locks: true, signedIn: false);
     expect(zeni.deviceAuth.asked, isEmpty);

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/router/leaving_routes.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 
@@ -14,6 +15,7 @@ GoRouter appRouter(Ref ref) {
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [ref.read(leavingRoutesProvider)],
     routes: $appRoutes,
     refreshListenable: user,
     redirect: (context, state) =>
