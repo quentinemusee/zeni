@@ -83,6 +83,10 @@ void main() {
     await zeni.back();
     await zeni.type('Lidl, > 50 €, novembre…', '> 50 € novembre');
     await zeni.screenshot('search');
+    await zeni.tapIcon('Afficher le menu');
+    await zeni.screenshot('search_menu');
+    await zeni.tap(RegExp('^Exporter ces'));
+    await zeni.screenshot('export_done');
   });
 
   screens('quick sort', (zeni) async {

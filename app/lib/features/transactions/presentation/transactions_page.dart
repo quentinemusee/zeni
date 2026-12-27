@@ -12,6 +12,7 @@ import 'package:zeni/core/ui/month_bars.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
+import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
 import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
@@ -132,7 +133,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
   }
 }
 
-enum _MenuEntry { categories, rules }
+enum _MenuEntry { categories, rules, export }
 
 class _SearchField extends ConsumerStatefulWidget {
   const new();
@@ -166,6 +167,9 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       transactionFilterStateProvider.select((filter) => filter.isSearching),
     );
     final state = ref.read(transactionFilterStateProvider.notifier);
+    final shown = ref.watch(
+      transactionsInViewProvider.select((shown) => shown.length),
+    );
     return TextField(
       controller: _text,
       onChanged: state.search,
@@ -173,36 +177,54 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
       decoration: InputDecoration(
         hintText: l10n.transactionsSearch,
         prefixIcon: const Icon(Icons.search),
-        suffixIcon: searching
-            ? IconButton(
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (searching)
+              IconButton(
                 tooltip: l10n.transactionsSearchClear,
                 icon: const Icon(Icons.close),
                 onPressed: () => state.search(''),
-              )
-            : PopupMenuButton<_MenuEntry>(
-                onSelected: (entry) => unawaited(switch (entry) {
-                  _MenuEntry.categories => const CategoriesRoute().push<void>(
-                    context,
-                  ),
-                  _MenuEntry.rules => const RulesRoute().push<void>(context),
-                }),
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _MenuEntry.categories,
-                    child: ListTile(
-                      leading: const Icon(Icons.category_outlined),
-                      title: Text(l10n.categoriesTitle),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _MenuEntry.rules,
-                    child: ListTile(
-                      leading: const Icon(Icons.rule),
-                      title: Text(l10n.rulesTitle),
-                    ),
-                  ),
-                ],
               ),
+            PopupMenuButton<_MenuEntry>(
+              onSelected: (entry) => unawaited(switch (entry) {
+                _MenuEntry.categories => const CategoriesRoute().push<void>(
+                  context,
+                ),
+                _MenuEntry.rules => const RulesRoute().push<void>(context),
+                _MenuEntry.export => exportData(
+                  context,
+                  ref,
+                  transactions: ref.read(transactionsInViewProvider),
+                ),
+              }),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _MenuEntry.categories,
+                  child: ListTile(
+                    leading: const Icon(Icons.category_outlined),
+                    title: Text(l10n.categoriesTitle),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _MenuEntry.rules,
+                  child: ListTile(
+                    leading: const Icon(Icons.rule),
+                    title: Text(l10n.rulesTitle),
+                  ),
+                ),
+                if (shown > 0)
+                  PopupMenuItem(
+                    value: _MenuEntry.export,
+                    child: ListTile(
+                      leading: const Icon(Icons.file_download_outlined),
+                      title: Text(l10n.exportTransactions(shown)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

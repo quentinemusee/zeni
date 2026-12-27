@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/pushes.dart';
 
+import '../support/bank_files.dart';
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
 import '../support/reach.dart';
@@ -371,10 +372,61 @@ void main() {
     await check('thanks for the crash reports');
   }
 
+  /// Brings files into an account, takes them back, and saves some.
+  Future<void> visitFiles(ZeniTester zeni, Check check) async {
+    await zeni.openTab('Accounts');
+    await zeni.tap('PEA');
+    await check('account kept by hand');
+    await zeni.tap('Import a file');
+    await check('how to get a file');
+    zeni.documents.put('statement.pdf', '%PDF-1.7');
+    await zeni.tap('Choose a file');
+    await check('useless file');
+    zeni.documents.put(
+      'numbers.csv',
+      'Date;What;Price;Count\n14/12/2026;Cinema;24;2\n',
+    );
+    await zeni.tap('Choose another file');
+    await check('unclear file');
+    await zeni.tap('Price');
+    await check('money in only');
+    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
+    await zeni.tapIcon('Choose another file');
+    await check('import');
+    await zeni.tap('export.csv');
+    await check('columns');
+    await zeni.tap('Amount');
+    await check('column of the amounts');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('Balance after the import');
+    await check('balance');
+    await zeni.tap('Another amount');
+    await check('typed balance');
+    await zeni.tap('Cancel');
+    await zeni.tap('Add 4 transactions');
+    await check('imported');
+    await zeni.tapIcon('Account options');
+    await zeni.see('Remove the file imported on Dec 16, 2026');
+    await check('options after an import');
+    await zeni.tap('Remove the file imported on Dec 16, 2026');
+    await check('confirmation');
+    await zeni.tap('Remove');
+    await check('removed');
+
+    await zeni.openTab('Transactions');
+    await zeni.type('Lidl, > 50 €, November…', 'carrefour');
+    await zeni.tapIcon('Show menu');
+    await check('menu of a search');
+    await zeni.tap(RegExp('^Export these'));
+    await check('saved');
+  }
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'page of the contributions': visitContributions,
+    'page of the files': visitFiles,
     'page of a month that is over': visitMonthOver,
     'offline page': visitOffline,
     'locked page': visitLock,

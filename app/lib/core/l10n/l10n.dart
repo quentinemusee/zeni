@@ -22,6 +22,10 @@ extension L10nFormatting on AppLocalizations {
     }
   }
 
+  /// What stands before the cents, in what the user types and in the tables of
+  /// an export.
+  String get decimalSeparator => localeName.startsWith('fr') ? ',' : '.';
+
   /// Formats [money] with the currency symbol, following the current locale.
   String formatMoney(Money money) => _currencyFormat(
     localeName,

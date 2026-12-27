@@ -12,6 +12,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/files/presentation/import_tiles.dart';
 import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 
@@ -137,6 +138,7 @@ class _AccountOptions extends ConsumerWidget {
             ),
           ),
         ImportTiles(account: account, run: run),
+        ExportAccountTile(accountId: account.id, run: run),
         AccountSharingTiles(account: account, run: run),
         if (account.isManual)
           ListTile(

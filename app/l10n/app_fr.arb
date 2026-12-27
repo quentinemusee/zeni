@@ -798,5 +798,22 @@
   "importRemove": "Retirer le fichier importé le {date}",
   "importRemoveHint": "{count, plural, =1{1 opération} other{{count} opérations}}",
   "importRemoveConfirm": "{count, plural, =1{L'opération ajoutée par ce fichier sera retirée, avec la catégorie que vous lui avez donnée.} other{Les {count} opérations ajoutées par ce fichier seront retirées, avec les catégories que vous leur avez données.}}",
-  "importRemoveAction": "Retirer"
+  "importRemoveAction": "Retirer",
+  "exportTitle": "Exporter mes données",
+  "exportHint": "Opérations, comptes et budgets, en tableaux pour un tableur",
+  "exportTransactions": "{count, plural, =1{Exporter cette opération} other{Exporter ces {count} opérations}}",
+  "exportDone": "Enregistré. Rien ne protège ce fichier : gardez-le en lieu sûr.",
+  "exportFailed": "Le fichier n'a pas pu être enregistré à cet endroit. Essayez ailleurs.",
+  "exportNothing": "Il n'y a encore rien à exporter.",
+  "exportFiles": "operations, comptes, budgets, objectifs, paiements-reguliers, regles, remboursements",
+  "exportColumnsTransactions": "Date, Compte, Opération, Montant, Devise, Catégorie, Sous-catégorie, Partie, Virement interne, Partagée avec, Payée par, État, Libellé de la banque, Espace",
+  "exportColumnsAccounts": "Compte, Type, Banque, IBAN, Solde, Devise, Mis à jour le, Espace",
+  "exportColumnsBudgets": "Catégorie, Sous-catégorie, Limite, Report, Dépensé, Reste, Devise, Mois, Espace",
+  "exportColumnsGoals": "Objectif, Montant visé, Mis de côté, Devise, Échéance, Espace",
+  "exportColumnsRegular": "Nom, Montant, Devise, Fois par an, Prochaine échéance, Catégorie, Sous-catégorie, Mis de côté, Espace",
+  "exportColumnsRules": "Libellé, Exactement, Catégorie, Sous-catégorie, Espace",
+  "exportColumnsSettlements": "Date, De, À, Montant, Devise, Espace",
+  "exportYes": "Oui",
+  "exportPart": "{part} sur {count}",
+  "exportBooked": "Comptabilisée"
 }
