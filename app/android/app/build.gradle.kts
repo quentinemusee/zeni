@@ -81,9 +81,12 @@ kotlin {
 }
 
 dependencies {
-    // Pushes.kt
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    // CrashReports.kt
+    implementation("com.google.firebase:firebase-crashlytics")
+    // Pushes.kt
     implementation("com.google.firebase:firebase-messaging")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Without its Gradle plugin, that needs google-services.json, Crashlytics
+         stops the app at launch unless this says that it can do without the
+         number of the build. It only serves to translate the names that R8
+         changes, and proguard-rules.pro keeps them. -->
+    <bool name="com.google.firebase.crashlytics.RequireBuildId">false</bool>
+</resources>
