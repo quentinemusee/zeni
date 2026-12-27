@@ -23,4 +23,11 @@ abstract interface class NotificationsRepository {
   Future<Result<void, Failure>> changeSettings(
     AlertSettings Function(AlertSettings settings) change,
   );
+
+  /// Has the notifications also sent to a phone, in [language]; [address] is
+  /// where it receives them.
+  Future<Result<void, Failure>> registerPhone(String address, String language);
+
+  /// Stops sending them to the phone behind [address].
+  Future<Result<void, Failure>> unregisterPhone(String address);
 }

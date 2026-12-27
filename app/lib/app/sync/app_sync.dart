@@ -70,6 +70,9 @@ class AppSync extends _$AppSync {
     return _next ??= _after(current);
   }
 
+  /// Waits for the run that is going on, or for a new one.
+  Future<void> join() => _current ?? refresh();
+
   Future<void> _after(Future<void> current) async {
     try {
       await current;

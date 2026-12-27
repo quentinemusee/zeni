@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
@@ -39,6 +41,7 @@ class _AppShellState extends ConsumerState<AppShell>
 
   late final StreamSubscription<bool> _network;
   late final StreamSubscription<void> _live;
+  late final StreamSubscription<String> _taps;
   Timer? _soon;
 
   @override
@@ -52,6 +55,7 @@ class _AppShellState extends ConsumerState<AppShell>
       _soon?.cancel();
       _soon = Timer(_bunch, _sync);
     });
+    _taps = ref.read(pushesProvider).opened().listen(_open);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
@@ -60,6 +64,7 @@ class _AppShellState extends ConsumerState<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _soon?.cancel();
+    unawaited(_taps.cancel());
     unawaited(_live.cancel());
     unawaited(_network.cancel());
     super.dispose();
@@ -88,6 +93,13 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   void _sync() => unawaited(ref.read(appSyncProvider.notifier).refresh());
+
+  /// Opens the notification [id], tapped outside the app.
+  void _open(String id) {
+    // A sheet or a dialog would stay above it.
+    rootNavigatorKey.currentState?.popUntil((route) => route.settings is Page);
+    ActivityRoute(open: id).go(context);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
@@ -212,11 +213,24 @@ void main() {
     await check('lock');
   }
 
+  /// Turns the notifications of the phone off, and checks what offers them.
+  Future<void> visitSilence(ZeniTester zeni, Check check) async {
+    zeni.pushes.current = PushStatus.off;
+    await zeni.relaunch();
+    await zeni.see('Never miss a thing');
+    await check('offer of the alerts');
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Alerts');
+    await zeni.see('Your phone does not show these alerts');
+    await check('alerts that do not show');
+  }
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'offline page': visitOffline,
     'locked page': visitLock,
+    'page of a silent phone': visitSilence,
   };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {

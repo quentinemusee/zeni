@@ -13,6 +13,8 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
+import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
+import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -73,6 +75,7 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
       for (final transfer in transfers)
         if (transfer.fromUser != me) _DebtTile(debt: transfer),
       if (sort.thisMonth == 0 && sort.older > 0) _SortTile(counts: sort),
+      if (ref.watch(offersAlertsProvider)) const AlertsOfferTile(),
     ];
     final hidden = _all ? 0 : items.length - _shown;
 

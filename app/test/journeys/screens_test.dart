@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/demo_household.dart';
 import '../support/tolerant_goldens.dart';
@@ -116,6 +117,16 @@ void main() {
     await zeni.screenshot('activity');
     await zeni.tapIcon('Choisir mes alertes');
     await zeni.screenshot('alerts');
+  });
+
+  screens('silent phone', (zeni) async {
+    zeni.pushes.current = PushStatus.off;
+    await zeni.relaunch();
+    await zeni.see('Ne rien manquer');
+    await zeni.screenshot('silent_home');
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.tap('Alertes');
+    await zeni.screenshot('silent_alerts');
   });
 
   screens('settings', (zeni) async {

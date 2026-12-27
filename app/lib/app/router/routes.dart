@@ -131,11 +131,14 @@ class HomeRoute extends GoRouteData with $HomeRoute {
 
 /// What happened lately.
 class ActivityRoute extends GoRouteData with $ActivityRoute {
-  const new();
+  const new({this.open});
+
+  /// The notification to open at once, as if the user had tapped its line.
+  final String? open;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ActivityPage();
+      ActivityPage(open: open);
 }
 
 class AccountsRoute extends GoRouteData with $AccountsRoute {

@@ -300,6 +300,16 @@ class DriftNotificationsRepository implements NotificationsRepository {
     await _write(userId, change(_settings(await select.getSingle())));
   });
 
+  @override
+  Future<Result<void, Failure>> registerPhone(
+    String address,
+    String language,
+  ) => guardRemote(() => _remote.registerDevice(address, language));
+
+  @override
+  Future<Result<void, Failure>> unregisterPhone(String address) =>
+      guardRemote(() => _remote.unregisterDevice(address));
+
   /// Sends what differs between [before] and [after].
   Future<void> _send(
     String userId,

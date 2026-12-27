@@ -10,6 +10,7 @@ import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
@@ -83,6 +84,74 @@ class FakeDeviceAuth implements DeviceAuth {
     return answer == null
         ? Completer<DeviceAuthResult>().future
         : Future.syncValue(answer);
+  }
+}
+
+/// The notifications of the phone, as Android and Firebase handle them.
+class FakePushes implements Pushes {
+  final _taps = StreamController<String>.broadcast();
+
+  /// Whether the notifications show: the user may change it in the settings
+  /// of Android.
+  PushStatus current = PushStatus.on;
+
+  /// What the user answers when asked.
+  PushStatus answer = PushStatus.on;
+
+  /// How many times the user was asked.
+  int questions = 0;
+
+  /// Whether Firebase can be reached.
+  bool isReachable = true;
+
+  /// The name of the notifications in the settings of Android, once Firebase
+  /// knows the phone.
+  String? channel;
+
+  /// Whether the status bar was emptied.
+  bool isClear = true;
+
+  /// The notification that opened the app, until someone listens.
+  String? _tapped;
+
+  /// The user taps the notification [id] in the status bar.
+  void tap(String id) => _taps.hasListener ? _taps.add(id) : _tapped = id;
+
+  @override
+  Future<PushStatus> status() async => current;
+
+  @override
+  Future<PushStatus> ask() async {
+    questions++;
+    return current = answer;
+  }
+
+  @override
+  Future<String?> register({
+    required String name,
+    required String description,
+  }) async {
+    if (!isReachable) return null;
+    channel = name;
+    return 'installation';
+  }
+
+  @override
+  Future<bool> unregister() async {
+    if (isReachable) channel = null;
+    return isReachable;
+  }
+
+  @override
+  Future<void> clear() async => isClear = true;
+
+  @override
+  Stream<String> opened() async* {
+    if (_tapped case final id?) {
+      _tapped = null;
+      yield id;
+    }
+    yield* _taps.stream;
   }
 }
 

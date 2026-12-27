@@ -12,6 +12,7 @@ import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
@@ -42,7 +43,7 @@ Finder showing(Pattern text) =>
 
 /// The whole app running against a [FakeSupabase].
 class ZeniTester {
-  new _(this.tester, this.server, DateTime now) : _now = now;
+  new _(this.tester, this.server, this.pushes, DateTime now) : _now = now;
 
   final WidgetTester tester;
   final FakeSupabase server;
@@ -50,6 +51,7 @@ class ZeniTester {
   final links = FakeLinks();
   final network = FakeNetwork();
   final deviceAuth = FakeDeviceAuth();
+  final FakePushes pushes;
   final _cache = MemoryCache();
   final _spaces = MemorySpaceStore();
   final _flags = MemoryFlags();
@@ -60,12 +62,13 @@ class ZeniTester {
   DateTime _now;
 
   /// Starts the app and waits for its first sync; [locks] when its lock was
-  /// turned on before.
+  /// turned on before, [pushes] for a phone with other notifications.
   static Future<ZeniTester> start(
     WidgetTester tester, {
     FakeSupabase? server,
     bool signedIn = true,
     bool locks = false,
+    FakePushes? pushes,
     Phone phone = Phone.pixel,
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
@@ -92,6 +95,7 @@ class ZeniTester {
     final zeni = ZeniTester._(
       tester,
       fake,
+      pushes ?? FakePushes(),
       fake.data.today.add(const Duration(hours: 10)),
     );
     zeni._flags.values[AppLock.flag] = locks;
@@ -116,6 +120,7 @@ class ZeniTester {
         externalLinksProvider.overrideWithValue(links),
         networkProvider.overrideWithValue(network),
         deviceAuthProvider.overrideWithValue(deviceAuth),
+        pushesProvider.overrideWithValue(pushes),
         appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
       ],
     );
@@ -300,6 +305,7 @@ class ZeniTester {
 
   Future<void> _connect({required bool connected}) async {
     server.offline = !connected;
+    pushes.isReachable = connected;
     network.change(connected: connected);
     await settle();
   }

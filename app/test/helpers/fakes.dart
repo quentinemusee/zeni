@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
@@ -177,6 +178,9 @@ List<Override> sharingOverrides([
 ]) => [
   authUserIdProvider.overrideWithBuild((_, _) => 'u1'),
   networkProvider.overrideWithValue(FakeNetwork()),
+  pushesProvider.overrideWithValue(
+    FakePushes()..current = PushStatus.unavailable,
+  ),
   lastSyncStoreProvider.overrideWithValue(FakeLastSync()),
   sharingRepositoryProvider.overrideWithValue(
     sharing ?? emptySharingRepository(),

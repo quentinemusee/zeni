@@ -10,6 +10,7 @@ import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
+import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/change_alerts.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/notifications/presentation/threshold_picker.dart';
@@ -55,6 +56,7 @@ class AlertsPage extends ConsumerWidget {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
+                const PhoneAlertsNotice(),
                 SectionHeader(
                   title: l10n.alertsWhen,
                   padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),

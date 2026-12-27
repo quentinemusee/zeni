@@ -13,14 +13,18 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 
 class ZeniApp extends ConsumerWidget {
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Opened, closed and deleted with the session, whatever shows.
-    ref.listen(appDatabaseProvider, (_, _) {});
+    // They follow the session, whatever shows: the cache opens, closes and is
+    // deleted with it, and the alerts come to the phone as long as it lasts.
+    ref
+      ..listen(appDatabaseProvider, (_, _) {})
+      ..listen(phoneAlertsProvider, (_, _) {});
     final amountsHidden = ref.watch(amountsHiddenProvider);
     final offline = ref.watch(offlineProvider);
     return MaterialApp.router(

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(100);
+select plan(102);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -247,6 +247,8 @@ select is(pg_temp.function_problem('set_shared_expense_category', '{p_transactio
 select is(pg_temp.function_problem('unshare_expense', '{p_transaction_id}', '{}', null), null, 'function unshare_expense');
 select is(pg_temp.function_problem('record_settlement', '{p_space_id, p_from, p_to, p_amount_cents, p_currency}', '{}', null), null, 'function record_settlement');
 select is(pg_temp.function_problem('delete_settlement', '{p_settlement_id}', '{}', null), null, 'function delete_settlement');
+select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
+select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');
 select is(pg_temp.function_problem('set_alert_thresholds', '{p_budget_id, p_percents}', '{}', null), null, 'function set_alert_thresholds');
 select is(pg_temp.function_problem('reset_alert_thresholds', '{p_budget_id}', '{}', null), null, 'function reset_alert_thresholds');

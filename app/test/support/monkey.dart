@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/ui/brand_layout.dart';
 
 import 'demo_household.dart';
@@ -11,9 +12,9 @@ import 'fake_supabase.dart';
 import 'zeni_tester.dart';
 
 /// Someone who taps, types, scrolls and goes back at random, with a network
-/// that comes and goes, and a phone that locks the app when it [locks]. The
-/// app must neither crash, nor overflow, nor spin for ever, nor ask the server
-/// for something it does not know.
+/// that comes and goes, notifications to tap or to turn off, and a phone that
+/// locks the app when it [locks]. The app must neither crash, nor overflow,
+/// nor spin for ever, nor ask the server for something it does not know.
 void monkey(
   int seed, {
   int steps = 160,
@@ -83,7 +84,7 @@ Future<void> _play(ZeniTester zeni, Random random, List<String> story) async {
   final tester = zeni.tester;
   T oneOf<T>(List<T> choices) => choices[random.nextInt(choices.length)];
 
-  switch (random.nextInt(21)) {
+  switch (random.nextInt(22)) {
     case < 12:
       final targets = _touchable().hitTestable().evaluate().toList();
       if (targets.isEmpty) return await zeni.back();
@@ -127,6 +128,10 @@ Future<void> _play(ZeniTester zeni, Random random, List<String> story) async {
       final link = oneOf(_links);
       story.add('open $link');
       return await zeni.openLink(link);
+    case 20:
+      final pushed = 'notification-${random.nextInt(7)}';
+      story.add('tap $pushed in the status bar');
+      zeni.pushes.tap(pushed);
     default:
       final failing = zeni.server.failures.isEmpty;
       zeni.server.failures.clear();
@@ -147,7 +152,8 @@ Future<void> _play(ZeniTester zeni, Random random, List<String> story) async {
         DeviceAuthResult.interrupted,
       ]);
       zeni.deviceAuth.answer = answer;
-      story.add('leave, then $answer');
+      final alerts = zeni.pushes.current = oneOf(PushStatus.values);
+      story.add('leave, then $answer, with the notifications ${alerts.name}');
       await zeni.leaveFor(Duration(minutes: random.nextInt(600)));
   }
   await zeni.settle();

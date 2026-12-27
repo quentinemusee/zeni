@@ -84,4 +84,15 @@ class NotificationsRemoteDataSource {
     'mark_notifications_read',
     params: {'p_until': until.toUtc().toIso8601String()},
   );
+
+  /// See `public.register_device`.
+  Future<void> registerDevice(String address, String language) =>
+      _client.rpc<void>(
+        'register_device',
+        params: {'p_token': address, 'p_locale': language},
+      );
+
+  /// See `public.unregister_device`.
+  Future<void> unregisterDevice(String address) =>
+      _client.rpc<void>('unregister_device', params: {'p_token': address});
 }

@@ -7,6 +7,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 
 part 'settings_controller.g.dart';
 
@@ -31,7 +32,11 @@ class SettingsController extends _$SettingsController {
   }
 
   /// Closes the session.
-  Future<bool> signOut() => _run(ref.read(authRepositoryProvider).signOut);
+  Future<bool> signOut() {
+    final auth = ref.read(authRepositoryProvider);
+    final alerts = ref.read(phoneAlertsProvider.notifier);
+    return _run(() => alerts.forget().then((_) => auth.signOut()));
+  }
 
   /// Deletes the account for good, then closes the session.
   Future<bool> deleteAccount() =>

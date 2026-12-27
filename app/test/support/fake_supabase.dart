@@ -104,6 +104,9 @@ class FakeSupabase {
   /// The tables of a later version of the server, that this one lacks.
   final Set<String> missing = {};
 
+  /// The phones it sends the notifications to, with the language of each.
+  final Map<String, String> phones = {};
+
   /// Whether the server still knows the session of the phone.
   bool knowsSession = true;
 
@@ -1713,6 +1716,17 @@ class FakeSupabase {
       .removeWhere((row) => test(row, row['payload']! as Row));
 
   late final Map<String, FakeFunction> _notificationFunctions = {
+    'register_device': FakeFunction(const ['p_token', 'p_locale'], (p) {
+      if (!const {'fr', 'en'}.contains(p['p_locale'])) {
+        throw const FakePostgrestError.invalid('no such language');
+      }
+      phones['${p['p_token']}'] = '${p['p_locale']}';
+      return const _Nothing();
+    }),
+    'unregister_device': FakeFunction(const ['p_token'], (p) {
+      phones.remove(p['p_token']);
+      return const _Nothing();
+    }),
     'mark_notifications_read': FakeFunction(const ['p_until'], (p) {
       final until = DateTime.parse('${p['p_until']}');
       for (final row in data.notifications) {
