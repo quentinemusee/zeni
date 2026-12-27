@@ -152,13 +152,13 @@ Une provision transforme une dépense ponctuelle (assurance, taxe foncière, cad
 
 ### L'en-tête de solde
 
-En haut de l'écran d'accueil de chaque espace :
+Au centre de l'accueil de chaque espace, le **Disponible** ; un appui dessus montre le calcul :
 
 - **Solde** : somme des comptes courants visibles (le « Total »).
 - **Réservé** : montant accumulé des provisions non encore dépensées.
 - **Disponible** = Solde − Réservé − dépenses prévues d'ici la fin du mois (prélèvements récurrents détectés).
 
-L'épargne et les placements s'affichent à part, dans un écran Patrimoine.
+L'épargne et les placements s'affichent à part, dans le Patrimoine de l'onglet Comptes.
 
 ## Catégories et catégorisation
 
@@ -249,6 +249,31 @@ Les alertes de budget sont des seuils en pourcentage, aussi nombreux que voulu ;
 
 Les notifications restent consultables dans l'app pendant 90 jours. Envoi par Firebase Cloud Messaging, déclenché côté serveur : après une synchronisation demandée dans l'app, dès qu'un changement partagé est proposé ou appliqué, et le matin pour les rappels et les alertes de la synchronisation de la nuit. Aucun montant n'apparaît sur l'écran verrouillé si l'utilisateur active l'option « Notifications discrètes ».
 
+## Écrans et navigation
+
+L'app répond d'abord à « combien puis-je encore dépenser ? », et chaque chiffre s'ouvre sur ce qui le compose.
+
+### Principes d'usage
+
+- Une question par écran, la réponse en premier.
+- Ce qui attend l'utilisateur vient à lui, avec le bouton qui le règle.
+- Le futur est aussi visible que le passé : échéances à venir, solde de fin de mois.
+- Annuler plutôt que confirmer ; la confirmation est réservée à ce qui est définitif.
+
+### Les quatre onglets
+
+| Onglet | Contenu |
+| --- | --- |
+| Accueil | L'anneau du mois : le disponible au centre, les dépenses sur le trait, un repère à faire tourner pour revoir chaque jour ou voir la fin du mois. Puis « À faire » (accords, reconnexions, remboursements, opérations à trier), les comptes, les échéances à venir et les budgets à surveiller. |
+| Comptes | Le patrimoine, un bouton « Toutes les opérations », puis les comptes par type. Un compte s'ouvre sur ses opérations et la courbe de son solde ; on passe de l'un à l'autre sans revenir à la liste. |
+| Opérations | Celles de tous les comptes, mélangées. Une seule barre de recherche comprend un nom, un montant ou une date (« Lidl, > 50 €, novembre »), avec des filtres par compte et par sens. |
+| Budget | Les budgets, objectifs et provisions du mois. Un budget s'ouvre sur ses opérations et ses derniers mois. |
+
+- Les espaces sont des pastilles en haut de l'accueil ; celle qui attend une réponse porte un point.
+- L'avatar ouvre les paramètres, la cloche l'activité (les notifications des 90 derniers jours).
+- Le **tri express** présente une par une les opérations sans catégorie, avec des suggestions tirées de l'historique ; celles du même libellé sont classées ensemble.
+- Les montants se masquent d'un geste, pour ouvrir l'app en public.
+
 ## Autres fonctionnalités et feuille de route
 
 La V1 couvre l'usage quotidien à deux ; la V1.1 ajoute le confort ; la V2 prépare le produit.
@@ -301,7 +326,7 @@ L'app ne parle qu'à Supabase ; les Edge Functions, déclenchées chaque jour pa
 
 - **Par fonctionnalité**, chacune en trois couches : `presentation` (widgets, contrôleurs Riverpod), `domain` (entités, cas d'usage, interfaces de dépôt, en Dart pur), `data` (dépôts, tables drift, client Supabase).
 - **L'interface lit uniquement la base locale.** Les dépôts récupèrent les données de Supabase, les écrivent dans drift, et les écrans se mettent à jour par flux. Supabase Realtime pousse les changements d'un membre vers l'autre.
-- **Calculs à un seul endroit.** Consommation des budgets, provisions, disponible, équilibre et seuils d'alerte sont calculés dans Postgres (vues et fonctions SQL), pour que l'app et les alertes serveur donnent toujours les mêmes chiffres. L'app met les résultats en cache.
+- **Calculs à un seul endroit.** Consommation des budgets, provisions, disponible, équilibre et seuils d'alerte sont calculés dans Postgres (vues et fonctions SQL), pour que l'app et les alertes serveur donnent toujours les mêmes chiffres. L'app met les résultats en cache. Seules des séries d'affichage (anneau du mois, courbe d'un solde, derniers mois) sont calculées sur le téléphone, à partir des opérations et calées sur les chiffres du serveur.
 - **Argent en centimes entiers** (`int` côté Dart, `bigint` côté Postgres), jamais en virgule flottante ; un type `Money` (montant + devise) dans `core`.
 - **Erreurs typées** : les dépôts renvoient un `Result<T, Failure>` (union scellée), pas d'exception qui traverse les couches.
 
@@ -395,7 +420,7 @@ Les règles de visibilité sont appliquées par Postgres (Row Level Security) et
 
 - Verrouillage par empreinte (ou code de l'appareil) à l'ouverture et après 5 minutes en arrière-plan, activable dans les paramètres.
 - Base drift chiffrée (SQLite3 Multiple Ciphers), clé dans le Keystore Android via flutter\_secure\_storage. Elle appartient à la session : se déconnecter, ou perdre sa session, l'efface, et elle ne part dans aucune sauvegarde.
-- Écrans masqués dans la liste des applications récentes (`FLAG_SECURE`).
+- Écrans masqués dans la liste des applications récentes et captures refusées (`FLAG_SECURE`). La variante `dev` ne masque que la liste, et à partir d'Android 13, pour que les testeurs puissent envoyer des captures.
 - Option « Notifications discrètes » : aucun montant sur l'écran verrouillé.
 
 ### Données personnelles
@@ -410,9 +435,9 @@ L'app s'ouvre sans réseau en affichant les dernières données, existe en fran�
 
 ### Hors-ligne
 
-- Au démarrage sans réseau, un bandeau indique : « Pas de connexion — données du \<date et heure de la dernière synchronisation>, elles peuvent ne pas refléter l'état actuel de vos finances. »
+- Sans réseau, un bandeau indique en bas de chaque écran : « Pas de connexion — données du \<date et heure de la dernière synchronisation>, elles peuvent ne pas refléter l'état actuel de vos finances. »
 - Le bandeau reste visible tant que le réseau manque et disparaît à la première synchronisation réussie.
-- En V1, l'app est en lecture seule hors-ligne : les actions qui modifient des données sont désactivées avec une explication. Les modifications hors-ligne viennent en V2.
+- En V1, l'app est en lecture seule hors-ligne : un appui sur une action qui modifie des données explique pourquoi elle attend la connexion. Les modifications hors-ligne viennent en V2.
 
 ### Traduction
 
@@ -430,7 +455,7 @@ L'app s'ouvre sans réseau en affichant les dernières données, existe en fran�
 ### Qualité du code
 
 - Lint strict (`very_good_analysis`), formatage imposé, aucun avertissement accepté en CI.
-- Couverture de 100 % exigée sur la couche domain, bloquante en CI. Tests unitaires sur `domain` et les dépôts (mocktail), tests de widgets sur les écrans clés, tests d'intégration sur les parcours connexion, liaison bancaire (sandbox) et partage.
+- Couverture de 100 % exigée sur la couche domain, bloquante en CI. Tests unitaires sur `domain` et les dépôts (mocktail), tests de widgets sur les écrans clés. Les parcours des utilisateurs se jouent dans l'app entière, sur un faux serveur dont les hypothèses sont vérifiées contre le vrai schéma : captures d'écran comparées, accessibilité, gestes au hasard (voir `docs/app.md`).
 - Tests SQL pgTAP sur les règles d'accès et les vues de calcul (provisions, disponible, équilibre).
 - CI GitHub Actions : analyse, tests, migrations Supabase appliquées sur une base éphémère, build de l'APK, envoi sur App Distribution.
 - Un fichier `CLAUDE.md` à la racine décrit les conventions, pour que Claude Code les suive.
@@ -507,8 +532,8 @@ Le principal risque est la dépendance à un accès bancaire gratuit qui peut ch
 ### Points à trancher pendant le développement
 
 - Liste exacte des catégories et règles par défaut (proposition à valider au jalon 3).
-- Couleur de marque et icône de Zeni : fixées avec les maquettes, après une première version fonctionnelle.
-- Durée de verrouillage automatique (5 minutes proposées).
+
+Tranché depuis : la couleur de marque est un vert jade, et l'icône un trait de pinceau en anneau, celui de l'accueil ; le verrouillage automatique vient après 5 minutes.
 
 ### Sources
 
