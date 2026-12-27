@@ -124,6 +124,37 @@ show the parts while they are chosen: `splitNeed` follows the rounding of
   tells it, on the page of the contributions or in its details. The next ones
   that look like it follow.
 
+### Files
+
+`features/files/` brings the CSV file of a bank into an account, and writes
+what Zeni knows in CSV files.
+
+- **Reading**: nothing in such a file tells how it is made, and no two banks
+  agree. `FindLayout` finds the columns from their names and from what they
+  hold, `ReadStatement` reads the operations. What they cannot tell, the page
+  asks (`StatementLayout.missing`). When the file of a bank is not understood,
+  first add one like it to `test/support/bank_files.dart`: every sample goes
+  through all the tests.
+- **Nothing twice**: Postgres compares the file with the account
+  (`preview_import`): the same amount, four days apart at most, the most alike
+  label first. A line only matches one transaction, so two coffees at the same
+  price stay two. The app sends the decision of the user for each line, and
+  `import_lines` compares again, as the bank may have come in between.
+- **Lost answers**: the page chooses the id of its import. Asking twice for
+  the same one adds nothing.
+- **Balance**: `ImportDraft` shows the one the account will have. The server
+  moves it only by what is later than `counted_until`, the last day that the
+  balance already counts.
+- **Undo**: only the last import of an account, whose balance comes back
+  unless something else changed it since. Once the bank gives an imported
+  transaction, it is no longer part of the import.
+- **Writing**: `ExportBook` makes the tables, from the cache only: it works
+  offline. A split transaction has a row for each part, so that every category
+  adds up. `ReadStatement` knows these columns in both languages: Zeni reads
+  back what it writes, and `export_test.dart` checks it.
+- A label may start with `=`: `asTextCell` keeps a spreadsheet from running
+  it, and `fromTextCell` takes the protection off.
+
 ### The cache
 
 `CacheFile` encrypts it (SQLite3 Multiple Ciphers) with a key kept by the
@@ -148,8 +179,8 @@ Buttons keep their look.
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
 given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
-`CrashReports`, `HomeWidget`, `appVersion`. A plugin called from a screen works
-on a phone, and breaks the tests of the whole app.
+`CrashReports`, `HomeWidget`, `Documents`, `appVersion`. A plugin called from a
+screen works on a phone, and breaks the tests of the whole app.
 
 - **Lock**: `LockGate` hides the pages, that go on behind it. Nothing moves
   there, though: a page that leaves does so once the app is open. `DeviceAuth`
@@ -165,6 +196,9 @@ on a phone, and breaks the tests of the whole app.
   in the recent apps, and from Android 13 on, so that testers can send
   screenshots (`values/bools.xml`).
 - **Notifications**: see [notifications.md](notifications.md).
+- **Files**: `Documents` opens the file picker of Android, that needs no
+  permission: the app only sees the file that the user picks, and only writes
+  where they say. Leaving for it more than five minutes locks the app again.
 - **Crash reports**: see [below](#crash-reports).
 - **Widget**: see [below](#the-widget).
 
@@ -277,9 +311,9 @@ testWidgets('a budget opens its transactions', (tester) async {
 
 - `ZeniTester` (`test/support/`) also loses the network (`loseNetwork`),
   leaves the app for a while (`leaveFor`), closes and opens it again
-  (`relaunch`), follows a link (`openLink`). Use its `settle()`, not
-  `pumpAndSettle()`, and its `turn()` for a single frame: drift needs real
-  turns of the event loop.
+  (`relaunch`), follows a link (`openLink`), picks a file (`documents.put`).
+  Use its `settle()`, not `pumpAndSettle()`, and its `turn()` for a single
+  frame: drift needs real turns of the event loop.
 - `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
   Auth, from the data of `DemoHousehold`. It can fail (`failures`), be slow
   (`latency`), or be older than the app (`missing`). It refuses what it does

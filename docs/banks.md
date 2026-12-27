@@ -67,6 +67,14 @@ App Links: `hosting/public/.well-known/assetlinks.json` lists the SHA-256 of
 every key that signs an installed build (PC debug key, CI key; the
 `distribute` workflow prints the CI one).
 
+## When a bank cannot be linked
+
+Its website still gives the operations in a CSV file, often over several
+years: "Import a file", in the options of any account, reads it and leaves out
+what the account already has. See [app.md](app.md#files). When the access to
+the bank comes back, what it gives takes over the imported operations and
+keeps their categories.
+
 ## What each bank provides
 
 Filled in from `bank_sync_runs.report` after linking the real accounts.
