@@ -25,19 +25,32 @@ class _LockGateState extends ConsumerState<LockGate>
   /// Whether going back means something for the pages.
   bool _pagesGoBack = false;
 
+  /// Whether the launch image of the phone still covers everything.
+  bool _launching = true;
+
   bool get _open => ref.read(appLockProvider).showsPages;
 
   @override
   void initState() {
     super.initState();
-    // Before the router does: the first one answers the back button.
-    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance
+      // Before the router does: the first one answers the back button.
+      ..addObserver(this)
+      // The launch image stays until it is known what to show.
+      ..deferFirstFrame();
   }
 
   @override
   void dispose() {
+    _endLaunch();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _endLaunch() {
+    if (!_launching) return;
+    _launching = false;
+    WidgetsBinding.instance.allowFirstFrame();
   }
 
   /// Leaves the app rather than the page behind the lock.
@@ -61,6 +74,8 @@ class _LockGateState extends ConsumerState<LockGate>
     });
     final lock = ref.watch(appLockProvider);
     final open = lock.showsPages;
+    // What is being built is then the first thing to show.
+    if (lock != LockStatus.unknown) _endLaunch();
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -79,10 +94,8 @@ class _LockGateState extends ConsumerState<LockGate>
         ),
         if (!open)
           Material(
-            child: lock == LockStatus.locked
-                ? const _LockPage()
-                // For a blink, as the splash screen.
-                : null,
+            // Nothing yet under the launch image.
+            child: lock == LockStatus.locked ? const _LockPage() : null,
           ),
       ],
     );
