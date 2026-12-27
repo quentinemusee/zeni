@@ -117,6 +117,7 @@ tests of the whole app.
 | the title of a section, an empty page | `SectionHeader`, `EmptyState` |
 | a text, a number, one choice among a few | `askText`, `chooseOne` |
 | a category to choose, search or create | `pickCategory`, `showCategories` |
+| the icon of a category | `CategoryAvatar`: `visibleOn` makes it show in any colour |
 | an amount | `context.money`, `context.roundMoney`: the user can hide them |
 | a budget | `BudgetTile`, `BudgetHero`, `BudgetPace` |
 | charts | `BalanceCurve`, `MonthBars`, `MonthRing` |
