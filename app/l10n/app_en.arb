@@ -1228,5 +1228,19 @@
   "settingsMonthStartDay": "Day {day}",
   "@settingsMonthStartDay": {"description": "A day of the month, from 1 to 31.", "placeholders": {"day": {"type": "int"}}},
   "deleteAccountReturn": "You can come back later, starting from scratch.",
-  "@deleteAccountReturn": {"description": "Under the button that deletes the account."}
+  "@deleteAccountReturn": {"description": "Under the button that deletes the account."},
+  "alertsOffer": "Never miss a thing",
+  "@alertsOffer": {"description": "Title of the tile of the first screen that offers to show the alerts on the phone"},
+  "alertsOfferDecline": "No thanks",
+  "@alertsOfferDecline": {"description": "Tooltip of the button that puts away the offer to show the alerts on the phone"},
+  "alertsTurnOn": "Turn on",
+  "@alertsTurnOn": {"description": "Button that lets the phone show the alerts"},
+  "alertsPhoneOff": "Your phone does not show these alerts",
+  "@alertsPhoneOff": {"description": "Title of the notice of the alerts page while the notifications are turned off on the phone"},
+  "alertsPhoneOffHint": "They only appear in the app, under the bell.",
+  "@alertsPhoneOffHint": {"description": "Text of the notice of the alerts page while the notifications are turned off on the phone"},
+  "alertsChannel": "Budgets, banks and changes in your spaces",
+  "@alertsChannel": {"description": "Description of the alerts in the notification settings of Android"},
+  "alertsOfferText": "Get your alerts on this phone",
+  "@alertsOfferText": {"description": "Text of the tile of the first screen that offers to show the alerts on the phone"}
 }
