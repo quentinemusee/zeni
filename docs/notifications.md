@@ -46,6 +46,7 @@ app  ──► public.notifications (select, Realtime): the inbox
 | `new_subscription` | after a sync: a recurring expense that just appeared, which takes three monthly payments | series |
 | `consent_expiring` | by the job of the morning, the last 7 days of a consent | bank, day |
 | `contribution_missing` | by the job of the morning, to the member whose transfer to the joint account did not come two working days after it was expected | space, month |
+| `month_ended` | by the job of the morning, to each member of a space whose budget month ended in the last three days, if money came in or went out | space, month |
 | `change_request` | as long as a request waits for the member's answer | request |
 | `change_applied` | when a change did without a member who trusts all | request |
 
