@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/documents.dart';
@@ -39,7 +40,7 @@ class ImportPage extends ConsumerStatefulWidget {
   /// The account that receives the operations.
   final String accountId;
 
-  /// The file, when the user already chose it.
+  /// The file, when the user chose it before the account.
   final PickedDocument? file;
 
   @override
@@ -310,7 +311,11 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         },
       );
     }
-    if (mounted) closePage(context);
+    if (!mounted) return;
+    if (widget.file == null) return closePage(context);
+    // The page below asked for the account: the user goes to the one that has
+    // the operations.
+    AccountRoute(accountId: widget.accountId, $extra: widget.file).go(context);
   }
 
   @override

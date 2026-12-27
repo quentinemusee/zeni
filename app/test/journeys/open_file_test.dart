@@ -63,6 +63,27 @@ void main() {
     await zeni.see('PEA');
   });
 
+  testWidgets('a file goes to the wrong account', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.openTab('Transactions');
+    await open(zeni, 'n26.csv', bankFiles['N26']!);
+    await zeni.tap('Compte joint');
+    await zeni.see('Compte joint, from Dec 3, 2026 to Dec 14, 2026');
+    // Back asks again, and still has the file.
+    await zeni.back();
+    await zeni.see('Which account is it for?');
+    await zeni.tap('PEA');
+    await zeni.see('PEA, from Dec 3, 2026 to Dec 14, 2026');
+    await zeni.tap('Add 4 transactions');
+    await zeni.see('4 transactions added');
+    await zeni.see('€5,632.10');
+    // The question is over.
+    await zeni.back();
+    zeni.dontSee('Which account is it for?');
+    await zeni.see('Livret A');
+    expect(booked(zeni.server, DemoHousehold.pea), hasLength(4));
+  });
+
   testWidgets('a file opens Zeni', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.relaunch(

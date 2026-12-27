@@ -73,7 +73,7 @@ final class ReadStatement {
   static const maxLines = 10000;
 
   /// The most rows of a file, that may hold several accounts.
-  static const _mostRows = 5 * maxLines;
+  static const int _mostRows = 5 * maxLines;
 
   /// The start of the text files that are something else: a web page, a PDF,
   /// or what accounting programs exchange.

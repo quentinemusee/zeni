@@ -163,35 +163,30 @@ class AccountsRoute extends GoRouteData with $AccountsRoute {
 
 /// An account with its operations.
 class AccountRoute extends GoRouteData with $AccountRoute {
-  const new({required this.accountId});
+  const new({required this.accountId, this.$extra});
 
   final String accountId;
 
-  // The page may show another account since: a file that comes for this one
-  // leads back to it.
+  /// The file that has just filled the account, if any.
+  final PickedDocument? $extra;
+
+  // The page may show another account since: the file leads back to this one.
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      AccountPage(key: ObjectKey(state.extra), accountId: accountId);
+      AccountPage(key: ObjectKey($extra), accountId: accountId);
 }
 
 class ImportRoute extends GoRouteData with $ImportRoute {
-  const new({required this.accountId, this.$extra});
+  const new({required this.accountId});
 
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   /// The account that receives the operations of a file.
   final String accountId;
 
-  /// The file; without one, the phone asks for it.
-  final PickedDocument? $extra;
-
-  // Another file, or another account, starts the import again.
   @override
-  Widget build(BuildContext context, GoRouterState state) => ImportPage(
-    key: ValueKey((accountId, $extra)),
-    accountId: accountId,
-    file: $extra,
-  );
+  Widget build(BuildContext context, GoRouterState state) =>
+      ImportPage(accountId: accountId);
 }
 
 /// The way into the import from a file rather than from an account.
@@ -205,6 +200,20 @@ class ImportFileRoute extends GoRouteData with $ImportFileRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       WhichAccountPage(file: $extra);
+}
+
+/// The import above the page that asked for the account: Back asks again.
+@TypedGoRoute<ImportIntoRoute>(path: '/import/:accountId')
+class ImportIntoRoute extends GoRouteData with $ImportIntoRoute {
+  const new({required this.accountId, this.$extra});
+
+  final String accountId;
+
+  final PickedDocument? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ImportPage(accountId: accountId, file: $extra);
 }
 
 /// The same page above one that hides the tabs.

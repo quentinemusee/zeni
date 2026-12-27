@@ -49,9 +49,10 @@ class _WhichAccountPageState extends ConsumerState<WhichAccountPage> {
 
   void _pickAgain() => unawaited(_pick());
 
-  /// Goes on with the import, above the page of the account that gets it.
-  void _import(String accountId) =>
-      ImportRoute(accountId: accountId, $extra: _file).go(context);
+  /// Goes on with the import above this page, for who chose the wrong account.
+  void _import(String accountId) => unawaited(
+    ImportIntoRoute(accountId: accountId, $extra: _file).push<void>(context),
+  );
 
   Future<void> _choose(Account account) async {
     if (ReadOnly.refuses(context)) return;
