@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zeni/app/router/leaving_routes.dart';
+import 'package:zeni/app/router/in_front.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/pushes.dart';
-import 'package:zeni/core/ui/in_front.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
@@ -55,7 +54,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   }
 
   /// Opens the notification the user comes from, unless they have moved on by
-  /// the time it is there and what they had left above the tabs is gone.
+  /// the time it is there.
   Future<void> _open() async {
     final id = widget.open;
     if (id == null) return;
@@ -66,8 +65,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     );
     if (!mounted || widget.open != id) return;
     setState(() => _isOpening = false);
-    await ref.read(leavingRoutesProvider).gone();
-    if (!mounted || widget.open != id) return;
     if (notification != null && isInFront(context)) {
       await openNotification(context, ref, notification);
     }

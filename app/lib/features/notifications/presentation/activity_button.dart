@@ -26,7 +26,7 @@ class ActivityButton extends ConsumerWidget {
         smallSize: 8,
         child: const Icon(Icons.notifications_outlined),
       ),
-      onPressed: () => unawaited(const ActivityRoute().push<void>(context)),
+      onPressed: () => unawaited(openInTab(context, const ActivityRoute())),
     );
   }
 }
