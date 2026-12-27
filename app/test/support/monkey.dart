@@ -18,7 +18,8 @@ const _more = int.fromEnvironment('MONKEY');
 
 /// Someone who taps, types, scrolls, goes back and presses the keys of a
 /// keyboard at random, with a network that comes and goes, notifications to tap
-/// or to turn off, and a phone that locks the app when it [locks]. The app must
+/// or to turn off, a widget to touch or to take off the home screen, and a
+/// phone that locks the app when it [locks]. The app must
 /// neither crash, nor overflow, nor spin for ever, nor leave a sheet without
 /// its page, nor ask the server for something it does not know.
 ///
@@ -145,7 +146,7 @@ class _Monkey {
 
   Future<void> _act() async {
     final tester = _zeni.tester;
-    switch (_random.nextInt(25)) {
+    switch (_random.nextInt(26)) {
       case < 12:
         final targets = _touchable().hitTestable().evaluate().toList();
         if (targets.isEmpty) return await _goBack();
@@ -199,6 +200,21 @@ class _Monkey {
         story.add('tap $pushed in the status bar');
         _zeni.pushes.tap(pushed);
       case 21:
+        final space = _oneOf(const [
+          null,
+          DemoHousehold.meSpace,
+          DemoHousehold.homeSpace,
+          'space-left',
+        ]);
+        final budget = _oneOf(const [
+          null,
+          'budget-restaurants',
+          'budget-home-groceries',
+          'budget-left',
+        ]);
+        story.add('touch $budget of $space on the widget');
+        _zeni.homeWidget.tap(spaceId: space, budgetId: budget);
+      case 22:
         await _leave();
       default:
         final key = _oneOf(_keys);
@@ -237,7 +253,12 @@ class _Monkey {
     ]);
     _zeni.deviceAuth.answer = answer;
     final alerts = _zeni.pushes.current = _oneOf(PushStatus.values);
-    story.add('leave, then $answer, with the notifications ${alerts.name}');
+    final hasWidget = _random.nextBool();
+    hasWidget ? _zeni.homeWidget.place() : _zeni.homeWidget.remove();
+    story.add(
+      'leave, then $answer, with the notifications ${alerts.name} '
+      'and ${hasWidget ? 'a' : 'no'} widget',
+    );
     await _zeni.leaveFor(Duration(minutes: _random.nextInt(600)));
   }
 

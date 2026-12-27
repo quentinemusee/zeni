@@ -87,6 +87,7 @@ void main() {
     testWidgets('does not keep who signs out waiting', (tester) async {
       final zeni = await ZeniTester.start(tester);
       await zeni.tapIcon('Profile and settings');
+      await zeni.scrollTo(find.text('Sign out'));
       zeni.server.latency = const Duration(minutes: 1);
       await tester.tap(find.text('Sign out'));
       await tester.pump();
