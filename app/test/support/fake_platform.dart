@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
@@ -153,6 +154,54 @@ class FakePushes implements Pushes {
     }
     yield* _taps.stream;
   }
+}
+
+/// The reports of crashes of the phone, as `CrashReports.kt` keeps or sends
+/// them.
+class FakeCrashReports implements CrashReports {
+  /// What the user decided, null as long as they did not.
+  bool? agreed;
+
+  /// Whether Firebase knows this version of the app.
+  bool isAvailable = true;
+
+  /// How many reports wait on the phone, and how many left it.
+  int waiting = 0;
+  int sent = 0;
+
+  /// Something goes wrong in the app, and it starts again.
+  void crash() => agreed ?? true ? _keep() : null;
+
+  void _keep() {
+    waiting++;
+    if (agreed ?? false) _send();
+  }
+
+  void _send() {
+    sent += waiting;
+    waiting = 0;
+  }
+
+  @override
+  Future<CrashReportStatus> status() async => switch (agreed) {
+    _ when !isAvailable => .unavailable,
+    true => .on,
+    null when waiting > 0 => .waiting,
+    _ => .off,
+  };
+
+  @override
+  Future<CrashReportStatus> turn({required bool on}) {
+    agreed = on;
+    on ? _send() : waiting = 0;
+    return status();
+  }
+
+  @override
+  Future<void> record(Object error, StackTrace stack) async => crash();
+
+  @override
+  void watch() => throw UnsupportedError('Tests must see what goes wrong');
 }
 
 /// Lets a test play what changes on the server without the phone.

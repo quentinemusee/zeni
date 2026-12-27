@@ -239,12 +239,23 @@ void main() {
     await check('alerts that do not show');
   }
 
+  /// Lets something go wrong, and checks what asks to tell it.
+  Future<void> visitCrash(ZeniTester zeni, Check check) async {
+    zeni.crashReports.crash();
+    await zeni.relaunch();
+    await zeni.see('Zeni ran into a problem');
+    await check('question about the crash reports');
+    await zeni.tap('Send');
+    await check('thanks for the crash reports');
+  }
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'offline page': visitOffline,
     'locked page': visitLock,
     'page of a silent phone': visitSilence,
+    'page after a crash': visitCrash,
   };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {

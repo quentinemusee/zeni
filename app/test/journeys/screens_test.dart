@@ -153,6 +153,16 @@ void main() {
     await zeni.screenshot('delete_account');
   });
 
+  screens('after a crash', (zeni) async {
+    zeni.crashReports.crash();
+    await zeni.relaunch();
+    await zeni.see('Zeni a rencontré un problème');
+    await zeni.screenshot('crash_home');
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.see('Envoyer les rapports de plantage');
+    await zeni.screenshot('settings_about');
+  });
+
   screens('group', (zeni) async {
     await zeni.tap('Maison');
     await zeni.screenshot('group_home');

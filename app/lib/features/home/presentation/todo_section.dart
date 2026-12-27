@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/read_only.dart';
@@ -15,6 +16,8 @@ import 'package:zeni/features/accounts/presentation/consent_banner.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
+import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
+import 'package:zeni/features/settings/presentation/crash_reporting.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -66,6 +69,9 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
         : ref.watch(requestsForMeProvider(space.id));
 
     final items = [
+      // First, while the user still knows what they were doing.
+      if (ref.watch(crashReportingProvider).value == CrashReportStatus.waiting)
+        const CrashOfferTile(),
       for (final request in requests) _RequestTile(request: request),
       for (final connection in expired) _ConsentTile(connection: connection),
       for (final transfer in transfers)
