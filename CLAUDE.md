@@ -114,6 +114,7 @@ flutter test --update-goldens test/journeys/screens_test.dart  # then look at ea
 flutter test --update-goldens test/contract                    # after a change of FakeSupabase
 flutter run --flavor dev --dart-define-from-file=config/dev.json
 flutter build apk --release --flavor dev --dart-define-from-file=config/dev.json
+(cd android && ./gradlew :app:testDevDebugUnitTest)            # the Kotlin tests
 ```
 
 Lint plugin (from `packages/zeni_lints/`): `dart test`, `dart analyze`.
