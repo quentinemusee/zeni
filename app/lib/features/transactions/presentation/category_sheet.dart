@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
@@ -76,8 +77,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
 
   /// Runs [action], then closes; a failure keeps the sheet and shows in it.
   Future<void> _close(Future<bool> action) async {
-    final navigator = Navigator.of(context);
-    if (await action && mounted) navigator.pop();
+    if (await action && mounted) closePage(context);
   }
 
   Future<bool> _save() async {

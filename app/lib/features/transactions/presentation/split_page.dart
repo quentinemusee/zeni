@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
@@ -119,7 +120,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
     final saved = await ref
         .read(transactionsControllerProvider.notifier)
         .split(widget.transaction.id, _draft);
-    if (saved && mounted) await Navigator.of(context).maybePop();
+    if (saved && mounted) closePage(context);
   }
 
   @override

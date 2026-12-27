@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -178,7 +179,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
         );
     if (saved && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 
@@ -195,7 +196,7 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
         .delete(provision.id);
     if (deleted && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 

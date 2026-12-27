@@ -16,6 +16,7 @@ import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/choose_one.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/read_only.dart';
@@ -334,9 +335,7 @@ class SpacePage extends ConsumerWidget {
                         return;
                       }
                       final left = await controller.leave(space.id);
-                      if (left && context.mounted) {
-                        Navigator.of(context).maybePop();
-                      }
+                      if (left && context.mounted) closePage(context);
                     },
             ),
           ],

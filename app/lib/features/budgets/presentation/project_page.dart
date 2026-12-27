@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
@@ -129,7 +130,7 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
               ? Money.tryParse(_saved.text, currency)!
               : Money.zero(currency),
         );
-    if (saved && mounted) Navigator.of(context).maybePop();
+    if (saved && mounted) closePage(context);
   }
 
   Future<void> _delete() async {
@@ -143,7 +144,7 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
     final deleted = await ref
         .read(budgetsControllerProvider.notifier)
         .deleteSavingsGoal(project.goalId);
-    if (deleted && mounted) Navigator.of(context).maybePop();
+    if (deleted && mounted) closePage(context);
   }
 
   @override

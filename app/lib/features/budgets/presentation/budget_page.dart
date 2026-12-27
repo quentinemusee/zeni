@@ -4,6 +4,7 @@ import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
@@ -170,7 +171,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
         );
     if (saved && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 
@@ -184,7 +185,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
         .deleteBudget(budget.budgetId);
     if (deleted && mounted) {
       notifyAgreement(context, ref);
-      Navigator.of(context).maybePop();
+      closePage(context);
     }
   }
 
