@@ -1304,12 +1304,15 @@ class FakeSupabase {
 
   // -- Net worth -----------------------------------------------------------
 
+  /// What each space of the user holds: its own accounts, and those its
+  /// members show in it.
   List<Row> _netWorth() {
+    final spaces = {for (final space in data.spaces) space['id']};
     final lines = <(Object?, Object?), Row>{};
-    for (final account in data.accounts) {
-      if (account['is_card'] == true) continue;
-      final line = lines[(account['owner_space_id'], account['kind'])] ??= {
-        'space_id': account['owner_space_id'],
+    void add(Object? space, Row account) {
+      if (account['is_card'] == true || !spaces.contains(space)) return;
+      final line = lines[(space, account['kind'])] ??= {
+        'space_id': space,
         'kind': account['kind'],
         'currency': 'EUR',
         'balance_cents': 0,
@@ -1324,10 +1327,16 @@ class FakeSupabase {
         ..['expected_balance_cents'] =
             (line['expected_balance_cents']! as int) + expected;
     }
-    return [
-      for (final line in lines.values)
-        if (data.spaces.any((space) => space['id'] == line['space_id'])) line,
-    ];
+
+    for (final account in data.accounts) {
+      add(account['owner_space_id'], account);
+      for (final shown in data.visibilities) {
+        if (shown['account_id'] == account['id']) {
+          add(shown['space_id'], account);
+        }
+      }
+    }
+    return lines.values.toList();
   }
 
   // -- Sharing -------------------------------------------------------------

@@ -305,6 +305,16 @@ void main() {
       });
     });
 
+    testWidgets('adds up what its members show', (tester) async {
+      final zeni = await openGroup(tester);
+      await zeni.openTab('Accounts');
+      // The joint account, and one that each member shows.
+      await zeni.see('€1,187.34');
+      await zeni.see('€412.18');
+      await zeni.see('€934.50');
+      await zeni.see('€2,534.02');
+    });
+
     testWidgets('has rules everyone agrees on', (tester) async {
       final zeni = await openGroupPage(tester);
       await zeni.tap('Default split of shared expenses');

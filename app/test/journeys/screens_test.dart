@@ -170,6 +170,10 @@ void main() {
     await zeni.screenshot('group');
     await zeni.tap('Équilibre');
     await zeni.screenshot('balance');
+    await zeni.back();
+    await zeni.back();
+    await zeni.openTab('Comptes');
+    await zeni.screenshot('group_accounts');
   });
 
   screens('invitation', (zeni) async {
