@@ -58,6 +58,9 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   end up on the first tab.
 - `GoRouterState.of(context)` belongs in a `build`. For a page that is leaving
   its tab it never returns, and the app freezes.
+- `KeyboardFocus` moves the focus of a keyboard: among what the page in front
+  offers, and never out of sight. `LockGate` gives it to the lock, then back to
+  what had it.
 
 ## Where the data comes from
 
@@ -138,8 +141,12 @@ tests of the whole app.
 | an amount | `context.money`, `context.roundMoney`: the user can hide them |
 | a budget | `BudgetTile`, `BudgetHero`, `BudgetPace` |
 | charts | `BalanceCurve`, `MonthBars`, `MonthRing` |
+| a gradient | `fillWithGradient`: some phones without Vulkan leave any other one out |
 | status colours | `context.zeniColors`, never on a tint of their own above 10 % |
 
+- A keyboard must reach whatever a finger taps, and tell it to a screen
+  reader: an `InkWell` rather than a `GestureDetector`, and `ExcludeSemantics`
+  around its content rather than `excludeSemantics` above it.
 - In `ThemeData`, the styles given to the themes of the components must come
   from `base.typography.englishLike.merge(base.textTheme)`: those of
   `base.textTheme` alone have no size.
@@ -183,13 +190,13 @@ testWidgets('a budget opens its transactions', (tester) async {
   demo row must be a local one: CI runs in UTC.
 - **Accessibility**: `accessibility_test.dart` visits the screens, light, dark
   and with letters twice as large, and checks contrasts, labels, sizes,
-  overflows, and what stays under the buttons of the phone at the end of a
-  page. Add a new screen to a visit.
-- **Monkeys**: `test/journeys/monkey/` taps, types and goes back at random,
-  with a network that comes and goes, one file for each kind of phone: they
-  run together. Those in a `hurry` tap twice, and wait neither for a page nor
-  for the server. A failure tells its story; keep the bug it found as a
-  journey (`hurry_test.dart` has those of the hurried ones). To send them
+  overflows, what a keyboard does not reach, and what stays under the buttons
+  of the phone at the end of a page. Add a new screen to a visit.
+- **Monkeys**: `test/journeys/monkey/` taps, types, presses keys and goes back
+  at random, with a network that comes and goes, one file for each kind of
+  phone: they run together. Those in a `hurry` tap twice, and wait neither for
+  a page nor for the server. A failure tells its story; keep the bug it found
+  as a journey (`hurry_test.dart` has those of the hurried ones). To send them
   where they have never been: `flutter test --dart-define=MONKEY=100
   test/journeys/monkey`, with any number. `monkey.dart` tells which two
   failures come from Flutter itself, and only for a hurried one: try without
