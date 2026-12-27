@@ -12,41 +12,59 @@ import 'package:zeni/core/ui/month_bars.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_overview.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
+import 'package:zeni/features/budgets/domain/entities/month_recap.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/budgets/presentation/budget_spending.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/notifications/presentation/budget_alerts.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
+import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/spending_providers.dart';
 import 'package:zeni/features/transactions/presentation/transaction_tile.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
-/// What a budget is made of: how the month goes, the months before, and the
-/// operations behind the figure.
+/// What a budget, or what is spent in a category, is made of: how the month
+/// goes, the months before, and the operations behind the figure.
 class BudgetDetailPage extends ConsumerWidget {
   /// Creates the page of [budgetId].
-  const new({required this.budgetId, super.key});
+  const new({required String this.budgetId, super.key}) : categoryId = null;
 
-  /// The budget.
-  final String budgetId;
+  /// Creates the page of [categoryId], whether a budget limits it or not.
+  const new ofCategory({required String this.categoryId, super.key})
+    : budgetId = null;
+
+  /// The budget; null for the page of a category.
+  final String? budgetId;
+
+  /// The category; null for the page of a budget.
+  final String? categoryId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final overview = ref.watch(budgetOverviewProvider).value;
-    final progress = overview?.budgets
-        .where((budget) => budget.budgetId == budgetId)
+    BudgetProgress? budgetIn(BudgetOverview? overview) => overview?.budgets
+        .where(
+          (budget) => budgetId == null
+              ? budget.categoryId == this.categoryId
+              : budget.budgetId == budgetId,
+        )
         .firstOrNull;
+    final progress = budgetIn(overview);
     // A budget that ended is still part of the months before.
     final current = ref.watch(currentBudgetOverviewProvider).value;
-    final ongoing = current?.budgets
-        .where((budget) => budget.budgetId == budgetId)
-        .firstOrNull;
+    final ongoing = budgetIn(current);
     // The name stays while another month loads.
-    final subject = ref.watch(subjectOfBudgetProvider(budgetId));
+    final subject = switch (budgetId) {
+      final id? => ref.watch(subjectOfBudgetProvider(id)),
+      null => (categoryId: this.categoryId),
+    };
     final categoryId = subject?.categoryId;
     final category = ref.watch(categoriesByIdProvider)[categoryId];
     final month = ref.watch(shownBudgetMonthProvider);
@@ -62,7 +80,12 @@ class BudgetDetailPage extends ConsumerWidget {
         : progress.spent.cents - shown.cents;
 
     return ClosesWhenGone(
-      exists: current == null ? null : ongoing != null,
+      exists: current == null
+          ? null
+          : budgetId == null
+          // Another space has other categories.
+          ? category?.spaceId == current.spaceId
+          : ongoing != null,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -77,8 +100,9 @@ class BudgetDetailPage extends ConsumerWidget {
               IconButton(
                 tooltip: l10n.budgetEdit,
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () =>
-                    unawaited(openForm(context, BudgetRoute(id: budgetId))),
+                onPressed: () => unawaited(
+                  openForm(context, BudgetRoute(id: ongoing.budgetId)),
+                ),
               ),
           ],
         ),
@@ -100,13 +124,29 @@ class BudgetDetailPage extends ConsumerWidget {
                         : Card(
                             child: Padding(
                               padding: const EdgeInsets.all(20),
-                              child: progress == null
-                                  // The budget did not exist this month.
-                                  ? Text(l10n.budgetNotThatMonth)
-                                  : BudgetHero(
+                              child: progress != null
+                                  ? BudgetHero(
                                       progress: progress,
                                       overview: overview,
-                                    ),
+                                    )
+                                  : ongoing == null && category != null
+                                  ? _NoLimit(
+                                      category: category,
+                                      cents: shown?.cents ?? 0,
+                                      recap: ref.watch(
+                                        monthAgainstOthersProvider(
+                                          overview.month,
+                                        ),
+                                      ),
+                                      currency:
+                                          overview
+                                              .summaries
+                                              .firstOrNull
+                                              ?.currency ??
+                                          Currency.eur,
+                                    )
+                                  // The budget did not exist this month.
+                                  : Text(l10n.budgetNotThatMonth),
                             ),
                           ),
                   ),
@@ -192,6 +232,73 @@ class BudgetDetailPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// What was spent in a category without a limit, and the way to set one.
+class _NoLimit extends StatelessWidget {
+  const new({
+    required this.category,
+    required this.cents,
+    required this.recap,
+    required this.currency,
+  });
+
+  final Category category;
+
+  /// What was spent in the month shown.
+  final int cents;
+
+  /// This month against the ones before it.
+  final MonthRecap? recap;
+  final Currency currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final references = recap?.references ?? const [];
+    final usual = context.roundMoney(
+      Money(recap?.usualByCategory[category.id] ?? 0, currency),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.monthSpent, style: muted),
+        Text(
+          context.money(Money(cents, currency)),
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (references.isNotEmpty)
+          Text(
+            references.length == 1
+                ? l10n.spendingBefore(
+                    usual,
+                    l10n.formatMonth(
+                      references.single.key,
+                      references.single.key,
+                    ),
+                  )
+                : l10n.spendingAverage(usual),
+            style: muted,
+          ),
+        if (!category.isSystem) ...[
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.speed_outlined),
+            label: Text(l10n.budgetSetLimit),
+            onPressed: () => unawaited(
+              openForm(context, BudgetRoute(categoryId: category.id)),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

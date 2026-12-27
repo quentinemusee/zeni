@@ -39,6 +39,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
     AlertKind.changes: 'applied_changes',
     AlertKind.subscriptions: 'new_subscriptions',
     AlertKind.contributions: 'contribution_reminders',
+    AlertKind.months: 'monthly_summaries',
   };
 
   @override
@@ -90,9 +91,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
         percent: percent,
         spent: _money(spent, currency),
         budgeted: _money(budgeted, currency),
-        month: switch (DateTime.parse(month)) {
-          DateTime(:final year, :final month) => BudgetMonth(year, month),
-        },
+        month: _month(month),
       ),
     (
       'consent_expiring',
@@ -167,8 +166,16 @@ class DriftNotificationsRepository implements NotificationsRepository {
         expected: _money(expected, currency),
         received: _money(received, currency),
       ),
+    ('month_ended', {'month': final String month}) => MonthEnded(
+      month: _month(month),
+    ),
     _ => null,
   };
+
+  static BudgetMonth _month(String key) {
+    final DateTime(:year, :month) = DateTime.parse(key);
+    return BudgetMonth(year, month);
+  }
 
   static Money _money(int cents, String currency) =>
       Money(cents, Currency.fromCode(currency));
@@ -184,14 +191,10 @@ class DriftNotificationsRepository implements NotificationsRepository {
       .map((row) => row == null ? null : _settings(row));
 
   static AlertSettings _settings(AlertSettingsRow row) {
-    final kinds = _list<String>(row.kinds);
     final own = jsonDecode(row.ownThresholds) as Map<String, Object?>;
     final largeExpense = row.largeExpenseCents;
     return AlertSettings(
-      kinds: {
-        for (final kind in AlertKind.values)
-          if (kinds.contains(kind.name)) kind,
-      },
+      kinds: _kinds(row.kinds),
       thresholds: _list(row.thresholds),
       ownThresholds: {
         for (final MapEntry(key: budgetId, value: percents) in own.entries)
@@ -200,8 +203,20 @@ class DriftNotificationsRepository implements NotificationsRepository {
       mutedSpaces: {..._list<String>(row.mutedSpaces)},
       largeExpense: largeExpense == null ? null : Money.eur(largeExpense),
       discreet: row.discreet,
+      unsupported: _kinds(row.unsupported),
     );
   }
+
+  static Set<AlertKind> _kinds(String json) {
+    final names = _list<String>(json);
+    return {
+      for (final kind in AlertKind.values)
+        if (names.contains(kind.name)) kind,
+    };
+  }
+
+  static String _names(Set<AlertKind> kinds) =>
+      jsonEncode([for (final kind in kinds) kind.name]);
 
   static List<T> _list<T>(String json) =>
       (jsonDecode(json) as List<Object?>).cast();
@@ -211,12 +226,13 @@ class DriftNotificationsRepository implements NotificationsRepository {
       .insertOnConflictUpdate(
         AlertSettingsTableCompanion.insert(
           userId: userId,
-          kinds: jsonEncode([for (final kind in settings.kinds) kind.name]),
+          kinds: _names(settings.kinds),
           thresholds: jsonEncode(settings.thresholds),
           ownThresholds: jsonEncode(settings.ownThresholds),
           mutedSpaces: jsonEncode([...settings.mutedSpaces]),
           largeExpenseCents: Value(settings.largeExpense?.cents),
           discreet: settings.discreet,
+          unsupported: _names(settings.unsupported),
         ),
       );
 
@@ -258,6 +274,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
             if (settings.newSubscriptions) AlertKind.subscriptions,
             if (settings.contributionReminders ?? false)
               AlertKind.contributions,
+            if (settings.monthlySummaries ?? false) AlertKind.months,
           },
           thresholds: [
             for (final dto in thresholds)
@@ -269,6 +286,10 @@ class DriftNotificationsRepository implements NotificationsRepository {
           mutedSpaces: {...mutedSpaces},
           largeExpense: largeExpense == null ? null : Money.eur(largeExpense),
           discreet: settings.discreet,
+          unsupported: {
+            if (settings.contributionReminders == null) AlertKind.contributions,
+            if (settings.monthlySummaries == null) AlertKind.months,
+          },
         ),
       );
     });

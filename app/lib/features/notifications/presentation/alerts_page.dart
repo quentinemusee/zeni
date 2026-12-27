@@ -9,8 +9,8 @@ import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
+import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
-import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
@@ -99,6 +99,13 @@ class AlertsPage extends ConsumerWidget {
                   title: l10n.alertsSubscriptions,
                   hint: l10n.alertsSubscriptionsHint,
                 ),
+                if (!settings.unsupported.contains(AlertKind.months))
+                  alert(
+                    AlertKind.months,
+                    icon: recapIcon,
+                    title: l10n.alertsMonths,
+                    hint: l10n.alertsMonthsHint,
+                  ),
                 alert(
                   AlertKind.banks,
                   icon: Icons.link_off,
@@ -118,12 +125,7 @@ class AlertsPage extends ConsumerWidget {
                     title: l10n.alertsChanges,
                     hint: l10n.alertsChangesHint,
                   ),
-                  // The server learnt about both at once.
-                  if (groups.any(
-                    (group) =>
-                        ref.watch(contributionsProvider(group.id)).value !=
-                        null,
-                  ))
+                  if (!settings.unsupported.contains(AlertKind.contributions))
                     alert(
                       AlertKind.contributions,
                       icon: contributionIcon,

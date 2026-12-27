@@ -42,6 +42,9 @@ class AlertSettingsTable extends Table {
   IntColumn get largeExpenseCents => integer().nullable()();
   BoolColumn get discreet => boolean()();
 
+  /// The names of the kinds the server does not know, as a JSON array.
+  TextColumn get unsupported => text()();
+
   @override
   Set<Column<Object>> get primaryKey => {userId};
 }

@@ -35,6 +35,7 @@ abstract class NotificationSettingsDto with _$NotificationSettingsDto {
     required bool appliedChanges,
     required bool newSubscriptions,
     bool? contributionReminders,
+    bool? monthlySummaries,
     int? largeExpenseCents,
   }) = _NotificationSettingsDto;
 

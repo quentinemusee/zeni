@@ -20,6 +20,9 @@ enum AlertKind {
 
   /// What the user pays each month to a joint account did not arrive.
   contributions,
+
+  /// A budget month is over: how it went.
+  months,
 }
 
 /// What the user wants to be told.
@@ -36,6 +39,7 @@ final class AlertSettings {
     this.mutedSpaces = const {},
     this.largeExpense,
     this.discreet = false,
+    this.unsupported = const {},
   });
 
   /// How many thresholds a budget can have.
@@ -64,12 +68,20 @@ final class AlertSettings {
   /// Whether the phone tells no amount: its locked screen can be seen.
   final bool discreet;
 
+  /// What the server cannot tell yet: the app can be updated before it.
+  final Set<AlertKind> unsupported;
+
   /// Reads a threshold typed by the user, `null` when it is not one.
   static int? parsePercent(String text) {
     final digits = _percentInput.firstMatch(text.trim())?.group(1);
     final percent = digits == null ? 0 : int.parse(digits);
     return percent == 0 ? null : percent;
   }
+
+  /// Whether the user wants to be told about [kind]; what the server does not
+  /// know cannot have been turned off.
+  bool tells(AlertKind kind) =>
+      kinds.contains(kind) || unsupported.contains(kind);
 
   /// The thresholds [budgetId] follows.
   List<int> thresholdsOf(String budgetId) =>
@@ -128,5 +140,6 @@ final class AlertSettings {
     mutedSpaces: mutedSpaces ?? this.mutedSpaces,
     largeExpense: largeExpense == null ? this.largeExpense : largeExpense(),
     discreet: discreet ?? this.discreet,
+    unsupported: unsupported,
   );
 }

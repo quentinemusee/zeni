@@ -175,3 +175,13 @@ final class ContributionMissing extends NotificationEvent {
   /// What arrived of it.
   final Money received;
 }
+
+/// A budget month is over in a space. How it went is not part of it: the app
+/// knows it better, whatever was sorted since.
+final class MonthEnded extends NotificationEvent {
+  /// Creates the event.
+  const new({required this.month});
+
+  /// The month.
+  final BudgetMonth month;
+}

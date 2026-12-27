@@ -24,16 +24,20 @@ import 'package:zeni/features/transactions/presentation/transactions_providers.d
 /// month: a change never touches the months before.
 class BudgetPage extends ConsumerWidget {
   /// Creates the page.
-  const new({this.budgetId, super.key});
+  const new({this.budgetId, this.categoryId, super.key});
 
   /// The budget to edit; null to create one.
   final String? budgetId;
+
+  /// The category a new budget limits; null to let the user choose.
+  final String? categoryId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(currentBudgetOverviewProvider).value;
     if (budgetId == null) {
       return _BudgetForm(
+        categoryId: categoryId,
         currency: overview?.summaries.firstOrNull?.currency ?? Currency.eur,
       );
     }
@@ -69,9 +73,10 @@ final class _OfCategory extends _Target {
 }
 
 class _BudgetForm extends ConsumerStatefulWidget {
-  const new({required this.currency, this.budget});
+  const new({required this.currency, this.budget, this.categoryId});
 
   final BudgetProgress? budget;
+  final String? categoryId;
   final Currency currency;
 
   @override
@@ -90,11 +95,10 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     super.initState();
     final budget = widget.budget;
     _rollover = budget?.rollover ?? false;
-    if (budget != null) {
-      _target = budget.categoryId == null
-          ? const _Total()
-          : _OfCategory(budget.categoryId!);
-    }
+    _target = switch (budget?.categoryId ?? widget.categoryId) {
+      final id? => _OfCategory(id),
+      null => budget == null ? null : const _Total(),
+    };
   }
 
   @override

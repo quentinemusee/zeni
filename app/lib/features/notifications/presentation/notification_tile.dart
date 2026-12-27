@@ -9,6 +9,7 @@ import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
 import 'package:zeni/features/notifications/presentation/open_notification.dart';
@@ -64,6 +65,11 @@ class NotificationTile extends ConsumerWidget {
             dueOn: dueOn,
           ),
         ],
+      ),
+      MonthEnded(:final month) => (
+        mark: _Mark(icon: recapIcon, color: context.zeniColors.indigo),
+        title: monthOverText(l10n, month),
+        details: [l10n.monthOverHint],
       ),
     };
     final group = [...?ref.watch(spacesProvider).value]

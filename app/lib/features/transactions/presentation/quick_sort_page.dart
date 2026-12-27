@@ -10,6 +10,7 @@ import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/label_group.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -22,12 +23,17 @@ import 'package:zeni/features/transactions/presentation/transactions_providers.d
 /// sorts every transaction that reads the same, and teaches the app.
 class QuickSortPage extends ConsumerWidget {
   /// Creates the page.
-  const new({super.key});
+  const new({this.month, super.key});
+
+  /// The budget month to sort; null for everything.
+  final BudgetMonth? month;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final sort = ref.watch(quickSortProvider);
+    final provider = quickSortProvider(month: month);
+    final sort = ref.watch(provider);
+    final notifier = ref.read(provider.notifier);
     final card = sort.card;
     return Scaffold(
       appBar: AppBar(
@@ -53,9 +59,13 @@ class QuickSortPage extends ConsumerWidget {
           ? const Center(child: CircularProgressIndicator())
           : card == null
           ? _End(sort: sort)
-          : _SortCard(key: ValueKey(card.latest.id), group: card),
+          : _SortCard(
+              key: ValueKey(card.latest.id),
+              group: card,
+              notifier: notifier,
+            ),
       bottomNavigationBar: switch (sort.last) {
-        final decision? => _Undo(decision: decision),
+        final decision? => _Undo(decision: decision, onUndo: notifier.undo),
         null => null,
       },
     );
@@ -64,13 +74,14 @@ class QuickSortPage extends ConsumerWidget {
 
 /// A group of transactions to sort and its likeliest categories.
 class _SortCard extends ConsumerWidget {
-  const new({required this.group, super.key});
+  const new({required this.group, required this.notifier, super.key});
 
   final LabelGroup group;
+  final QuickSort notifier;
 
-  void _sort(WidgetRef ref, String categoryId) {
+  void _sort(String categoryId) {
     unawaited(HapticFeedback.lightImpact());
-    ref.read(quickSortProvider.notifier).sort(group, categoryId);
+    notifier.sort(group, categoryId);
   }
 
   @override
@@ -78,7 +89,6 @@ class _SortCard extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final categories = ref.watch(categoriesByIdProvider);
-    final notifier = ref.read(quickSortProvider.notifier);
     final suggestions = [
       for (final id in notifier.suggestionsFor(group)) ?categories[id],
     ];
@@ -129,7 +139,7 @@ class _SortCard extends ConsumerWidget {
             ),
             onDismissed: (direction) =>
                 direction == DismissDirection.startToEnd && first != null
-                ? _sort(ref, first.id)
+                ? _sort(first.id)
                 : notifier.later(group),
             child: _GroupCard(group: group),
           ),
@@ -142,7 +152,7 @@ class _SortCard extends ConsumerWidget {
           const SizedBox(height: 12),
           _Suggestions(
             categories: suggestions,
-            onChosen: (category) => _sort(ref, category.id),
+            onChosen: (category) => _sort(category.id),
           ),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
@@ -150,7 +160,7 @@ class _SortCard extends ConsumerWidget {
             label: Text(l10n.sortOther),
             onPressed: () async {
               final id = await pickCategory(context, group.latest.spaceId);
-              if (id != null && context.mounted) _sort(ref, id);
+              if (id != null && context.mounted) _sort(id);
             },
           ),
           TextButton(
@@ -330,9 +340,10 @@ class _SwipeHint extends StatelessWidget {
 
 /// The last decision, and the way back.
 class _Undo extends ConsumerWidget {
-  const new({required this.decision});
+  const new({required this.decision, required this.onUndo});
 
   final SortDecision decision;
+  final VoidCallback onUndo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -366,7 +377,7 @@ class _Undo extends ConsumerWidget {
                     style: TextButton.styleFrom(
                       foregroundColor: scheme.inversePrimary,
                     ),
-                    onPressed: ref.read(quickSortProvider.notifier).undo,
+                    onPressed: onUndo,
                     child: Text(l10n.sortUndo),
                   ),
                 ],
