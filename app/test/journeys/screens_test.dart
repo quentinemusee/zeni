@@ -103,6 +103,20 @@ void main() {
     await zeni.screenshot('category');
   });
 
+  screens('shared categories', (zeni) async {
+    await zeni.tap('Maison');
+    await zeni.openTab('Opérations');
+    await zeni.tapIcon('Afficher le menu');
+    await zeni.tap('Catégories');
+    await zeni.tap('Jardin');
+    await zeni.screenshot('shared_categories');
+    await zeni.tap('Plantes');
+    await zeni.see('Ajouter à mes catégories');
+    await zeni.screenshot('shared_category');
+    await zeni.tap('Ajouter à mes catégories');
+    await zeni.screenshot('shared_category_copied');
+  });
+
   screens('budgets', (zeni) async {
     await zeni.openTab('Budget');
     await zeni.screenshot('budgets');

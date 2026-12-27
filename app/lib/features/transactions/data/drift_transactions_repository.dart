@@ -10,6 +10,7 @@ import 'package:zeni/features/transactions/data/transactions_remote_data_source.
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
+import 'package:zeni/features/transactions/domain/entities/category_copy.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
@@ -206,6 +207,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
                 systemKind: Value(dto.systemKind),
                 position: dto.position,
                 hidden: dto.hidden,
+                createdBy: Value(dto.createdBy),
               ),
           ])
           ..insertAll(_database.categorizationRulesTable, [
@@ -270,6 +272,27 @@ class DriftTransactionsRepository implements TransactionsRepository {
       color: color,
     ),
   );
+
+  @override
+  Future<Result<void, Failure>> copyCategory(CategoryCopy copy) =>
+      _write(() async {
+        Future<String> create(CategoryLook look, {String? parentId}) =>
+            _remote.createCategory(
+              spaceId: copy.spaceId,
+              name: look.name,
+              parentId: parentId,
+              icon: look.icon,
+              color: look.color,
+            );
+        final mainId = copy.mainId ?? await create(copy.main);
+        // One at a time: the server puts each after the last one.
+        for (final look in copy.subcategories) {
+          await create(look, parentId: mainId);
+        }
+        for (final id in copy.hiddenIds) {
+          await _remote.setCategoryHidden(id, hidden: false);
+        }
+      });
 
   @override
   Future<Result<void, Failure>> updateCategory(
@@ -347,5 +370,6 @@ extension on CategoryRow {
     systemKind: systemKind,
     position: position,
     hidden: hidden,
+    createdBy: createdBy,
   );
 }

@@ -95,6 +95,7 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final creators = ref.watch(categoryCreatorsProvider(widget.spaceId));
     final categories = {
       for (final category
           in ref.watch(categoriesProvider).value ?? <Category>[])
@@ -114,23 +115,26 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
       ];
     }
 
-    Widget tile(Category category, {required bool indented, String? parent}) =>
-        ListTile(
-          contentPadding: indented
-              ? const EdgeInsets.only(left: 56, right: 16)
-              : null,
-          leading: CategoryAvatar(
-            category: category,
-            radius: indented ? 16 : 20,
-          ),
-          title: Text(name(category)),
-          subtitle: parent == null ? null : Text(l10n.categoryIn(parent)),
-          trailing: category.id == widget.selectedId
-              ? const Icon(Icons.check)
-              : widget.trailing?.call(category.id),
-          selected: category.id == widget.selectedId,
-          onTap: busy ? null : () => widget.onPick(category.id),
-        );
+    Widget tile(Category category, {required bool indented, String? parent}) {
+      final details = [
+        if (parent != null) l10n.categoryIn(parent),
+        if (creators[category.id] case final name?)
+          l10n.categoryCreatedBy(name),
+      ];
+      return ListTile(
+        contentPadding: indented
+            ? const EdgeInsets.only(left: 56, right: 16)
+            : null,
+        leading: CategoryAvatar(category: category, radius: indented ? 16 : 20),
+        title: Text(name(category)),
+        subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+        trailing: category.id == widget.selectedId
+            ? const Icon(Icons.check)
+            : widget.trailing?.call(category.id),
+        selected: category.id == widget.selectedId,
+        onTap: busy ? null : () => widget.onPick(category.id),
+      );
+    }
 
     final text = foldText(_text);
     final exists = categories.values.any(

@@ -69,6 +69,9 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     });
     final spaceId = ref.watch(currentSpaceProvider).value?.id;
     final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final creators = spaceId == null
+        ? const <String, String>{}
+        : ref.watch(categoryCreatorsProvider(spaceId));
     final tree = CategoryTree(
       (ref.watch(categoriesProvider).value ?? []).where(
         (category) => category.spaceId == spaceId,
@@ -124,6 +127,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: _MainCategory(
                     node: node,
+                    creators: creators,
                     index: index,
                     open: id == _openId,
                     onTap: () =>
@@ -168,6 +172,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
 class _MainCategory extends StatelessWidget {
   const new({
     required this.node,
+    required this.creators,
     required this.index,
     required this.open,
     required this.onTap,
@@ -175,6 +180,9 @@ class _MainCategory extends StatelessWidget {
   });
 
   final CategoryNode node;
+
+  /// The names of the other members who created some of them, by category id.
+  final Map<String, String> creators;
   final int index;
   final bool open;
   final VoidCallback onTap;
@@ -198,6 +206,7 @@ class _MainCategory extends StatelessWidget {
               expanded: open,
               child: _CategoryTile(
                 category: category,
+                creator: creators[category.id],
                 index: index,
                 // What it holds shows without opening it.
                 details: open || children.isEmpty
@@ -220,6 +229,7 @@ class _MainCategory extends StatelessWidget {
                 itemBuilder: (context, index) => _CategoryTile(
                   key: ValueKey(children[index].id),
                   category: children[index],
+                  creator: creators[children[index].id],
                   index: index,
                   onTap: () =>
                       unawaited(editCategory(context, children[index])),
@@ -261,6 +271,7 @@ class _MainCategory extends StatelessWidget {
 class _CategoryTile extends StatelessWidget {
   const new({
     required this.category,
+    this.creator,
     this.index,
     this.details,
     this.onTap,
@@ -268,6 +279,9 @@ class _CategoryTile extends StatelessWidget {
   });
 
   final Category category;
+
+  /// The other member who created it.
+  final String? creator;
 
   /// Its place among its siblings; null when it cannot move.
   final int? index;
@@ -282,7 +296,12 @@ class _CategoryTile extends StatelessWidget {
     final l10n = context.l10n;
     final outline = Theme.of(context).colorScheme.outline;
     final hidden = category.hidden;
-    final subtitle = hidden ? l10n.categoryHidden : details;
+    final subtitle = hidden
+        ? l10n.categoryHidden
+        : [
+            if (creator case final name?) l10n.categoryCreatedBy(name),
+            if (details case final details? when details.isNotEmpty) details,
+          ].join(' · ');
     return ListTile(
       contentPadding: EdgeInsets.only(left: category.isTopLevel ? 16 : 40),
       leading: Opacity(
@@ -296,7 +315,7 @@ class _CategoryTile extends StatelessWidget {
         categoryName(l10n, category),
         style: hidden ? TextStyle(color: outline) : null,
       ),
-      subtitle: subtitle == null || subtitle.isEmpty
+      subtitle: subtitle.isEmpty
           ? null
           : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: onTap,

@@ -2,10 +2,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
+import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 part 'transactions_controller.g.dart';
@@ -57,6 +59,18 @@ class TransactionsController extends _$TransactionsController {
           ),
     );
     return result?.valueOrNull;
+  }
+
+  /// Copies a category into [spaceId].
+  Future<bool> copyCategory(String categoryId, {required String spaceId}) {
+    final l10n = ref.read(translationsProvider);
+    return _run(
+      () => ref.read(copyCategoryProvider)(
+        categoryId,
+        spaceId: spaceId,
+        name: (category) => categoryName(l10n, category),
+      ),
+    );
   }
 
   /// Renames a category and changes its icon and color.

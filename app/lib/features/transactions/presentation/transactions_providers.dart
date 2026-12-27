@@ -1,24 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
+import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
+import 'package:zeni/features/transactions/domain/entities/category_copy.dart';
 import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
+import 'package:zeni/features/transactions/domain/usecases/copy_category.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
@@ -125,6 +129,40 @@ Map<String, Category> categoriesById(Ref ref) => {
   for (final category in ref.watch(categoriesProvider).value ?? <Category>[])
     category.id: category,
 };
+
+/// Who created the categories of [spaceId], by category id: the names of the
+/// other members.
+@riverpod
+Map<String, String> categoryCreators(Ref ref, String spaceId) {
+  final me = ref.watch(authUserIdProvider);
+  final names = {
+    for (final member
+        in ref.watch(spaceMembersProvider(spaceId)).value ?? <SpaceMember>[])
+      if (member.userId != me) member.userId: member.displayName,
+  };
+  return {
+    for (final category in ref.watch(categoriesByIdProvider).values)
+      if (category.spaceId == spaceId) category.id: ?names[category.createdBy],
+  };
+}
+
+/// What the user's own categories lack to have [categoryId]; null unless a
+/// member created it in a shared space.
+@riverpod
+CategoryCopy? categoryCopy(Ref ref, String categoryId) {
+  final categories = ref.watch(categoriesByIdProvider);
+  final ownSpace = ref.watch(personalSpaceProvider).value?.id;
+  final l10n = ref.watch(translationsProvider);
+  final source = categories[categoryId];
+  if (source == null || source.isDefault) return null;
+  if (ownSpace == null || source.spaceId == ownSpace) return null;
+  return CategoryCopy.of(
+    source,
+    categories: categories.values,
+    spaceId: ownSpace,
+    name: (category) => categoryName(l10n, category),
+  );
+}
 
 /// The "uncategorized" category id of each space.
 @riverpod
@@ -381,3 +419,7 @@ int identicalAutoCount(Ref ref, String transactionId) {
 @riverpod
 SplitTransaction splitTransaction(Ref ref) =>
     SplitTransaction(ref.watch(transactionsRepositoryProvider));
+
+@riverpod
+CopyCategory copyCategory(Ref ref) =>
+    CopyCategory(ref.watch(transactionsRepositoryProvider));

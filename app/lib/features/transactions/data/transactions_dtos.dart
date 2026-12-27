@@ -69,6 +69,7 @@ abstract class CategoryDto with _$CategoryDto {
     String? icon,
     String? color,
     CategorySystemKind? systemKind,
+    String? createdBy,
   }) = _CategoryDto;
 
   factory fromJson(Map<String, Object?> json) => _$CategoryDtoFromJson(json);
@@ -76,7 +77,7 @@ abstract class CategoryDto with _$CategoryDto {
   /// The columns to select.
   static const columns =
       'id, space_id, parent_id, name_key, name, icon, color, system_kind, '
-      'position, hidden';
+      'position, hidden, created_by';
 }
 
 /// A `public.categorization_rules` row as returned by Supabase.

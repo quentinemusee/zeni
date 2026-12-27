@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/generated/app_localizations.dart';
+import 'package:zeni/core/ui/visible_on.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 
 /// The icons a category can have, by Material Symbols name.
@@ -159,11 +160,18 @@ class CategoryAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = categoryColor(category?.color);
+    final background = color == null
+        ? scheme.surfaceContainerHighest
+        : Color.alphaBlend(
+            color.withValues(alpha: 0.18),
+            scheme.surfaceContainerLow,
+          );
     return CircleAvatar(
       radius: radius,
-      backgroundColor:
-          color?.withValues(alpha: 0.18) ?? scheme.surfaceContainerHighest,
-      foregroundColor: color ?? scheme.onSurfaceVariant,
+      backgroundColor: background,
+      foregroundColor: color == null
+          ? scheme.onSurfaceVariant
+          : visibleOn(background, color),
       child: Icon(
         category == null ? Icons.call_split : categoryIcon(category),
         size: radius,

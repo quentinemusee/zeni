@@ -191,6 +191,19 @@ void main() {
     await zeni.tap('Percentages');
     await check('default split');
     await zeni.tap('Cancel');
+    await zeni.back();
+    await zeni.openTab('Transactions');
+    await zeni.tapIcon('Show menu');
+    await zeni.tap('Categories');
+    await zeni.tap('Jardin');
+    await check('shared categories');
+    await zeni.tap('Edit');
+    await zeni.see('Add to my categories');
+    await check('shared category');
+    await zeni.tap('Add to my categories');
+    await zeni.see('In your categories');
+    await check('copied category');
+    await zeni.back();
     await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
     await check('invitation');
   }
