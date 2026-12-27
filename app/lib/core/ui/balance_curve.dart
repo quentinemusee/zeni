@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/ui/gradient_fill.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 
 /// A balance day after day; sliding a finger along it reads any day.
@@ -128,14 +129,11 @@ class _CurvePainter extends CustomPainter {
       ..lineTo(x(cents.length - 1), size.height)
       ..lineTo(x(0), size.height)
       ..close();
-    canvas.drawPath(
+    fillWithGradient(
+      canvas,
       wash,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [line.withValues(alpha: 0.16), line.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
+      bounds: Offset.zero & size,
+      colors: [line.withValues(alpha: 0.16), line.withValues(alpha: 0)],
     );
     if (lowest < 0 && highest > 0) {
       canvas.drawLine(
