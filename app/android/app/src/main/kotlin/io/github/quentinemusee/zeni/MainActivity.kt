@@ -14,9 +14,20 @@ import io.flutter.plugin.common.MethodChannel
 
 // A fragment activity: what the prompt of local_auth needs.
 class MainActivity : FlutterFragmentActivity() {
+    private val pushes = Pushes(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         hideFromRecentApps()
         super.onCreate(savedInstanceState)
+        // Android gives the same intent again when the app comes back from the
+        // recent ones, long after the notification was opened.
+        val fromRecentApps = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecentApps) pushes.open(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pushes.open(intent)
     }
 
     /**
@@ -34,8 +45,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        pushes.connect(messenger)
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zeni/external_links")
+        MethodChannel(messenger, "zeni/external_links")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "open" -> {
