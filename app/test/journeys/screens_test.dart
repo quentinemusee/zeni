@@ -176,6 +176,52 @@ void main() {
     await zeni.screenshot('group_accounts');
   });
 
+  screens('contributions', (zeni) async {
+    await zeni.tap('Maison');
+    await zeni.tap('Compte joint');
+    await zeni.screenshot('joint_account');
+    await zeni.tap('Contributions');
+    await zeni.screenshot('contributions');
+    await zeni.tapIcon('Modifier la répartition');
+    await zeni.tap('Selon les revenus');
+    await zeni.screenshot('income');
+    await zeni.tap(RegExp("^D'après vos comptes"));
+    await zeni.tap('Enregistrer');
+    await zeni.screenshot('contribution_plan');
+    await zeni.tap('Proposer au groupe');
+    await zeni.screenshot('contributions_asked');
+  });
+
+  screens('contributions that wait', (zeni) async {
+    // Alex's transfer of December does not tell who sent it, and Camille's
+    // did not come.
+    final data = zeni.server.data..contributions.clear();
+    data.transactions
+      ..removeWhere(
+        (row) =>
+            row['raw_label'] == 'VIR CAMILLE MOREAU' &&
+            row['booked_at'] == '2026-12-03',
+      )
+      ..lastWhere((row) => row['raw_label'] == 'VIR ALEX MARTIN').addAll({
+        'raw_label': 'VIR INSTANTANE',
+        'normalized_label': 'VIR INSTANTANE',
+        'counterparty': null,
+        'version': 2,
+      });
+    data.requests.clear();
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.tap('Maison');
+    await zeni.screenshot('contributions_to_do');
+    await zeni.tap("Votre contribution n'est pas arrivée");
+    await zeni.screenshot('contributions_late');
+    data.contributionPlans.clear();
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see(RegExp('^Que verse chacun'));
+    await zeni.screenshot('contributions_first');
+  });
+
   screens('invitation', (zeni) async {
     await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
     await zeni.screenshot('invitation');

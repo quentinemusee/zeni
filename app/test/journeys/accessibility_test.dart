@@ -208,6 +208,76 @@ void main() {
     await check('invitation');
   }
 
+  /// Divides what a joint account needs, and checks each step.
+  Future<void> visitContributions(ZeniTester zeni, Check check) async {
+    await zeni.tap('Maison');
+    await zeni.tap('Compte joint');
+    await check('joint account');
+    await zeni.tap('Contributions');
+    await check('contributions');
+    await zeni.tap('Alex Martin');
+    await zeni.see('Contribution');
+    await check('transfer to the joint account');
+    await zeni.tap('Alex Martin, for December');
+    await check('who sent a transfer');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('November');
+    await check('contributions of another month');
+    await zeni.tapIcon('Change the split');
+    await check('split of the contributions');
+    await zeni.tap('By income');
+    await check('income');
+    await zeni.tap('From your accounts: €2,450.00');
+    await zeni.tap('Save');
+    await check('split by income');
+    await zeni.tap('Alex Martin');
+    await zeni.type('Part of each month', '2000');
+    await zeni.tap('Apply');
+    await check('part of a member');
+    await zeni.tap('Cancel');
+    await zeni.tap('Transfers expected');
+    await check('day of the transfers');
+    await zeni.back();
+    await zeni.tapIcon('Stop asking for contributions');
+    await check('end of the contributions');
+    await zeni.tap('Cancel');
+    await zeni.tap('Propose to the group');
+    await check('proposal that waits');
+
+    // A transfer without a name, and one that did not come.
+    final data = zeni.server.data..contributions.clear();
+    data.transactions
+      ..removeWhere(
+        (row) =>
+            row['raw_label'] == 'VIR CAMILLE MOREAU' &&
+            row['booked_at'] == '2026-12-03',
+      )
+      ..lastWhere((row) => row['raw_label'] == 'VIR ALEX MARTIN').addAll({
+        'raw_label': 'VIR INSTANTANE',
+        'normalized_label': 'VIR INSTANTANE',
+        'counterparty': null,
+        'version': 2,
+      });
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see('Who sent this transfer?');
+    await check('late contributions');
+    await zeni.back();
+    await zeni.back();
+    await zeni.see('Your contribution has not arrived');
+    await check('home with a late contribution');
+    await zeni.tap('Shared space');
+    await zeni.tap('Contributions');
+    data
+      ..contributionPlans.clear()
+      ..requests.clear();
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see('Propose a split');
+    await check('first contributions');
+  }
+
   /// Loses the network, and checks what tells it.
   Future<void> visitOffline(ZeniTester zeni, Check check) async {
     await zeni.loseNetwork();
@@ -252,6 +322,7 @@ void main() {
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
+    'page of the contributions': visitContributions,
     'offline page': visitOffline,
     'locked page': visitLock,
     'page of a silent phone': visitSilence,
