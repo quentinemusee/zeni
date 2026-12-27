@@ -19,6 +19,8 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
 import 'package:zeni/features/contributions/data/contributions_data_providers.dart';
 import 'package:zeni/features/contributions/domain/repositories/contributions_repository.dart';
+import 'package:zeni/features/files/data/files_data_providers.dart';
+import 'package:zeni/features/files/domain/repositories/imports_repository.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
@@ -164,6 +166,16 @@ MockContributionsRepository emptyContributionsRepository() {
   return repository;
 }
 
+class MockImportsRepository extends Mock implements ImportsRepository;
+
+/// An imports repository of a server that does not know about them.
+MockImportsRepository emptyImportsRepository() {
+  final repository = MockImportsRepository();
+  when(repository.watchLastImports).thenAnswer((_) => Stream.value(null));
+  when(repository.refresh).thenAnswer((_) async => const Ok(null));
+  return repository;
+}
+
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository;
 
@@ -186,7 +198,7 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
 }
 
 /// The user `u1` and their sharing without a server: no member, request,
-/// visibility, change, contribution or notification.
+/// visibility, change, contribution, import or notification.
 List<Override> sharingOverrides([
   SharingRepository? sharing,
   SharedExpensesRepository? sharedExpenses,
@@ -206,6 +218,7 @@ List<Override> sharingOverrides([
   contributionsRepositoryProvider.overrideWithValue(
     emptyContributionsRepository(),
   ),
+  importsRepositoryProvider.overrideWithValue(emptyImportsRepository()),
   notificationsRepositoryProvider.overrideWithValue(
     emptyNotificationsRepository(),
   ),
