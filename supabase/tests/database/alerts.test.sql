@@ -499,6 +499,8 @@ select results_eq(
 );
 
 delete from public.notifications;
+-- Told on the first days of a month only (see month_ended.test.sql).
+update public.notification_settings set monthly_summaries = false;
 insert into public.notifications (user_id, kind, payload, created_at)
 values
   ('11111111-1111-1111-1111-111111111111', 'change_applied', '{}',
