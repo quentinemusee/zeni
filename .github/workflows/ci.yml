@@ -142,7 +142,21 @@ jobs:
         run: >-
           flutter build apk --release --flavor dev
           --dart-define-from-file=config/dev.json
+      # The build above writes the Gradle wrapper, that git ignores.
+      - name: Kotlin tests
+        working-directory: app/android
+        run: ./gradlew :app:testDevDebugUnitTest
       - name: Build prod APK
         run: >-
           flutter build apk --release --flavor prod
           --dart-define-from-file=config/prod.json.example
+      # Without this resource, that only Crashlytics reads, by its name, the
+      # app stops at launch (res/raw/keep.xml).
+      - name: Release apps can start
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            "$aapt2" dump resources "$apk" > resources.txt
+            grep -q bool/com.google.firebase.crashlytics.RequireBuildId \
+              resources.txt || { echo "::error::$apk lost RequireBuildId"; exit 1; }
+          done

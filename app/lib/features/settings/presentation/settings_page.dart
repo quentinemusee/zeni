@@ -7,6 +7,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/app_version.dart';
+import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/choose_one.dart';
@@ -18,6 +19,8 @@ import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
+import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
+import 'package:zeni/features/settings/presentation/crash_reporting.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -52,6 +55,7 @@ class SettingsPage extends ConsumerWidget {
         ref.watch(currentProfileProvider).value?.language ?? AppLanguage.system;
     final personal = ref.watch(personalSpaceProvider).value;
     final version = ref.watch(appVersionProvider).value;
+    final crashReports = ref.watch(crashReportingProvider).value;
     final busy = ref.watch(settingsControllerProvider).isLoading;
     final controller = ref.read(settingsControllerProvider.notifier);
 
@@ -141,6 +145,9 @@ class SettingsPage extends ConsumerWidget {
                   title: l10n.settingsTerms,
                   page: AppConfig.termsPage,
                 ),
+                if (crashReports != null &&
+                    crashReports != CrashReportStatus.unavailable)
+                  const CrashReportsTile(),
                 ListTile(
                   leading: const Icon(Icons.favorite_outline),
                   title: Text(l10n.settingsLicenses),

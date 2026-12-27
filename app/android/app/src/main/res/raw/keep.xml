@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the libraries read, by its name: nothing in the code of Zeni tells
+     that a release build needs it. A dot in a name is an underscore here: with
+     the dots, the release app would lose RequireBuildId and stop at launch
+     (checked by ci.yml). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@bool/com_google_firebase_crashlytics_RequireBuildId,@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/project_id" />

@@ -109,8 +109,8 @@ Buttons keep their look.
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
 given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
-`appVersion`. A plugin called from a screen works on a phone, and breaks the
-tests of the whole app.
+`CrashReports`, `appVersion`. A plugin called from a screen works on a phone,
+and breaks the tests of the whole app.
 
 - **Lock**: `LockGate` hides the pages, that go on behind it. Nothing moves
   there, though: a page that leaves does so once the app is open. `DeviceAuth`
@@ -126,6 +126,40 @@ tests of the whole app.
   in the recent apps, and from Android 13 on, so that testers can send
   screenshots (`values/bools.xml`).
 - **Notifications**: see [notifications.md](notifications.md).
+- **Crash reports**: see [below](#crash-reports).
+
+## Crash reports
+
+What goes wrong on a phone is read in the Firebase console, *Crashlytics*, for
+the 90 days Google keeps it. `CrashReports.kt` talks to Crashlytics, and
+`lib/core/platform/crash_reports.dart` to `CrashReports.kt`.
+
+- **What is told**: what nothing catches, in Dart or in Kotlin, and what stops
+  answering. A mistake in the code (an `Error`) that something catches is told
+  too: `guardRemote` and `MistakeObserver` do so with `reportMistake`, which
+  also makes the journeys fail. Of a native library that crashes, only the fact
+  and the signal.
+- **What a report holds**: the type of the error, its place in the code, and the
+  state of the phone. **Never the text of the error**, which may quote a label
+  or an amount: `CrashReports.record` leaves it out in Dart, `ReportedError` in
+  Kotlin. No name, no address, no key taken from the data, no log, and no copy
+  of the memory (`refuseMemoryCopies`, and no `firebase-crashlytics-ndk`).
+  `ZeniApplication` sees to it before anything else runs, whatever starts the
+  app: a screen or a notification.
+- **Who decides**: the user. Nothing leaves the phone before that, and Firebase
+  knows nothing of it. The question comes on the first screen the day there is
+  a report to send, once; the settings change the answer at any time.
+- **Without `google-services.json`**, there is no Gradle plugin of Crashlytics
+  either: `values/crashlytics.xml` lets the app start without the number it
+  gives to each build, `raw/keep.xml` keeps that value in a release app (CI
+  checks it: without it the app stops at launch), and `proguard-rules.pro` keeps
+  the names and the lines, so that a report reads as the code does.
+- **prod** has no Firebase app yet: nothing is asked there, and the settings do
+  not offer it. It needs the same `values/firebase.xml` as dev.
+
+To try it on a phone: `adb shell setprop log.tag.FirebaseCrashlytics DEBUG`,
+then `adb shell am crash io.github.quentinemusee.zeni.dev`, start the app again
+and answer *Send*.
 
 ## Building blocks
 

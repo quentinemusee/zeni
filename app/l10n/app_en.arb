@@ -1252,5 +1252,19 @@
   "alertsChannel": "Budgets, banks and changes in your spaces",
   "@alertsChannel": {"description": "Description of the alerts in the notification settings of Android"},
   "alertsOfferText": "Get your alerts on this phone",
-  "@alertsOfferText": {"description": "Text of the tile of the first screen that offers to show the alerts on the phone"}
+  "@alertsOfferText": {"description": "Text of the tile of the first screen that offers to show the alerts on the phone"},
+  "crashReports": "Send crash reports",
+  "@crashReports": {"description": "Switch of the settings: what goes wrong in the app is told to whoever makes it"},
+  "crashReportsHint": "The kind of error and where in the code, with no amount and no label",
+  "@crashReportsHint": {"description": "What a crash report holds, under its switch"},
+  "crashOffer": "Zeni ran into a problem",
+  "@crashOffer": {"description": "Title of the tile of the first screen that asks to send the crash reports"},
+  "crashOfferText": "Reports help to fix it. They hold no amount and no label.",
+  "@crashOfferText": {"description": "Text of the tile of the first screen that asks to send the crash reports"},
+  "crashOfferSend": "Send",
+  "@crashOfferSend": {"description": "Button that lets the crash reports leave the phone, this one and the next ones"},
+  "crashOfferDecline": "No thanks",
+  "@crashOfferDecline": {"description": "Tooltip of the button that refuses to send the crash reports"},
+  "crashOfferThanks": "Thank you. You can change your mind in the settings.",
+  "@crashOfferThanks": {"description": "Shown once the user agreed to send the crash reports"}
 }

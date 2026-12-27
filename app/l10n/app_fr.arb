@@ -612,5 +612,12 @@
   "alertsPhoneOff": "Votre téléphone n'affiche pas ces alertes",
   "alertsPhoneOffHint": "Elles n'apparaissent que dans l'application, sous la cloche.",
   "alertsChannel": "Budgets, banques et changements dans vos espaces",
-  "alertsOfferText": "Recevez vos alertes sur ce téléphone"
+  "alertsOfferText": "Recevez vos alertes sur ce téléphone",
+  "crashReports": "Envoyer les rapports de plantage",
+  "crashReportsHint": "Le type de l'erreur et l'endroit du code, sans aucun montant ni libellé",
+  "crashOffer": "Zeni a rencontré un problème",
+  "crashOfferText": "Les rapports aident à le corriger. Ils ne contiennent ni montant, ni libellé.",
+  "crashOfferSend": "Envoyer",
+  "crashOfferDecline": "Non merci",
+  "crashOfferThanks": "Merci. Vous pouvez changer d'avis dans les paramètres."
 }

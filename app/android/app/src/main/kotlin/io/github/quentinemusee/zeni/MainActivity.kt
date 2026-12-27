@@ -15,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 // A fragment activity: what the prompt of local_auth needs.
 class MainActivity : FlutterFragmentActivity() {
     private val pushes = Pushes(this)
+    private val crashReports = CrashReports(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         hideFromRecentApps()
@@ -47,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         pushes.connect(messenger)
+        crashReports.connect(messenger)
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
         MethodChannel(messenger, "zeni/external_links")
             .setMethodCallHandler { call, result ->

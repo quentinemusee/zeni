@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -73,12 +74,28 @@ void main() {
       // An answer that comes late has nowhere to go.
       await expectLater(
         database.customStatement('create table late (id text)'),
-        throwsA(anything),
+        throwsA(isA<SessionIsOver>()),
       );
       container.dispose();
       // After all the others.
       await file.delete();
       expect(folder.listSync(), isEmpty);
+    });
+
+    test('stops what was being written', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      final closed = Completer<void>();
+      final stopped = expectLater(
+        database.transaction(() async {
+          await closed.future;
+          await database.customStatement('create table late (id text)');
+        }),
+        throwsA(isA<SessionIsOver>()),
+      );
+      await pumpEventQueue();
+      await database.close();
+      closed.complete();
+      await stopped;
     });
   });
 }
