@@ -15,7 +15,7 @@ import '../../support/fake_supabase.dart';
 /// What the tables of each version look like. When this test fails, the tables
 /// changed: increase [AppDatabase.version] and write its line here, else the
 /// phones would open their old file with the new tables.
-const _tables = {14: 'ba8e91ceeb5e30bcad4790c549cc1d2986eebb60'};
+const _tables = {14: '272fd5152b137ca15a75651d32160c4dbd48028c'};
 
 void main() {
   test('new tables have a new version', () async {

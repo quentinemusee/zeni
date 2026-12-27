@@ -11,8 +11,8 @@ import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
-import 'package:zeni/features/sharing/data/sharing_realtime.dart';
 import 'package:zeni/features/spaces/data/selected_space_store.dart';
 
 /// Signs in with the only Google account of the phone.
@@ -86,14 +86,14 @@ class FakeDeviceAuth implements DeviceAuth {
   }
 }
 
-/// Lets a test play the other members' changes.
-class FakeRealtime implements SharingRealtime {
+/// Lets a test play what changes on the server without the phone.
+class FakeRealtime implements LiveChanges {
   final _changes = StreamController<void>.broadcast();
 
   @override
   Stream<void> changes() => _changes.stream;
 
-  /// Another member changed something.
+  /// Another member changed something, or the server noticed something.
   void push() => _changes.add(null);
 }
 

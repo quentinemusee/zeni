@@ -38,9 +38,14 @@ const _embedded = {
 };
 
 String _contract(FakeSupabase server) {
+  // Tables that start empty.
   server.functions['link_provision']!.run({
     'p_transaction_id': server.data.transactions.first['id'],
     'p_provision_id': server.data.provisions.first['provision_id'],
+  });
+  server.functions['set_space_alerts']!.run({
+    'p_space_id': DemoHousehold.homeSpace,
+    'p_enabled': false,
   });
   final checks = <String>[];
 

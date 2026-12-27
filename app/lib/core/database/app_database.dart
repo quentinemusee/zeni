@@ -12,6 +12,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/auth/data/profiles_table.dart';
 import 'package:zeni/features/budgets/data/budgets_tables.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
+import 'package:zeni/features/notifications/data/notifications_tables.dart';
 import 'package:zeni/features/provisions/data/provisions_tables.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_tables.dart';
 import 'package:zeni/features/sharing/data/sharing_tables.dart';
@@ -54,6 +55,8 @@ part 'app_database.g.dart';
     SettlementsTable,
     MemberBalancesTable,
     SettleTransfersTable,
+    NotificationsTable,
+    AlertSettingsTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {

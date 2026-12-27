@@ -5,6 +5,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
@@ -15,11 +16,12 @@ import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
+import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
+import 'package:zeni/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
-import 'package:zeni/features/sharing/data/sharing_realtime.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/spaces/data/selected_space_store.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
@@ -146,10 +148,16 @@ MockSharedExpensesRepository emptySharedExpensesRepository() {
   return repository;
 }
 
-/// No Realtime change ever comes.
-class FakeSharingRealtime implements SharingRealtime {
-  @override
-  Stream<void> changes() => const Stream.empty();
+class MockNotificationsRepository extends Mock
+    implements NotificationsRepository;
+
+/// A notifications repository that told nothing yet, nor the settings.
+MockNotificationsRepository emptyNotificationsRepository() {
+  final repository = MockNotificationsRepository();
+  when(repository.watchInbox).thenAnswer((_) => Stream.value(const []));
+  when(repository.watchSettings).thenAnswer((_) => Stream.value(null));
+  when(repository.refresh).thenAnswer((_) async => const Ok(null));
+  return repository;
 }
 
 /// Remembers nothing.
@@ -162,7 +170,7 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
 }
 
 /// The user `u1` and their sharing without a server: no member, request,
-/// visibility or change.
+/// visibility, change or notification.
 List<Override> sharingOverrides([
   SharingRepository? sharing,
   SharedExpensesRepository? sharedExpenses,
@@ -176,6 +184,9 @@ List<Override> sharingOverrides([
   sharedExpensesRepositoryProvider.overrideWithValue(
     sharedExpenses ?? emptySharedExpensesRepository(),
   ),
-  sharingRealtimeProvider.overrideWithValue(FakeSharingRealtime()),
+  notificationsRepositoryProvider.overrideWithValue(
+    emptyNotificationsRepository(),
+  ),
+  liveChangesProvider.overrideWithValue(FakeRealtime()),
   selectedSpaceStoreProvider.overrideWithValue(FakeSelectedSpaceStore()),
 ];

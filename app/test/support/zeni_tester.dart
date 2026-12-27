@@ -12,10 +12,10 @@ import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
-import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
 import 'fake_platform.dart';
@@ -109,7 +109,7 @@ class ZeniTester {
         cacheFileProvider.overrideWithValue(_cache),
         googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
         clockProvider.overrideWith((ref) => now),
-        sharingRealtimeProvider.overrideWithValue(realtime),
+        liveChangesProvider.overrideWithValue(realtime),
         selectedSpaceStoreProvider.overrideWithValue(_spaces),
         localFlagsProvider.overrideWithValue(_flags),
         externalLinksProvider.overrideWithValue(links),

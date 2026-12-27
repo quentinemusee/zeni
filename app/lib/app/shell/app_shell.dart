@@ -8,11 +8,11 @@ import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
-import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
@@ -34,7 +34,12 @@ class _AppShellState extends ConsumerState<AppShell>
   /// How long the figures stay good when the app comes back.
   static const _freshness = Duration(minutes: 5);
 
+  /// Changes come in bunches: one sync, once they are all there, is enough.
+  static const _bunch = Duration(seconds: 1);
+
   late final StreamSubscription<bool> _network;
+  late final StreamSubscription<void> _live;
+  Timer? _soon;
 
   @override
   void initState() {
@@ -43,16 +48,19 @@ class _AppShellState extends ConsumerState<AppShell>
         .read(networkProvider)
         .changes()
         .listen((connected) => _onNetwork(connected: connected));
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(sharingControllerProvider.notifier).listen();
-      _sync();
+    _live = ref.read(liveChangesProvider).changes().listen((_) {
+      _soon?.cancel();
+      _soon = Timer(_bunch, _sync);
     });
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _soon?.cancel();
+    unawaited(_live.cancel());
     unawaited(_network.cancel());
     super.dispose();
   }

@@ -18,6 +18,7 @@ class DemoHousehold {
     _budgets();
     _provisions();
     _sharing();
+    _inbox();
   }
 
   static const me = 'user-camille';
@@ -80,6 +81,38 @@ class DemoHousehold {
   final List<Row> sharedExpenses = [];
   final List<Row> settlements = [];
   final List<Row> invitations = [];
+  final List<Row> notifications = [];
+
+  /// What Camille wants to be told.
+  final List<Row> notificationSettings = [
+    {
+      'user_id': me,
+      'discreet': false,
+      'budget_alerts': true,
+      'consent_reminders': true,
+      'change_requests': true,
+      'applied_changes': true,
+      'new_subscriptions': true,
+      'large_expense_cents': 50000,
+    },
+  ];
+
+  /// Those of every budget, then of the one that has its own.
+  final List<Row> alertThresholds = [
+    {
+      'user_id': me,
+      'budget_id': null,
+      'percents': [80, 100],
+    },
+    {
+      'user_id': me,
+      'budget_id': 'budget-transport',
+      'percents': [100],
+    },
+  ];
+
+  /// The spaces whose budgets stay silent.
+  final List<Row> mutedSpaces = [];
 
   /// The default category [key] of [space].
   static String category(String space, String key) => '$space/$key';
@@ -845,9 +878,7 @@ class DemoHousehold {
         'status': 'pending',
         'created_by': partner,
         'decided_by': null,
-        'created_at':
-            '${day(today.subtract(const Duration(days: 1)))}'
-            'T18:12:00Z',
+        'created_at': _ago(days: 1, hour: 18, minute: 12),
         'space_request_votes': <Object?>[],
       },
       {
@@ -935,6 +966,110 @@ class DemoHousehold {
       'transactions': <String, Object?>{'currency': row['currency']},
       'shared_expense_shares': equalShares(cents),
     });
+  }
+
+  /// The time a phone showed [days] days before [today]: the same one
+  /// wherever the tests run.
+  String _ago({required int days, required int hour, int minute = 0}) =>
+      DateTime(
+        today.year,
+        today.month,
+        today.day - days,
+        hour,
+        minute,
+        12,
+        345,
+        678,
+      ).toUtc().toIso8601String();
+
+  void _inbox() {
+    Row last(String label) =>
+        transactions.lastWhere((row) => row['raw_label'] == label);
+    final restaurants = [
+      for (final row in transactions)
+        if (row['category_id'] == category(meSpace, 'restaurants') &&
+            '${row['booked_at']}'.startsWith(day(today).substring(0, 7)))
+          -(row['amount_cents']! as int),
+    ];
+    final rent = last('PRLV SEPA REGIE DU RHONE LOYER');
+    final films = last('PRLV NETFLIX COM');
+    final lastMonth = BudgetMonth(today.year, today.month).previous;
+    void tell(
+      String kind,
+      String createdAt,
+      Row payload, {
+      String? space,
+      bool read = false,
+    }) => notifications.add({
+      'id': 'notification-${notifications.length}',
+      'space_id': space,
+      'kind': kind,
+      'payload': payload,
+      'created_at': createdAt,
+      'read_at': read ? _ago(days: 6, hour: 20) : null,
+    });
+
+    tell('consent_expiring', _ago(days: 0, hour: 8), {
+      'connection_id': onlineBank,
+      'institution_name': 'Néo Banque',
+      'expires_at': connections.last['consent_expires_at'],
+      'days_left': 5,
+    });
+    tell('change_request', '${requests.first['created_at']}', {
+      'request_id': 'request-budget',
+      'request_kind': 'budget',
+      'author_name': 'Alex Martin',
+    }, space: homeSpace);
+    tell('budget_threshold', _ago(days: 2, hour: 5), {
+      'budget_id': 'budget-restaurants',
+      'category_id': category(meSpace, 'restaurants'),
+      'percent': 100,
+      'spent_cents': restaurants.reduce((sum, cents) => sum + cents),
+      'budgeted_cents': 6000,
+      'currency': 'EUR',
+      'month': day(DateTime(today.year, today.month)),
+    }, space: meSpace);
+    tell(
+      'large_expense',
+      _ago(days: 10, hour: 5),
+      {
+        'transaction_id': rent['id'],
+        'account_id': rent['account_id'],
+        'label': rent['counterparty'],
+        'amount_cents': rent['amount_cents'],
+        'currency': 'EUR',
+        'booked_on': rent['booked_at'],
+      },
+      space: meSpace,
+      read: true,
+    );
+    tell(
+      'new_subscription',
+      _ago(days: 28, hour: 5),
+      {
+        'transaction_id': films['id'],
+        'label': films['raw_label'],
+        'amount_cents': films['amount_cents'],
+        'currency': 'EUR',
+      },
+      space: meSpace,
+      read: true,
+    );
+    tell(
+      'budget_threshold',
+      _ago(days: 29, hour: 5),
+      {
+        'budget_id': 'budget-leisure',
+        'category_id': category(meSpace, 'leisure'),
+        'percent': 80,
+        'spent_cents': 9820,
+        'budgeted_cents': 12000,
+        'currency': 'EUR',
+        'month': day(lastMonth.key),
+      },
+      space: meSpace,
+      read: true,
+    );
   }
 
   /// [cents] in two equal parts, the odd cent for Camille.
