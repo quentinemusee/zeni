@@ -14,6 +14,14 @@ extension L10nContext on BuildContext {
 
 /// Locale-aware formatting of domain values.
 extension L10nFormatting on AppLocalizations {
+  /// Loads the names of the months and of the days, as any page does: to call
+  /// first where there is none, a date cannot be formatted without them.
+  Future<void> loadDates() async {
+    for (final delegate in AppLocalizations.localizationsDelegates) {
+      await delegate.load(Locale(localeName));
+    }
+  }
+
   /// Formats [money] with the currency symbol, following the current locale.
   String formatMoney(Money money) => _currencyFormat(
     localeName,

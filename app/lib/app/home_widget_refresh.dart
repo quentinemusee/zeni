@@ -3,6 +3,7 @@ import 'package:zeni/app/bootstrap.dart';
 import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -73,10 +74,12 @@ Future<void> bringNews(ProviderContainer container) async {
       .read(profileRepositoryProvider)
       .watchProfile(userId)
       .first;
+  final translations = translationsIn(localeOf(profile));
+  await translations.loadDates();
   final content = await container
       .read(homeWidgetReaderProvider)
       .read(
-        translationsIn(localeOf(profile)),
+        translations,
         today: container.read(clockProvider),
         selectedSpaceId: await container
             .read(selectedSpaceStoreProvider)
