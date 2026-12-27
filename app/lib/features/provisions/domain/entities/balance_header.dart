@@ -33,3 +33,11 @@ final class BalanceHeader {
   /// The expected balance at the end of the budget month.
   final Money monthEnd;
 }
+
+/// The header to show among [headers]: the one in the currency of the budgets,
+/// or the only one there is; `null` until they are synced.
+BalanceHeader? mainHeader(Iterable<BalanceHeader> headers) =>
+    headers
+        .where((header) => header.balance.currency == Currency.eur)
+        .firstOrNull ??
+    headers.firstOrNull;

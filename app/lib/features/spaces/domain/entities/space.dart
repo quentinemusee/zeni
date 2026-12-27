@@ -95,6 +95,13 @@ bool sameSplit(Map<String, int>? a, Map<String, int>? b) {
       a.entries.every((entry) => b[entry.key] == entry.value);
 }
 
+/// [spaces] in the order they show: the personal one first, then by name.
+List<Space> sortedSpaces(Iterable<Space> spaces) => [...spaces]
+  ..sort((a, b) {
+    if (a.isPersonal != b.isPersonal) return a.isPersonal ? -1 : 1;
+    return (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase());
+  });
+
 /// The space to show among [spaces]: the one with [selectedId] if the user
 /// is still a member, else the personal one; `null` until they are synced.
 Space? shownSpace(Iterable<Space> spaces, String? selectedId) =>

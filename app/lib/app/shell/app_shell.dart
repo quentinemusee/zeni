@@ -8,15 +8,16 @@ import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/core/ui/phone_bars.dart';
-import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/spaces/presentation/show_space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// The four tabs above their navigation bar; keeps the cache fresh as long
@@ -34,15 +35,13 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
-  /// How long the figures stay good when the app comes back.
-  static const _freshness = Duration(minutes: 5);
-
   /// Changes come in bunches: one sync, once they are all there, is enough.
   static const _bunch = Duration(seconds: 1);
 
   late final StreamSubscription<bool> _network;
   late final StreamSubscription<void> _live;
   late final StreamSubscription<String> _taps;
+  late final StreamSubscription<WidgetTap> _widgetTaps;
   Timer? _soon;
 
   @override
@@ -57,6 +56,10 @@ class _AppShellState extends ConsumerState<AppShell>
       _soon = Timer(_bunch, _sync);
     });
     _taps = ref.read(pushesProvider).opened().listen(_open);
+    _widgetTaps = ref
+        .read(homeWidgetProvider)
+        .opened()
+        .listen((tap) => unawaited(_openFromWidget(tap)));
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
@@ -65,6 +68,7 @@ class _AppShellState extends ConsumerState<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _soon?.cancel();
+    unawaited(_widgetTaps.cancel());
     unawaited(_taps.cancel());
     unawaited(_live.cancel());
     unawaited(_network.cancel());
@@ -73,16 +77,8 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
-    // The day may have changed.
-    ref.invalidate(clockProvider);
-    final sync = ref.read(appSyncProvider);
-    final synced = sync.lastSuccess;
-    final now = ref.read(clockProvider);
-    if (sync.failure != null ||
-        synced == null ||
-        now.difference(synced) >= _freshness) {
-      _sync();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(appSyncProvider.notifier).catchUp());
     }
   }
 
@@ -97,10 +93,27 @@ class _AppShellState extends ConsumerState<AppShell>
 
   /// Opens the notification [id], tapped outside the app.
   void _open(String id) {
-    // A sheet or a dialog would stay above it.
-    rootNavigatorKey.currentState?.popUntil((route) => route.settings is Page);
+    _closeSheets();
     ActivityRoute(open: id).go(context);
   }
+
+  /// Shows what the widget of the home screen showed where the user tapped.
+  Future<void> _openFromWidget(WidgetTap tap) async {
+    _closeSheets();
+    const HomeRoute().go(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final WidgetTap(:spaceId, :budgetId) = tap;
+    if (spaceId == null || !await showSpace(container, spaceId)) return;
+    if (budgetId == null || !mounted) return;
+    // The page follows the month of the budget tab.
+    ref.read(budgetMonthOffsetProvider.notifier).reset();
+    await openInTab(context, BudgetDetailRoute(budgetId: budgetId));
+  }
+
+  /// A sheet or a dialog would stay above what the app opens by itself.
+  void _closeSheets() => rootNavigatorKey.currentState?.popUntil(
+    (route) => route.settings is Page,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/app/lock/lock_tile.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/config/app_config.dart';
@@ -19,6 +20,8 @@ import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/contributions/presentation/income_sheet.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
+import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
 import 'package:zeni/features/settings/presentation/crash_reporting.dart';
@@ -60,6 +63,7 @@ class SettingsPage extends ConsumerWidget {
     );
     final version = ref.watch(appVersionProvider).value;
     final crashReports = ref.watch(crashReportingProvider).value;
+    final hasWidget = ref.watch(homeWidgetUpdatesProvider).value ?? false;
     final busy = ref.watch(settingsControllerProvider).isLoading;
     final controller = ref.read(settingsControllerProvider.notifier);
 
@@ -123,11 +127,20 @@ class SettingsPage extends ConsumerWidget {
                     onTap: () =>
                         unawaited(const AlertsRoute().push<void>(context)),
                   ),
+                const HomeWidgetTile(),
               ],
             ),
           ),
           SectionHeader(title: l10n.settingsSecurity),
-          const Card(child: LockTile()),
+          Card(
+            child: Column(
+              children: [
+                const LockTile(),
+                if (hasWidget && ref.watch(appLockProvider) != LockStatus.off)
+                  const WidgetAmountsTile(),
+              ],
+            ),
+          ),
           SectionHeader(title: l10n.settingsAccount),
           Card(
             child: Column(

@@ -14,7 +14,6 @@ import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
-import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/presentation/budget_tile.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
@@ -345,16 +344,7 @@ class _BudgetsToWatch extends ConsumerWidget {
     final overview = ref.watch(currentBudgetOverviewProvider).value;
     if (overview == null) return const SizedBox.shrink();
     final today = ref.watch(clockProvider);
-    final watched = [
-      for (final budget in overview.byRisk(today))
-        if (budget.status(
-              today: today,
-              startsOn: overview.startsOn,
-              endsOn: overview.endsOn,
-            ) !=
-            BudgetStatus.onTrack)
-          budget,
-    ];
+    final watched = overview.toWatch(today);
     if (watched.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),

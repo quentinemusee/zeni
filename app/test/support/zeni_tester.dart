@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/app/app.dart';
+import 'package:zeni/app/home_widget_refresh.dart';
 import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/mistakes.dart';
@@ -13,6 +14,7 @@ import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
@@ -54,6 +56,7 @@ class ZeniTester {
   final network = FakeNetwork();
   final deviceAuth = FakeDeviceAuth();
   final crashReports = FakeCrashReports();
+  final homeWidget = FakeHomeWidget();
   final FakePushes pushes;
   final _cache = MemoryCache();
   final _spaces = MemorySpaceStore();
@@ -113,25 +116,28 @@ class ZeniTester {
     return zeni;
   }
 
+  ProviderContainer _newContainer(CacheFile cache) => ProviderContainer(
+    observers: const [MistakeObserver()],
+    overrides: [
+      supabaseClientProvider.overrideWithValue(server.client),
+      cacheFileProvider.overrideWithValue(cache),
+      googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
+      clockProvider.overrideWith((ref) => now),
+      liveChangesProvider.overrideWithValue(realtime),
+      selectedSpaceStoreProvider.overrideWithValue(_spaces),
+      localFlagsProvider.overrideWithValue(_flags),
+      externalLinksProvider.overrideWithValue(links),
+      networkProvider.overrideWithValue(network),
+      deviceAuthProvider.overrideWithValue(deviceAuth),
+      pushesProvider.overrideWithValue(pushes),
+      crashReportsProvider.overrideWithValue(crashReports),
+      homeWidgetProvider.overrideWithValue(homeWidget),
+      appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
+    ],
+  );
+
   Future<void> _open() async {
-    _container = ProviderContainer(
-      observers: const [MistakeObserver()],
-      overrides: [
-        supabaseClientProvider.overrideWithValue(server.client),
-        cacheFileProvider.overrideWithValue(_cache),
-        googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
-        clockProvider.overrideWith((ref) => now),
-        liveChangesProvider.overrideWithValue(realtime),
-        selectedSpaceStoreProvider.overrideWithValue(_spaces),
-        localFlagsProvider.overrideWithValue(_flags),
-        externalLinksProvider.overrideWithValue(links),
-        networkProvider.overrideWithValue(network),
-        deviceAuthProvider.overrideWithValue(deviceAuth),
-        pushesProvider.overrideWithValue(pushes),
-        crashReportsProvider.overrideWithValue(crashReports),
-        appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
-      ],
-    );
+    _container = _newContainer(_cache);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: _container, child: const ZeniApp()),
     );
@@ -142,6 +148,7 @@ class ZeniTester {
     // Unmount first: the screens' streams close before the database does.
     await tester.pumpWidget(const SizedBox());
     _container.dispose();
+    homeWidget.close();
     await tester.pump(const Duration(seconds: 2));
   }
 
@@ -302,12 +309,42 @@ class ZeniTester {
   }
 
   /// Closes the app and opens it again [after] some time, on the same phone;
-  /// [locks] turns the lock of the app on or off meanwhile.
-  Future<void> relaunch({Duration after = Duration.zero, bool? locks}) async {
+  /// [locks] turns the lock of the app on or off meanwhile, and [closed] is
+  /// what happens then.
+  Future<void> relaunch({
+    Duration after = Duration.zero,
+    bool? locks,
+    VoidCallback? closed,
+  }) async {
     await _close();
     _now = _now.add(after);
     if (locks != null) _flags.values[AppLock.flag] = locks;
+    closed?.call();
     await _open();
+  }
+
+  /// Waits until the widget of the home screen shows what the app knows.
+  Future<void> updateWidget() async {
+    for (var i = 0; i < 20; i++) {
+      await turn(const Duration(milliseconds: 100));
+    }
+    await settle();
+  }
+
+  /// Closes the app and, [after] some time, has Android wake Dart up without
+  /// it, to bring news to the widget of the home screen.
+  Future<void> closeForWidget({Duration after = Duration.zero}) async {
+    await _close();
+    await bringWidgetNews(after: after);
+  }
+
+  /// The same again, once the app is closed.
+  Future<void> bringWidgetNews({Duration after = Duration.zero}) async {
+    _now = _now.add(after);
+    final container = _newContainer(CacheInMemory());
+    await tester.runAsync(() => bringNews(container));
+    container.dispose();
+    await tester.pump(const Duration(seconds: 2));
   }
 
   /// Leaves the network: the phone knows it, and the server is out of reach.

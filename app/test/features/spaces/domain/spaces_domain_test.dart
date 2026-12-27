@@ -54,6 +54,18 @@ void main() {
     expect(shownSpace(const [], 's2'), isNull);
   });
 
+  test('shows the personal space first, then the others by name', () {
+    const flat = Space(id: 's3', kind: SpaceKind.shared, name: 'flat');
+    const unnamed = Space(id: 's4', kind: SpaceKind.shared);
+    expect(sortedSpaces([shared, unnamed, personal, flat]), [
+      personal,
+      unnamed,
+      flat,
+      shared,
+    ]);
+    expect(sortedSpaces([unnamed, shared]), [unnamed, shared]);
+  });
+
   group('WatchPersonalSpace', () {
     test('emits the personal space, or null', () {
       final spaces = MockSpacesRepository();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the month has left, under the stroke of BrushRing.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,9A41,41 0,1 1,49.99 9Z"
+        android:strokeWidth="3"
+        android:strokeColor="@color/track" />
+</vector>

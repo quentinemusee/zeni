@@ -148,8 +148,8 @@ Buttons keep their look.
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
 given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
-`CrashReports`, `appVersion`. A plugin called from a screen works on a phone,
-and breaks the tests of the whole app.
+`CrashReports`, `HomeWidget`, `appVersion`. A plugin called from a screen works
+on a phone, and breaks the tests of the whole app.
 
 - **Lock**: `LockGate` hides the pages, that go on behind it. Nothing moves
   there, though: a page that leaves does so once the app is open. `DeviceAuth`
@@ -166,6 +166,7 @@ and breaks the tests of the whole app.
   screenshots (`values/bools.xml`).
 - **Notifications**: see [notifications.md](notifications.md).
 - **Crash reports**: see [below](#crash-reports).
+- **Widget**: see [below](#the-widget).
 
 ## Crash reports
 
@@ -199,6 +200,37 @@ the 90 days Google keeps it. `CrashReports.kt` talks to Crashlytics, and
 To try it on a phone: `adb shell setprop log.tag.FirebaseCrashlytics DEBUG`,
 then `adb shell am crash io.github.quentinemusee.zeni.dev`, start the app again
 and answer *Send*.
+
+## The widget
+
+On the home screen of the phone: what is available, and the budgets to watch,
+for the space chosen on each widget. Kotlin draws it (`zeni/widget/`), Dart
+writes what it says (`lib/features/home_widget/`).
+
+- **What it shows**: one text, written by `HomeWidgetReader` and read by
+  `WidgetContent.kt`. Either a sentence, or a page for each day until the end of
+  the month (`readWidgetMonths`): the amount a day stays right on a phone that
+  is offline, and the label tells which day the figures are from. A test keeps
+  both sides together: after a change, `flutter test --update-goldens
+  test/contract`, then the Kotlin tests.
+- **What it hides**: whatever the app hides. Hidden amounts are hidden there
+  too. When the app locks, the widget says so and nothing else, unless its user
+  agreed to show the amounts (`WidgetAmounts`): the first screen asks once, the
+  settings change the answer. Kotlin only ever knows the last text, and keeps
+  it encrypted (`WidgetStore`): what the app no longer shows is gone from the
+  phone. From Android 16 on, `xml-v36/` keeps the widget off the lock screen.
+- **When it changes**: while the app runs, as soon as a figure, the lock or a
+  choice does (`HomeWidgetUpdates`). While it is closed, every few hours:
+  `WidgetRefresh` starts Dart without a screen (`refreshHomeWidget` of
+  `main.dart`), which fetches what the widget needs and nothing else. Its cache
+  stays in memory, and it leaves as soon as the app opens: the encrypted file
+  and the session have one owner. Turning the page at midnight takes no Dart.
+- **Where it leads**: to its space, or to the budget that is touched.
+- **How it looks**: `WidgetPicturesTest` compares every size, light and dark,
+  with `src/test/pictures/`, and draws what the list of widgets shows before
+  Android 12. Its comment tells how to take them again.
+- The name of the class `HomeWidgetProvider` must never change: the launcher
+  would drop the widgets already there.
 
 ## Building blocks
 

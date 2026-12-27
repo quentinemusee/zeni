@@ -142,10 +142,24 @@ jobs:
         run: >-
           flutter build apk --release --flavor dev
           --dart-define-from-file=config/dev.json
+      # Robolectric downloads an image of each Android the tests ask for.
+      - name: Cache the Android of the Kotlin tests
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/android/app/build.gradle.kts') }}
+          restore-keys: robolectric-
       # The build above writes the Gradle wrapper, that git ignores.
       - name: Kotlin tests
         working-directory: app/android
         run: ./gradlew :app:testDevDebugUnitTest
+      - name: Keep the pictures of the widget that differ
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: widget
+          path: app/build/widget/
+          if-no-files-found: ignore
       - name: Build prod APK
         run: >-
           flutter build apk --release --flavor prod

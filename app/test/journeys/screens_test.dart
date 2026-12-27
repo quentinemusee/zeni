@@ -190,6 +190,17 @@ void main() {
     await zeni.screenshot('settings_about');
   });
 
+  screens('home screen widget', (zeni) async {
+    await zeni.relaunch(locks: true);
+    zeni.homeWidget.place();
+    await zeni.updateWidget();
+    await zeni.see(RegExp('^Montrer vos montants'));
+    await zeni.screenshot('widget_home');
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.see('Montants sur le widget');
+    await zeni.screenshot('settings_widget');
+  });
+
   screens('group', (zeni) async {
     await zeni.tap('Maison');
     await zeni.screenshot('group_home');

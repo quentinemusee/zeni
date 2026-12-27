@@ -137,6 +137,24 @@ void main() {
     await expectLater(names(database), throwsA(anything));
   });
 
+  test('is left alone by what runs while the app is closed', () async {
+    await fill();
+    final inMemory = CacheInMemory();
+    final database = AppDatabase(
+      inMemory.open('camille', version: AppDatabase.version),
+    );
+    expect(await names(database), isEmpty);
+    await addSpace(database, 'Again');
+    expect(await names(database), ['Again']);
+    await inMemory.close(database);
+    await inMemory.delete();
+
+    final next = cache();
+    final again = open(next);
+    expect(await names(again), ['Livret de famille']);
+    await next.close(again);
+  });
+
   test('deletes the readable cache of the first versions', () async {
     final old = File(p.join(folder.path, 'documents', 'zeni.sqlite'))
       ..writeAsStringSync('SQLite format 3');

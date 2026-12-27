@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_widget_label">Disponible</string>
+    <string name="home_widget_description">Ce que vous pouvez encore dépenser ce mois-ci, et les budgets à surveiller</string>
+    <string name="home_widget_open">Touchez pour ouvrir Zeni</string>
+    <string name="home_widget_sample_amount">640 €</string>
+    <string name="home_widget_sample_pace">≈ 49 € par jour pour tenir le budget</string>
+    <string name="home_widget_sample_left_1">Reste 12 €</string>
+    <string name="home_widget_sample_left_2">Reste 50 €</string>
+</resources>

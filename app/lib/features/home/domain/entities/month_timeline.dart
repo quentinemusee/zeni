@@ -55,10 +55,12 @@ final class MonthTimeline {
   /// Builds the timeline of the month from [startsOn] to [endsOn].
   ///
   /// [header] and [spent] are the server's figures of [today]; [budget] is
-  /// what the total budget allows, if there is one. [transactions] are those
-  /// of the space, [spentCents] what each adds to the spending and
-  /// [movesBalance] whether the balance of [header] includes it. The past
-  /// balances are left out unless [balanceIsComplete].
+  /// what the total budget allows, if there is one. The days take their
+  /// detail from [transactions], those of the space, and from [series], what
+  /// comes back: [spentCents] tells what a transaction adds to the spending
+  /// and [movesBalance] whether the balance of [header] includes it; both are
+  /// needed with them. The past balances are left out unless
+  /// [balanceIsComplete].
   factory build({
     required BalanceHeader header,
     required DateTime startsOn,
@@ -66,10 +68,10 @@ final class MonthTimeline {
     required DateTime today,
     required Money spent,
     required Money? budget,
-    required Iterable<AccountTransaction> transactions,
-    required Iterable<RecurringSeries> series,
-    required int Function(AccountTransaction transaction) spentCents,
-    required bool Function(AccountTransaction transaction) movesBalance,
+    Iterable<AccountTransaction> transactions = const [],
+    Iterable<RecurringSeries> series = const [],
+    int Function(AccountTransaction transaction)? spentCents,
+    bool Function(AccountTransaction transaction)? movesBalance,
     bool balanceIsComplete = true,
   }) {
     final currency = header.balance.currency;
@@ -88,8 +90,8 @@ final class MonthTimeline {
       final index = indexOf(transaction.bookedAt);
       if (index < 0) continue;
       final day = min(index, now);
-      final cents = spentCents(transaction);
-      final moves = movesBalance(transaction);
+      final cents = spentCents!(transaction);
+      final moves = movesBalance!(transaction);
       if (moves) moved[day] += transaction.amount.cents;
       spentOn[day] += cents;
       if (moves || cents != 0) byDay[day].add(transaction);

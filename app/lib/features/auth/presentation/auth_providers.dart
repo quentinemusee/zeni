@@ -59,15 +59,22 @@ Stream<UserProfile?> currentProfile(Ref ref) {
 
 /// The locale forced by the user, or `null` to follow the device.
 @Riverpod(keepAlive: true)
-Locale? appLocale(Ref ref) {
-  final code = ref.watch(currentProfileProvider).value?.language.code;
-  return code == null ? null : Locale(code);
-}
+Locale? appLocale(Ref ref) => localeOf(ref.watch(currentProfileProvider).value);
+
+/// The locale that the user of [profile] forced, or `null`.
+Locale? localeOf(UserProfile? profile) => switch (profile?.language.code) {
+  final code? => Locale(code),
+  null => null,
+};
 
 /// The translations, for what is worked out above the widgets.
 @Riverpod(keepAlive: true)
-AppLocalizations translations(Ref ref) => lookupAppLocalizations(
-  ref.watch(appLocaleProvider) ??
+AppLocalizations translations(Ref ref) =>
+    translationsIn(ref.watch(appLocaleProvider));
+
+/// The translations in [locale], or in the language of the phone.
+AppLocalizations translationsIn(Locale? locale) => lookupAppLocalizations(
+  locale ??
       basicLocaleListResolution(
         WidgetsBinding.instance.platformDispatcher.locales,
         AppLocalizations.supportedLocales,

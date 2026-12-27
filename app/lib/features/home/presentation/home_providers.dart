@@ -1,5 +1,4 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
@@ -22,13 +21,8 @@ part 'home_providers.g.dart';
 /// The balance header in the currency of the budgets, or in the only one
 /// there is.
 @riverpod
-BalanceHeader? mainBalanceHeader(Ref ref) {
-  final headers = ref.watch(balanceHeaderProvider).value ?? const [];
-  return headers
-          .where((header) => header.balance.currency == Currency.eur)
-          .firstOrNull ??
-      headers.firstOrNull;
-}
+BalanceHeader? mainBalanceHeader(Ref ref) =>
+    mainHeader(ref.watch(balanceHeaderProvider).value ?? const []);
 
 /// The current month as a line to travel along, `null` until it is synced.
 @riverpod
@@ -47,18 +41,12 @@ MonthTimeline? monthTimeline(Ref ref) {
   final detailed = {
     for (final account in ref.watch(accountsWithOperationsProvider)) account.id,
   };
-  final currency = header.balance.currency;
   return MonthTimeline.build(
     header: header,
     startsOn: overview.startsOn,
     endsOn: overview.endsOn,
     today: ref.watch(clockProvider),
-    spent:
-        overview.summaries
-            .where((summary) => summary.spent.currency == currency)
-            .firstOrNull
-            ?.spent ??
-        Money.zero(currency),
+    spent: overview.spentIn(header.balance.currency),
     budget: overview.totalBudget?.available,
     transactions: ref.watch(transactionsProvider).value ?? const [],
     series: ref.watch(recurringSeriesProvider).value ?? const [],

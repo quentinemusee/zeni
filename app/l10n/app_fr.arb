@@ -721,5 +721,22 @@
   "alertsMonthsHint": "Le bilan, le premier matin du mois suivant",
   "budgetSetLimit": "Fixer une limite",
   "spendingAverage": "{amount} par mois en moyenne",
-  "spendingBefore": "{amount} en {month}"
+  "spendingBefore": "{amount} en {month}",
+  "widgetAvailableOn": "Disponible au {date}",
+  "widgetSignedOut": "Touchez pour vous connecter à Zeni",
+  "widgetLocked": "Zeni est verrouillé. Touchez pour l'ouvrir.",
+  "widgetNothing": "Rien à montrer pour l'instant. Touchez pour ouvrir Zeni.",
+  "widgetMonthOver": "Un nouveau mois a commencé. Touchez pour mettre à jour.",
+  "widgetBudgetsFine": "Tous vos budgets tiennent le rythme",
+  "widgetShowSpace": "Montrer {space}",
+  "widgetTile": "Widget de l'écran d'accueil",
+  "widgetTileHint": "Votre disponible, sans ouvrir Zeni",
+  "widgetByHand": "Appuyez longuement sur l'écran d'accueil, puis choisissez Widgets et Zeni.",
+  "widgetKeep": "Garder ce montant sur l'écran d'accueil",
+  "widgetOffer": "Montrer vos montants sur le widget ?",
+  "widgetOfferText": "Il les cache parce que Zeni se verrouille. Qui regarde votre écran d'accueil les verrait.",
+  "widgetOfferShow": "Montrer",
+  "widgetAmounts": "Montants sur le widget",
+  "widgetAmountsHint": "Visibles sur l'écran d'accueil même quand Zeni est verrouillé",
+  "widgetAsOf": "Au {date}"
 }

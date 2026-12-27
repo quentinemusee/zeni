@@ -347,6 +347,20 @@ void main() {
     await check('alerts that do not show');
   }
 
+  /// Puts the widget on the home screen of a phone that locks the app, and
+  /// checks what offers to show the amounts there.
+  Future<void> visitHomeWidget(ZeniTester zeni, Check check) async {
+    await zeni.relaunch(locks: true);
+    zeni.homeWidget.place();
+    await zeni.updateWidget();
+    await zeni.see('Show your amounts on the widget?');
+    await check('offer of the amounts on the widget');
+    await zeni.tap('Show');
+    await zeni.tapIcon('Profile and settings');
+    await zeni.see('Amounts on the widget');
+    await check('settings of the widget');
+  }
+
   /// Lets something go wrong, and checks what asks to tell it.
   Future<void> visitCrash(ZeniTester zeni, Check check) async {
     zeni.crashReports.crash();
@@ -365,6 +379,7 @@ void main() {
     'offline page': visitOffline,
     'locked page': visitLock,
     'page of a silent phone': visitSilence,
+    'page with a widget': visitHomeWidget,
     'page after a crash': visitCrash,
   };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {

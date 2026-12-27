@@ -12,6 +12,7 @@ import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/budgets/presentation/budget_labels.dart';
 import 'package:zeni/features/home/domain/entities/month_timeline.dart';
 import 'package:zeni/features/home/domain/entities/upcoming_item.dart';
+import 'package:zeni/features/home/presentation/available_pace.dart';
 import 'package:zeni/features/home/presentation/available_sheet.dart';
 import 'package:zeni/features/home/presentation/month_ring.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
@@ -144,7 +145,6 @@ class _Available extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final end = l10n.formatShortDate(timeline.days.last.date);
     return InkWell(
       customBorder: const CircleBorder(),
       onTap: () => unawaited(showAvailable(context)),
@@ -169,18 +169,7 @@ class _Available extends StatelessWidget {
         color: timeline.available.isNegative
             ? theme.colorScheme.error
             : theme.colorScheme.onSurface,
-        details: switch (timeline) {
-          MonthTimeline(budgetSetsPace: true, perDay: Money(isZero: true)) =>
-            l10n.ringBudgetSpent,
-          MonthTimeline(perDay: Money(isZero: true)) => l10n.ringNothingLeft(
-            end,
-          ),
-          MonthTimeline(daysLeft: 1) => l10n.ringLastDay,
-          MonthTimeline(budgetSetsPace: true) => l10n.ringPerDayBudget(
-            context.roundMoney(timeline.perDay),
-          ),
-          _ => l10n.ringPerDay(context.roundMoney(timeline.perDay), end),
-        },
+        details: availablePace(l10n, timeline, write: context.roundMoney),
       ),
     );
   }

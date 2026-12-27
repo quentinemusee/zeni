@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show DatabaseConnection, GeneratedDatabase;
 import 'package:drift/native.dart';
@@ -10,6 +11,7 @@ import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
@@ -151,6 +153,92 @@ class FakePushes implements Pushes {
     if (_tapped case final id?) {
       _tapped = null;
       yield id;
+    }
+    yield* _taps.stream;
+  }
+}
+
+/// The home screen of the phone, with the widget as `HomeWidget.kt` handles
+/// it.
+class FakeHomeWidget implements HomeWidget {
+  final _taps = StreamController<WidgetTap>.broadcast();
+  Future<void> Function()? _refresh;
+  WidgetTap? _tapped;
+  bool _isPlaced = false;
+
+  /// Whether the phone offers to put a widget on the home screen.
+  bool canAdd = true;
+
+  /// What the app gave it to show, as long as it is on the home screen.
+  String? content;
+
+  /// How many times Android let the app go once it had news.
+  int runs = 0;
+
+  /// The user puts it on the home screen.
+  void place() {
+    _isPlaced = true;
+    if (_refresh?.call() case final news?) unawaited(news);
+  }
+
+  /// The user takes it off the home screen.
+  void remove() {
+    _isPlaced = false;
+    content = null;
+  }
+
+  /// The user touches it, on the budget [budgetId] of [spaceId] if any.
+  void tap({String? spaceId, String? budgetId}) {
+    final tap = WidgetTap(spaceId: spaceId, budgetId: budgetId);
+    _taps.hasListener ? _taps.add(tap) : _tapped = tap;
+  }
+
+  /// The app is closed.
+  void close() => _refresh = null;
+
+  Map<String, dynamic> get _shown =>
+      jsonDecode(content!) as Map<String, dynamic>;
+
+  /// What it says instead of figures.
+  String? get message => _shown['message'] as String?;
+
+  /// The space a new widget shows.
+  String get space => _shown['shown'] as String;
+
+  /// What it shows on [day] about [spaceId].
+  Map<String, dynamic> page(DateTime day, {String? spaceId}) {
+    final spaces = (_shown['spaces'] as List).cast<Map<String, dynamic>>();
+    final shown = spaces.singleWhere((s) => s['id'] == (spaceId ?? space));
+    return (shown['days'] as List).cast<Map<String, dynamic>>().singleWhere(
+      (page) => page['date'] == '$day'.split(' ').first,
+    );
+  }
+
+  @override
+  Future<bool> isPlaced() async => _isPlaced;
+
+  @override
+  Future<bool> add() async {
+    if (canAdd) place();
+    return canAdd;
+  }
+
+  @override
+  Future<void> show(String content) async {
+    if (_isPlaced) this.content = content;
+  }
+
+  @override
+  void onRefresh(Future<void> Function() refresh) => _refresh = refresh;
+
+  @override
+  Future<void> done() async => runs++;
+
+  @override
+  Stream<WidgetTap> opened() async* {
+    if (_tapped case final tap?) {
+      _tapped = null;
+      yield tap;
     }
     yield* _taps.stream;
   }

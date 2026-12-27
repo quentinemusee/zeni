@@ -13,12 +13,19 @@ import 'package:zeni/core/supabase/secure_local_storage.dart';
 
 /// Initializes the services, then starts the app.
 Future<void> bootstrap() async {
+  await initializeServices(SecureLocalStorage());
+  runZeni();
+}
+
+/// Makes ready what the app and the updates of its widget both need, with the
+/// session that [storage] keeps.
+Future<void> initializeServices(SecureLocalStorage storage) async {
   WidgetsFlutterBinding.ensureInitialized();
   const CrashReports().watch();
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
-    authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()),
+    authOptions: FlutterAuthClientOptions(localStorage: storage),
     // The screens show the cache meanwhile: better tell soon that nothing
     // comes than insist.
     postgrestOptions: const PostgrestClientOptions(
@@ -26,7 +33,6 @@ Future<void> bootstrap() async {
       requestTimeout: Duration(seconds: 30),
     ),
   );
-  runZeni();
 }
 
 /// Shows the app, with [overrides] in place of its services for the demo of

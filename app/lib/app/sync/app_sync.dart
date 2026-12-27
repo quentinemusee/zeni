@@ -50,6 +50,9 @@ final class SyncStatus {
 /// server.
 @Riverpod(keepAlive: true)
 class AppSync extends _$AppSync {
+  /// How long what was fetched stays good.
+  static const _freshness = Duration(minutes: 5);
+
   Future<void>? _current;
   Future<void>? _next;
 
@@ -68,6 +71,19 @@ class AppSync extends _$AppSync {
       return _current = _run().whenComplete(() => _current = null);
     }
     return _next ??= _after(current);
+  }
+
+  /// Fetches everything again after a while without it, unless the last run is
+  /// recent.
+  Future<void> catchUp() async {
+    // The day may have changed.
+    ref.invalidate(clockProvider);
+    final SyncStatus(:failure, :lastSuccess) = state;
+    if (failure != null ||
+        lastSuccess == null ||
+        ref.read(clockProvider).difference(lastSuccess) >= _freshness) {
+      await refresh();
+    }
   }
 
   /// Waits for the run that is going on, or for a new one.

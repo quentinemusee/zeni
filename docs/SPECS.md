@@ -288,6 +288,18 @@ Un écart se tait sous 5 € ou 2 % d'un mois habituel, une dépense inhabituell
 
 La notification du premier matin l'ouvre. Sur l'accueil, « Décembre est terminé » le propose pendant sept jours, jusqu'à ce qu'il ait été vu.
 
+### Le widget de l'écran d'accueil du téléphone
+
+« Combien puis-je encore dépenser ? », sans ouvrir l'app.
+
+- **Ce qu'il montre** : l'anneau du mois, le disponible, ce qu'il reste par jour, puis les budgets à surveiller, dépassés ou plus rapides que le mois. Il s'adapte à sa taille, d'une simple case haute au grand format.
+- **Un espace par widget** : une pastille passe de l'espace personnel à celui du foyer ; deux widgets peuvent montrer chacun le leur.
+- **Où il mène** : à l'accueil de cet espace, ou au budget touché.
+- **À jour sans l'app** : il suit l'app quand elle est ouverte, se renouvelle toutes les quelques heures quand elle est fermée, et tourne sa page à minuit. Sans réseau, il dit de quel jour datent ses chiffres : « Disponible au 16 déc. ».
+- **Ce que l'app cache, il le cache** : les montants masqués le restent, et une app verrouillée ne laisse voir qu'une phrase. Qui verrouille l'app peut choisir d'y montrer quand même ses montants : l'accueil le demande une fois, les paramètres permettent de changer d'avis. Il ne va jamais sur l'écran verrouillé.
+
+L'app le propose dans ses paramètres et l'ajoute d'un geste, si le lanceur du téléphone le permet.
+
 ## Autres fonctionnalités et feuille de route
 
 La V1 couvre l'usage quotidien à deux ; la V1.1 ajoute le confort ; la V2 prépare le produit.
@@ -437,6 +449,7 @@ Les règles de visibilité sont appliquées par Postgres (Row Level Security) et
 - Base drift chiffrée (SQLite3 Multiple Ciphers), clé dans le Keystore Android via flutter\_secure\_storage. Elle appartient à la session : se déconnecter, ou perdre sa session, l'efface, et elle ne part dans aucune sauvegarde.
 - Écrans masqués dans la liste des applications récentes et captures refusées (`FLAG_SECURE`). La variante `dev` ne masque que la liste, et à partir d'Android 13, pour que les testeurs puissent envoyer des captures.
 - Option « Notifications discrètes » : aucun montant sur l'écran verrouillé.
+- Le widget ne reçoit que ce qu'il affiche, et le garde chiffré ; se déconnecter, verrouiller ou masquer les montants efface aussitôt ce qu'il montrait.
 
 ### Données personnelles
 

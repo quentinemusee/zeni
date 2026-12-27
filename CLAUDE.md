@@ -11,6 +11,8 @@ commit messages) is in **English**; talk to the user in French.
 
 ```
 app/                 Flutter app (package `zeni`)
+  android/           the Kotlin side of lib/core/platform/, and the widget of
+                     the home screen (zeni/widget/)
   config/            dart-define files per flavor (public values only)
   l10n/              ARB files (app_en.arb is the template, app_fr.arb)
   lib/app/           bootstrap, router (typed go_router routes), shell (tabs,
@@ -115,6 +117,7 @@ flutter test --update-goldens test/contract                    # after a change 
 flutter run --flavor dev --dart-define-from-file=config/dev.json
 flutter build apk --release --flavor dev --dart-define-from-file=config/dev.json
 (cd android && ./gradlew :app:testDevDebugUnitTest)            # the Kotlin tests
+(cd android && UPDATE_PICTURES=1 ./gradlew :app:testDevDebugUnitTest --rerun --tests '*Pictures*')  # then look at the widget
 ```
 
 Lint plugin (from `packages/zeni_lints/`): `dart test`, `dart analyze`.

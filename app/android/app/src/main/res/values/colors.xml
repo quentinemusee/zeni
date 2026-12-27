@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The colors of AppTheme used before Flutter draws anything. -->
+<!-- The colors of AppTheme and ZeniColors, for what Flutter does not draw: the
+     app while it starts, and the widget of the home screen. -->
 <resources>
     <color name="surface">#FAF8F2</color>
+    <color name="surface_container_low">#FFFEFB</color>
+    <color name="on_surface">#1C211F</color>
+    <color name="on_surface_variant">#57605B</color>
+    <color name="secondary_container">#E3EAE2</color>
+    <color name="on_secondary_container">#1F2A25</color>
+    <color name="error">#B3322A</color>
     <color name="brand">#0F7F63</color>
+    <color name="amber">#B08200</color>
+    <color name="vermilion">#C23A2E</color>
+    <color name="track">#E6E1D5</color>
+    <color name="touch">#1F1C211F</color>
     <color name="icon_background">#0F7F63</color>
     <color name="icon_mark">#FAF8F2</color>
 </resources>
