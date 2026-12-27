@@ -116,6 +116,7 @@ Un virement d'un compte courant vers un compte d'épargne n'est pas une dépense
 
 Le site d'une banque remonte plus loin que la synchronisation, et marche encore quand elle s'arrête. Dans les options d'un compte, « Importer un fichier » ajoute les opérations d'un fichier CSV, que le compte soit lié à une banque ou tenu à la main.
 
+- **Depuis le navigateur** : le fichier que le site de la banque vient de donner s'ouvre avec Zeni, ou se partage avec lui. Zeni demande « Dans quel compte ? » et propose d'abord celui qui a déjà le plus d'opérations du fichier. Un compte que Zeni ne connaît pas encore se crée au passage.
 - **Aucun réglage** : Zeni trouve seul les colonnes, le format des dates et des montants. S'il lui manque une réponse, il ne pose que celle-là (« Quelle colonne contient les montants ? »). « Comment Zeni lit ce fichier » permet de le corriger.
 - **Rien en double** : ce que le compte connaît déjà est reconnu, même daté à quelques jours près ou écrit autrement. La page montre le nouveau, le déjà connu et les lignes ignorées, avec leur raison ; un appui sur une ligne change son sort.
 - **Le solde** : celui du fichier s'il est plus récent, sinon celui du compte avec les nouvelles opérations, ou un montant saisi. Il se voit avant d'ajouter.

@@ -140,6 +140,11 @@ what Zeni knows in CSV files.
   label first. A line only matches one transaction, so two coffees at the same
   price stay two. The app sends the decision of the user for each line, and
   `import_lines` compares again, as the bank may have come in between.
+- **From another app**: a file that the browser or the file manager opens with
+  Zeni, or shares with it, comes to `AppShell` through `Documents.opened()`.
+  `WhichAccountPage` asks which account it is for, and `MatchAccounts` puts the
+  one that already has the most of its operations first: it follows the rule of
+  the server, in the cache, and decides nothing.
 - **Lost answers**: the page chooses the id of its import. Asking twice for
   the same one adds nothing.
 - **Balance**: `ImportDraft` shows the one the account will have. The server
@@ -199,6 +204,10 @@ screen works on a phone, and breaks the tests of the whole app.
 - **Files**: `Documents` opens the file picker of Android, that needs no
   permission: the app only sees the file that the user picks, and only writes
   where they say. Leaving for it more than five minutes locks the app again.
+  `OpenFileActivity` receives the files of other apps, and hands them over to
+  the one Zeni that runs: it would otherwise open a second one in the task of
+  the other app. A CSV file has no type of its own on Android, hence the list
+  of the manifest.
 - **Crash reports**: see [below](#crash-reports).
 - **Widget**: see [below](#the-widget).
 
@@ -311,7 +320,8 @@ testWidgets('a budget opens its transactions', (tester) async {
 
 - `ZeniTester` (`test/support/`) also loses the network (`loseNetwork`),
   leaves the app for a while (`leaveFor`), closes and opens it again
-  (`relaunch`), follows a link (`openLink`), picks a file (`documents.put`).
+  (`relaunch`), follows a link (`openLink`), picks a file (`documents.put`),
+  gets one from another app (`documents.open`).
   Use its `settle()`, not `pumpAndSettle()`, and its `turn()` for a single
   frame: drift needs real turns of the event loop.
 - `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
