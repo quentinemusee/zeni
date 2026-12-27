@@ -66,6 +66,13 @@ export interface Payloads {
     received_cents: number;
     currency: string;
   };
+  month_ended: {
+    /** The first day of the budget month's key. */
+    month: string;
+    income_cents: number;
+    spent_cents: number;
+    currency: string;
+  };
 }
 
 export type NotificationKind = keyof Payloads;
@@ -171,6 +178,22 @@ const FRENCH: Writer = {
       ),
     };
   },
+  month_ended: (n) => {
+    const { month, income_cents, spent_cents, currency } = n.payload;
+    const spent = `${formatMoney(Math.max(0, spent_cents), currency, "fr")} dépensés`;
+    const name = monthName(month, "fr");
+    return {
+      title: `${name.charAt(0).toUpperCase()}${name.slice(1)} est terminé`,
+      body: inSpace(
+        n,
+        n.discreet
+          ? "Voyez comment le mois s'est passé"
+          : comparesIncome(n)
+          ? `${spent} sur ${formatMoney(income_cents, currency, "fr")} reçus`
+          : spent,
+      ),
+    };
+  },
 };
 
 const ENGLISH: Writer = {
@@ -238,6 +261,21 @@ const ENGLISH: Writer = {
       ),
     };
   },
+  month_ended: (n) => {
+    const { month, income_cents, spent_cents, currency } = n.payload;
+    const spent = `${formatMoney(Math.max(0, spent_cents), currency, "en")} spent`;
+    return {
+      title: `${monthName(month, "en")} is over`,
+      body: inSpace(
+        n,
+        n.discreet
+          ? "See how the month went"
+          : comparesIncome(n)
+          ? `${spent} out of ${formatMoney(income_cents, currency, "en")} received`
+          : spent,
+      ),
+    };
+  },
 };
 
 const WRITERS: Record<Locale, Writer> = { fr: FRENCH, en: ENGLISH };
@@ -252,6 +290,13 @@ export function pushText<K extends NotificationKind>(
 /** Says which shared space a text is about. */
 function inSpace(notification: NotificationContent, text: string): string {
   return notification.space_name === null ? text : `${notification.space_name} · ${text}`;
+}
+
+/** What comes into a shared space is mostly what its members pay. */
+function comparesIncome(
+  { payload, space_name }: NotificationContent<"month_ended">,
+): boolean {
+  return space_name === null && payload.income_cents > 0;
 }
 
 function budgetName(
@@ -355,9 +400,13 @@ const MONTHS: Record<Locale, string[]> = {
   ],
 };
 
+function monthName(isoDate: string, locale: Locale): string {
+  return MONTHS[locale][Number(isoDate.split("-")[1]) - 1];
+}
+
 /** "2026-12-24" as "24 décembre" or "December 24". */
 function formatDay(isoDate: string, locale: Locale): string {
-  const [, month, day] = isoDate.split("-").map(Number);
-  const name = MONTHS[locale][month - 1];
+  const day = Number(isoDate.split("-")[2]);
+  const name = monthName(isoDate, locale);
   return locale === "fr" ? `${day === 1 ? "1er" : day} ${name}` : `${name} ${day}`;
 }
