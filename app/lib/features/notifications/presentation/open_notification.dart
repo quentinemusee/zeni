@@ -13,8 +13,7 @@ import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
-import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
-import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/spaces/presentation/show_space.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/presentation/transaction_sheet.dart';
 
@@ -52,7 +51,7 @@ Future<void> openNotification(
     LargeExpense(:final transactionId) || NewSubscription(:final transactionId)
         when !await _isCached(container, transactionId) =>
       false,
-    _ => spaceId == null || await _showSpace(container, spaceId),
+    _ => spaceId == null || await showSpace(container, spaceId),
   };
   var found = await find();
   if (!found && container.read(appSyncProvider).running) {
@@ -105,21 +104,4 @@ Future<bool> _isCached(ProviderContainer container, String id) async {
       .watchTransactions()
       .first;
   return transactions.any((transaction) => transaction.id == id);
-}
-
-/// Shows the space [id]; returns whether the user is still one of its
-/// members.
-Future<bool> _showSpace(ProviderContainer container, String id) async {
-  final spaces = await container
-      .read(spacesRepositoryProvider)
-      .watchSpaces()
-      .first;
-  if (!spaces.any((space) => space.id == id)) return false;
-  final shown = await container.read(currentSpaceProvider.future);
-  if (shown?.id != id) {
-    container.read(selectedSpaceIdProvider.notifier).select(id);
-    // What follows reads the new space.
-    await container.read(currentSpaceProvider.future);
-  }
-  return true;
 }

@@ -14,18 +14,8 @@ Stream<Space?> personalSpace(Ref ref) =>
 
 /// Every space of the user, the personal one first, then by name.
 @riverpod
-Stream<List<Space>> spaces(Ref ref) => ref
-    .watch(spacesRepositoryProvider)
-    .watchSpaces()
-    .map(
-      (spaces) => [...spaces]
-        ..sort((a, b) {
-          if (a.isPersonal != b.isPersonal) return a.isPersonal ? -1 : 1;
-          return (a.name ?? '').toLowerCase().compareTo(
-            (b.name ?? '').toLowerCase(),
-          );
-        }),
-    );
+Stream<List<Space>> spaces(Ref ref) =>
+    ref.watch(spacesRepositoryProvider).watchSpaces().map(sortedSpaces);
 
 /// The id of the space the user chose to show, remembered across launches.
 @Riverpod(keepAlive: true)

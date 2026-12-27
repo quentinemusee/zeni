@@ -116,6 +116,26 @@ void main() {
     expect(header.available, const Money.eur(388401));
   });
 
+  test('shows the header of the currency of the budgets', () {
+    BalanceHeader header(Currency currency) {
+      final zero = Money.zero(currency);
+      return BalanceHeader(
+        balance: zero,
+        reserved: zero,
+        plannedOut: zero,
+        plannedIn: zero,
+        available: zero,
+        monthEnd: zero,
+      );
+    }
+
+    final francs = header(Currency('CHF'));
+    final euros = header(Currency.eur);
+    expect(mainHeader([francs, euros]), euros);
+    expect(mainHeader([francs]), francs);
+    expect(mainHeader(const []), isNull);
+  });
+
   group('ProvisionChanges', () {
     late _MockProvisions provisions;
     late _MockBudgets budgets;

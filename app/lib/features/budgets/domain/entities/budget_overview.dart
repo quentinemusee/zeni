@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
@@ -61,6 +62,22 @@ final class BudgetOverview {
       return byShare != 0 ? byShare : a.budgetId.compareTo(b.budgetId);
     });
   }
+
+  /// The budgets of categories that need attention, by [byRisk].
+  List<BudgetProgress> toWatch(DateTime today) => [
+    for (final budget in byRisk(today))
+      if (budget.status(today: today, startsOn: startsOn, endsOn: endsOn) !=
+          BudgetStatus.onTrack)
+        budget,
+  ];
+
+  /// What was spent in [currency].
+  Money spentIn(Currency currency) =>
+      summaries
+          .map((summary) => summary.spent)
+          .where((spent) => spent.currency == currency)
+          .firstOrNull ??
+      Money.zero(currency);
 
   /// The monthly savings goal, if any.
   SavingsGoalProgress? get monthlyGoal =>

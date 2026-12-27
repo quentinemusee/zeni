@@ -272,6 +272,35 @@ void main() {
         ],
         ['over', 'ahead', 'same1', 'same2', 'calm'],
       );
+      expect(
+        [
+          for (final budget in overview.toWatch(DateTime(2026, 12, 10)))
+            budget.budgetId,
+        ],
+        ['over', 'ahead'],
+      );
+    });
+
+    test('knows what was spent in each currency', () {
+      MonthSummary summary(Money spent) => MonthSummary(
+        income: Money.zero(spent.currency),
+        spent: spent,
+        saved: Money.zero(spent.currency),
+      );
+      final francs = Currency('CHF');
+      final overview = BudgetOverview(
+        spaceId: 's1',
+        month: BudgetMonth(2026, 12),
+        startsOn: DateTime(2026, 12),
+        endsOn: DateTime(2026, 12, 31),
+        summaries: [
+          summary(const Money.eur(1200)),
+          summary(Money(500, francs)),
+        ],
+      );
+      expect(overview.spentIn(Currency.eur), const Money.eur(1200));
+      expect(overview.spentIn(francs), Money(500, francs));
+      expect(overview.spentIn(Currency('USD')).isZero, isTrue);
     });
   });
 
