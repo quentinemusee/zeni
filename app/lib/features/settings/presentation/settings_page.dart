@@ -134,12 +134,12 @@ class SettingsPage extends ConsumerWidget {
                 _WebPage(
                   icon: Icons.shield_outlined,
                   title: l10n.settingsPrivacy,
-                  path: 'privacy',
+                  page: AppConfig.privacyPage,
                 ),
                 _WebPage(
                   icon: Icons.description_outlined,
                   title: l10n.settingsTerms,
-                  path: 'terms',
+                  page: AppConfig.termsPage,
                 ),
                 ListTile(
                   leading: const Icon(Icons.favorite_outline),
@@ -220,11 +220,11 @@ class _Profile extends ConsumerWidget {
 
 /// Opens a page of the website of Zeni.
 class _WebPage extends ConsumerWidget {
-  const new({required this.icon, required this.title, required this.path});
+  const new({required this.icon, required this.title, required this.page});
 
   final IconData icon;
   final String title;
-  final String path;
+  final Uri page;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ListTile(
@@ -234,7 +234,7 @@ class _WebPage extends ConsumerWidget {
     onTap: () async {
       final opening = await ref
           .read(externalLinksProvider)
-          .open(Uri.https(AppConfig.website, path), inBrowser: true);
+          .open(page, inBrowser: true);
       if (opening is LinkNotOpened && context.mounted) {
         showMessage(context, context.l10n.settingsPageNotOpened);
       }

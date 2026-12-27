@@ -25,6 +25,12 @@ abstract final class AppConfig {
   /// terms of use.
   static const website = 'zeni-83bc3.web.app';
 
+  /// The page of the privacy policy.
+  static final Uri privacyPage = Uri.https(website, 'privacy');
+
+  /// The page of the terms of use.
+  static final Uri termsPage = Uri.https(website, 'terms');
+
   /// Whether this build talks to the test backend.
   static bool get isDev => flavor == 'dev';
 }
