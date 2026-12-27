@@ -40,7 +40,9 @@ Future<List<String>> hardToRead(WidgetTester tester) async {
       Offset.zero & paragraph.size,
     ).intersect(Offset.zero & Size(width.toDouble(), height.toDouble()));
     if (area.width < 1 || area.height < 1) continue;
-    final background = _mainColor(pixels, width, area);
+    // Icons are letters of their own font.
+    final isIcon = _familyOf(paragraph.text) == 'MaterialIcons';
+    final background = _mainColor(pixels, width, area, edges: isIcon);
     paragraph.text.visitChildren((span) {
       final (text, style) = (span as TextSpan).text == null
           ? ('', null)
@@ -49,10 +51,8 @@ Future<List<String>> hardToRead(WidgetTester tester) async {
       if (text.trim().isEmpty || color == null || color.a < 0.6) return true;
       final size = style?.fontSize ?? 14;
       final bold = (style?.fontWeight ?? FontWeight.normal).value >= 700;
-      // Icons are letters of their own font.
-      final icon = style?.fontFamily == 'MaterialIcons';
       final large = size >= 24 || (bold && size >= 18.5);
-      final needed = icon || large ? 3 : 4.5;
+      final needed = isIcon || large ? 3 : 4.5;
       final found = contrast(Color.alphaBlend(color, background), background);
       if (found < needed) {
         problems.add('"$text": ${found.toStringAsFixed(2)} on $background');
@@ -63,11 +63,18 @@ Future<List<String>> hardToRead(WidgetTester tester) async {
   return problems;
 }
 
-/// The most frequent color of [area].
-Color _mainColor(ByteData pixels, int width, Rect area) {
+String? _familyOf(InlineSpan text) =>
+    text is TextSpan ? text.style?.fontFamily : null;
+
+/// The most frequent color of [area], or of its [edges] alone: a full icon
+/// hides more of its background than it shows.
+Color _mainColor(ByteData pixels, int width, Rect area, {required bool edges}) {
   final counts = <int, int>{};
-  for (var y = area.top.floor(); y < area.bottom.floor(); y++) {
-    for (var x = area.left.floor(); x < area.right.floor(); x++) {
+  final (top, bottom) = (area.top.floor(), area.bottom.floor());
+  final (left, right) = (area.left.floor(), area.right.floor());
+  for (var y = top; y < bottom; y++) {
+    final inside = edges && y > top && y < bottom - 1;
+    for (var x = left; x < right; x += inside ? max(1, right - left - 1) : 1) {
       final color = pixels.getUint32((y * width + x) * 4);
       counts[color] = (counts[color] ?? 0) + 1;
     }

@@ -4,6 +4,7 @@ import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/demo_household.dart';
+import '../support/fake_supabase.dart';
 import '../support/tolerant_goldens.dart';
 import '../support/zeni_tester.dart';
 
@@ -25,6 +26,7 @@ void main() {
     Locale locale = const Locale('fr'),
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    DateTime? today,
   }) => testWidgets(description, (tester) async {
     // Tests draw shadows as black boxes, unless told otherwise.
     debugDisableShadows = false;
@@ -32,6 +34,7 @@ void main() {
       await body(
         await ZeniTester.start(
           tester,
+          server: today == null ? null : FakeSupabase(today: today),
           signedIn: signedIn,
           phone: phone,
           locale: locale,
@@ -124,6 +127,30 @@ void main() {
     await zeni.screenshot('budget');
     await zeni.tap('Alertes');
     await zeni.screenshot('budget_alerts');
+  });
+
+  screens('month over', (zeni) async {
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Mois précédent');
+    await zeni.screenshot('month_over');
+    await zeni.drag(find.text('Par catégorie'), const Offset(0, -500));
+    await zeni.screenshot('month_over_end');
+    await zeni.tap('Vacances');
+    await zeni.screenshot('month_over_category');
+  });
+
+  screens('month over together', (zeni) async {
+    await zeni.tap('Maison');
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Mois précédent');
+    await zeni.screenshot('month_over_shared');
+  });
+
+  screens('first days of a month', today: DateTime(2027, 1, 2), (zeni) async {
+    await zeni.see('Décembre est terminé');
+    await zeni.screenshot('month_over_home');
+    await zeni.tap('Décembre est terminé');
+    await zeni.screenshot('month_over_new_year');
   });
 
   screens('activity', (zeni) async {
