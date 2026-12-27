@@ -23,11 +23,7 @@ void main() {
       (['none'], false),
     ]) {
       phone.setMockMethodCallHandler(questions, (_) async => networks);
-      expect(
-        await const Network().isConnected(),
-        connected,
-        reason: '$networks',
-      );
+      expect(await Network().isConnected(), connected, reason: '$networks');
     }
   });
 
@@ -36,20 +32,38 @@ void main() {
       questions,
       (_) => throw PlatformException(code: 'unavailable'),
     );
-    expect(await const Network().isConnected(), isTrue);
+    expect(await Network().isConnected(), isTrue);
   });
 
   test('tells what changes, not how things are at first', () async {
+    late MockStreamHandlerEventSink android;
     phone.setMockStreamHandler(
       news,
       MockStreamHandler.inline(
-        onListen: (_, events) => [
-          ['wifi'],
-          ['none'],
-          ['mobile'],
-        ].forEach(events.success),
+        onListen: (_, events) => (android = events).success(['wifi']),
       ),
     );
-    expect(await const Network().changes().take(2).toList(), [false, true]);
+    final network = Network();
+    final first = <bool>[];
+    final late = <bool>[];
+    final listening = network.changes().listen(first.add);
+    await pumpEventQueue();
+    // As the tabs do after a sign-in: they must not miss the first change.
+    final listeningLater = network.changes().listen(late.add);
+    await pumpEventQueue();
+    android.success(['none']);
+    await pumpEventQueue();
+    expect(first, [false]);
+    expect(late, [false]);
+
+    // Nobody listens for a while, then someone does again.
+    await listening.cancel();
+    await listeningLater.cancel();
+    final last = <bool>[];
+    final listeningAgain = network.changes().listen(last.add);
+    android.success(['wifi']);
+    await pumpEventQueue();
+    expect(last, [true]);
+    await listeningAgain.cancel();
   });
 }
