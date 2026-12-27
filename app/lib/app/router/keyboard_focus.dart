@@ -9,30 +9,36 @@ class KeyboardFocus extends ReadingOrderTraversalPolicy {
   new() : super(requestFocusCallback: _focus);
 
   @override
-  bool next(FocusNode currentNode) {
-    _leaveCoveredPagesOut();
-    return super.next(currentNode);
-  }
+  bool next(FocusNode currentNode) => super.next(_startOf(currentNode));
 
   @override
-  bool previous(FocusNode currentNode) {
-    _leaveCoveredPagesOut();
-    return super.previous(currentNode);
-  }
+  bool previous(FocusNode currentNode) => super.previous(_startOf(currentNode));
 
   @override
-  bool inDirection(FocusNode currentNode, TraversalDirection direction) {
-    _leaveCoveredPagesOut();
-    return super.inDirection(currentNode, direction);
-  }
+  bool inDirection(FocusNode currentNode, TraversalDirection direction) =>
+      super.inDirection(_startOf(currentNode), direction);
 
-  static void _leaveCoveredPagesOut() {
+  /// Leaves the covered pages out, and tells where the focus moves from: the
+  /// page on top when [node] is in one of them. The focus stays there when a
+  /// page of a tab opens along with the one that covers it.
+  static FocusNode _startOf(FocusNode node) {
     final scopes = FocusManager.instance.rootScope.descendants
         .whereType<FocusScopeNode>();
+    FocusScopeNode? top;
     for (final scope in scopes) {
       final page = ModalRoute.of(scope.context!);
-      if (page != null) scope.descendantsAreTraversable = page.isCurrent;
+      if (page == null) continue;
+      scope.descendantsAreTraversable = page.isCurrent;
+      // What a page holds comes before the page itself.
+      if (page.isCurrent) top = scope;
     }
+    final isCovered =
+        top != null &&
+        node != top &&
+        !node.ancestors.contains(top) &&
+        // The lock is above the pages, and in none of them.
+        ModalRoute.of(node.context!) != null;
+    return isCovered ? top : node;
   }
 
   /// Flutter only scrolls one way: what a finger has scrolled past would take
