@@ -87,12 +87,21 @@ void main() {
   });
 
   group('SettingsPage', () {
+    Future<void> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(const SettingsPage(), overrides: overrides());
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('changes the language', (tester) async {
       when(() => profile.updateLanguage(any(), any()))
           .thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const SettingsPage(), overrides: overrides());
-      await tester.pumpAndSettle();
+      await open(tester);
 
+      expect(find.text('Français'), findsOneWidget);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
 
@@ -101,11 +110,8 @@ void main() {
 
     testWidgets('signs out', (tester) async {
       when(auth.signOut).thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const SettingsPage(), overrides: overrides());
-      await tester.pumpAndSettle();
+      await open(tester);
 
-      await tester.ensureVisible(find.text('Sign out'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
 

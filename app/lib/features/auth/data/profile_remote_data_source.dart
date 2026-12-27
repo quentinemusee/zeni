@@ -18,6 +18,10 @@ class ProfileRemoteDataSource {
     return ProfileDto.fromJson(row);
   }
 
+  /// Sets the name of [userId].
+  Future<void> updateName(String userId, String name) =>
+      _client.from('profiles').update({'display_name': name}).eq('id', userId);
+
   /// Sets the interface language of [userId] (`null` = device language).
   Future<void> updateLocale(String userId, String? locale) =>
       _client.from('profiles').update({'locale': locale}).eq('id', userId);

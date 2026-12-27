@@ -78,8 +78,9 @@ BankSyncOutcome syncOutcomeFromWire(String outcome) => switch (outcome) {
 
 /// Maps an Edge Function error (`{"error": code}`) to a [Failure].
 Failure bankFailureFromError(Object error) {
-  if (error is FunctionsFetchException) return const NetworkFailure();
-  if (error is! FunctionException) return failureFromError(error);
+  if (error is! FunctionException || error is FunctionsFetchException) {
+    return failureFromError(error);
+  }
   final details = error.details;
   final code = details is Map ? details['error'] : null;
   return switch (code) {

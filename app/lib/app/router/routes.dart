@@ -19,6 +19,7 @@ import 'package:zeni/features/notifications/presentation/activity_page.dart';
 import 'package:zeni/features/notifications/presentation/alerts_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
+import 'package:zeni/features/settings/presentation/delete_account_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/shared_expenses/presentation/balance_page.dart';
 import 'package:zeni/features/sharing/presentation/join_page.dart';
@@ -292,7 +293,10 @@ class BudgetDetailRoute extends GoRouteData with $BudgetDetailRoute {
 
 @TypedGoRoute<SettingsRoute>(
   path: '/settings',
-  routes: [TypedGoRoute<AlertsRoute>(path: 'alerts')],
+  routes: [
+    TypedGoRoute<AlertsRoute>(path: 'alerts'),
+    TypedGoRoute<DeleteAccountRoute>(path: 'delete-account'),
+  ],
 )
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const new();
@@ -308,6 +312,15 @@ class AlertsRoute extends GoRouteData with $AlertsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const AlertsPage();
+}
+
+/// What deleting the account takes away, before doing it.
+class DeleteAccountRoute extends GoRouteData with $DeleteAccountRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const DeleteAccountPage();
 }
 
 @TypedGoRoute<BudgetRoute>(path: '/budget')

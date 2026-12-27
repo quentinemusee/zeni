@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 part 'external_links.g.dart';
@@ -84,6 +85,10 @@ class ExternalLinks {
       return const LinkNotOpened();
     }
   }
+
+  /// Hands [link] over to the app the user chooses, a messenger for example.
+  Future<void> share(String link) =>
+      SharePlus.instance.share(ShareParams(text: link));
 
   /// Opens the "Open by default" settings of [app] (its app details on
   /// Android 11 and older). Returns whether a settings screen opened.

@@ -11,6 +11,9 @@ abstract interface class ProfileRepository {
   /// Fetches the profile of [userId] from the server into the cache.
   Future<Result<void, Failure>> refresh(String userId);
 
+  /// Saves the [name] of [userId].
+  Future<Result<void, Failure>> updateName(String userId, String name);
+
   /// Saves the interface [language] of [userId].
   Future<Result<void, Failure>> updateLanguage(
     String userId,

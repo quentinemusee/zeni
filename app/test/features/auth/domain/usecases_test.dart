@@ -4,6 +4,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
+import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
 
 import '../../../helpers/fakes.dart';
@@ -59,6 +60,33 @@ void main() {
       when(() => auth.currentUserId).thenReturn(null);
       expect(
         await ChangeLanguage(auth, profile)(AppLanguage.english),
+        const Err<void, Failure>(UnauthorizedFailure()),
+      );
+    });
+  });
+
+  group('ChangeName', () {
+    test('saves the name of the signed-in user, without its margins', () async {
+      when(() => profile.updateName(any(), any()))
+          .thenAnswer((_) async => const Ok(null));
+      expect((await ChangeName(auth, profile)(' Camille ')).isOk, isTrue);
+      verify(() => profile.updateName('u1', 'Camille')).called(1);
+    });
+
+    test('refuses a name nobody could read', () async {
+      for (final name in ['', '  ', 'a' * (ChangeName.maxLength + 1)]) {
+        expect(
+          await ChangeName(auth, profile)(name),
+          const Err<void, Failure>(InvalidInputFailure()),
+        );
+      }
+      verifyNever(() => profile.updateName(any(), any()));
+    });
+
+    test('fails when signed out', () async {
+      when(() => auth.currentUserId).thenReturn(null);
+      expect(
+        await ChangeName(auth, profile)('Camille'),
         const Err<void, Failure>(UnauthorizedFailure()),
       );
     });

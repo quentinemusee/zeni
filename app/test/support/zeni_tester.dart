@@ -8,6 +8,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'package:zeni/app/app.dart';
 import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
@@ -115,6 +116,7 @@ class ZeniTester {
         externalLinksProvider.overrideWithValue(links),
         networkProvider.overrideWithValue(network),
         deviceAuthProvider.overrideWithValue(deviceAuth),
+        appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
       ],
     );
     await tester.pumpWidget(

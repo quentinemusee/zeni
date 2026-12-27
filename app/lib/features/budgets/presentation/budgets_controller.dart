@@ -11,27 +11,32 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 part 'budgets_controller.g.dart';
 
-/// Runs the budget actions on the space shown; errors carry a `Failure`.
+/// Runs the budget actions; errors carry a `Failure`.
 @riverpod
 class BudgetsController extends _$BudgetsController {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> _run(
-    BudgetMonth? month,
-    Future<Result<void, Failure>> Function(String spaceId, BudgetMonth month)
-    action,
-  ) async {
-    final space = ref.read(currentSpaceProvider).value;
-    if (space == null || month == null) return false;
+  Future<bool> _run(Future<Result<void, Failure>> Function() action) async {
     state = const AsyncLoading();
-    final result = await action(space.id, month);
+    final result = await action();
     if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
     };
     return result.isOk;
+  }
+
+  /// Runs [action] on a [month] of the space shown.
+  Future<bool> _inSpace(
+    BudgetMonth? month,
+    Future<Result<void, Failure>> Function(String spaceId, BudgetMonth month)
+    action,
+  ) async {
+    final space = ref.read(currentSpaceProvider).value;
+    if (space == null || month == null) return false;
+    return await _run(() => action(space.id, month));
   }
 
   /// Runs a change. It applies from the current month on: that is the month
@@ -41,14 +46,14 @@ class BudgetsController extends _$BudgetsController {
     action,
   ) async {
     final offset = ref.read(budgetMonthOffsetProvider.notifier);
-    final done = await _run(ref.read(currentBudgetMonthProvider), action);
+    final done = await _inSpace(ref.read(currentBudgetMonthProvider), action);
     if (done) offset.reset();
     if (done && ref.mounted) refreshRequests(ref);
     return done;
   }
 
   /// Fetches the month shown.
-  Future<bool> refresh() => _run(
+  Future<bool> refresh() => _inSpace(
     ref.read(shownBudgetMonthProvider),
     (spaceId, month) =>
         ref.read(budgetsRepositoryProvider).refresh(spaceId, month),
@@ -115,16 +120,14 @@ class BudgetsController extends _$BudgetsController {
         .deleteSavingsGoal(spaceId: spaceId, month: month, goalId: goalId),
   );
 
-  /// Starts the budget months on [day].
-  Future<bool> setMonthStartDay(int day) async {
+  /// Starts the budget months of [spaceId] on [day].
+  Future<bool> setMonthStartDay(String spaceId, int day) async {
     final totals = ref.read(totalsRefresherProvider.notifier);
     final done = await _run(
-      ref.read(currentBudgetMonthProvider),
-      (spaceId, _) =>
-          ref.read(budgetChangesProvider).setMonthStartDay(spaceId, day),
+      () => ref.read(budgetChangesProvider).setMonthStartDay(spaceId, day),
     );
-    // Every month has other bounds now.
-    if (done) await totals.now();
+    // Every month has other bounds now, also in a space that does not show.
+    if (done) await [totals.now(), totals.others()].wait;
     return done;
   }
 }

@@ -71,6 +71,17 @@ void main() {
       );
     });
 
+    test('updates the name remotely then locally', () async {
+      when(
+        () => remote.fetch('u1'),
+      ).thenAnswer((_) async => const ProfileDto(id: 'u1', displayName: 'Léa'));
+      when(() => remote.updateName('u1', 'Léo')).thenAnswer((_) async {});
+      await repository.refresh('u1');
+
+      expect((await repository.updateName('u1', 'Léo')).isOk, isTrue);
+      expect((await repository.watchProfile('u1').first)?.displayName, 'Léo');
+    });
+
     test('returns a failure instead of throwing', () async {
       when(() => remote.fetch('u1')).thenThrow(Exception('boom'));
       expect(

@@ -118,6 +118,16 @@ void main() {
     await zeni.screenshot('alerts');
   });
 
+  screens('settings', (zeni) async {
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.screenshot('settings');
+    await zeni.tap('Début du mois budgétaire');
+    await zeni.screenshot('month_start');
+    await zeni.back();
+    await zeni.tap('Supprimer mon compte');
+    await zeni.screenshot('delete_account');
+  });
+
   screens('group', (zeni) async {
     await zeni.tap('Maison');
     await zeni.screenshot('group_home');

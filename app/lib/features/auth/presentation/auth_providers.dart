@@ -5,6 +5,7 @@ import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
+import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
@@ -23,10 +24,23 @@ ChangeLanguage changeLanguage(Ref ref) => ChangeLanguage(
   ref.watch(profileRepositoryProvider),
 );
 
+@riverpod
+ChangeName changeName(Ref ref) => ChangeName(
+  ref.watch(authRepositoryProvider),
+  ref.watch(profileRepositoryProvider),
+);
+
 /// Whether the last session ended without the user asking for it.
 @riverpod
 Stream<bool> sessionLost(Ref ref) =>
     ref.watch(authRepositoryProvider).watchSessionLost();
+
+/// The address of the Google account of the signed-in user, or `null`.
+@riverpod
+String? currentEmail(Ref ref) {
+  ref.watch(authUserIdProvider);
+  return ref.watch(authRepositoryProvider).currentEmail;
+}
 
 /// The signed-in user's cached profile, or `null`.
 @Riverpod(keepAlive: true)

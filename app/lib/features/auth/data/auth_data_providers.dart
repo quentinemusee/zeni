@@ -16,10 +16,14 @@ GoogleIdTokenSource googleIdTokenSource(Ref ref) =>
     GoogleIdTokenSource(serverClientId: AppConfig.googleWebClientId);
 
 @Riverpod(keepAlive: true)
-AuthRepository authRepository(Ref ref) => SupabaseAuthRepository(
-  ref.watch(supabaseClientProvider).auth,
-  ref.watch(googleIdTokenSourceProvider),
-);
+AuthRepository authRepository(Ref ref) {
+  final client = ref.watch(supabaseClientProvider);
+  return SupabaseAuthRepository(
+    client.auth,
+    client.functions,
+    ref.watch(googleIdTokenSourceProvider),
+  );
+}
 
 @Riverpod(keepAlive: true)
 ProfileRepository profileRepository(Ref ref) => DriftProfileRepository(

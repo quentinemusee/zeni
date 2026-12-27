@@ -60,7 +60,16 @@ final Finder _page = find.byWidgetPredicate(
   (widget) => widget is Scaffold || widget is BrandLayout,
 );
 
-const _texts = ['', '12', '-3,5', '> 50 €', 'lidl novembre', 'Été 2027', '0'];
+const _texts = [
+  '',
+  '12',
+  '-3,5',
+  '> 50 €',
+  'lidl novembre',
+  'Été 2027',
+  '0',
+  'delete',
+];
 
 final _links = [
   '/invite?t=${DemoHousehold.invitationToken}',

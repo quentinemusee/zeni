@@ -4,102 +4,160 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/lock/lock_tile.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/core/ui/read_only.dart';
+import 'package:zeni/core/platform/app_version.dart';
+import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/choose_one.dart';
+import 'package:zeni/core/ui/sections.dart';
+import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
+import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
-import 'package:zeni/features/budgets/presentation/budget_month_start_tile.dart';
+import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
+import 'package:zeni/features/sharing/presentation/member_avatar.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
+/// Who the user is, how they like the app, and their account.
 class SettingsPage extends ConsumerWidget {
+  /// Creates the page.
   const new({super.key});
+
+  Future<void> _chooseLanguage(
+    BuildContext context,
+    SettingsController controller,
+    AppLanguage current,
+  ) async {
+    final l10n = context.l10n;
+    final language = await chooseOne(
+      context,
+      title: l10n.settingsLanguage,
+      options: AppLanguage.values,
+      current: current,
+      label: (language) => _languageLabel(l10n, language),
+    );
+    if (language != null) await controller.changeLanguage(language);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final language =
         ref.watch(currentProfileProvider).value?.language ?? AppLanguage.system;
+    final personal = ref.watch(personalSpaceProvider).value;
+    final version = ref.watch(appVersionProvider).value;
     final busy = ref.watch(settingsControllerProvider).isLoading;
     final controller = ref.read(settingsControllerProvider.notifier);
-
-    ref.listen(settingsControllerProvider, (_, next) {
-      if (next case AsyncError(:final Failure error)) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(l10n.failureMessage(error))));
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              l10n.settingsLanguage,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          RadioGroup<AppLanguage>(
-            groupValue: language,
-            onChanged: (value) {
-              if (value == null || busy || ReadOnly.refuses(context)) return;
-              unawaited(controller.changeLanguage(value));
-            },
+          const _Profile(),
+          SectionHeader(title: l10n.settingsPreferences),
+          Card(
             child: Column(
               children: [
-                for (final option in AppLanguage.values)
-                  RadioListTile<AppLanguage>(
-                    value: option,
-                    title: Text(_languageLabel(l10n, option)),
+                ListTile(
+                  leading: const Icon(Icons.translate),
+                  title: Text(l10n.settingsLanguage),
+                  subtitle: Text(_languageLabel(l10n, language)),
+                  enabled: !busy,
+                  onTap: () =>
+                      unawaited(_chooseLanguage(context, controller, language)),
+                ),
+                if (personal != null)
+                  ListTile(
+                    leading: const Icon(Icons.event_repeat_outlined),
+                    title: Text(l10n.settingsMonthStart),
+                    subtitle: Text(
+                      l10n.settingsMonthStartDay(personal.budgetMonthStartDay),
+                    ),
+                    onTap: () =>
+                        unawaited(chooseMonthStart(context, ref, personal)),
+                  ),
+                // The server may not have told anything about alerts yet.
+                if (ref.watch(
+                  alertSettingsProvider.select(
+                    (alerts) => alerts.value != null,
+                  ),
+                ))
+                  ListTile(
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: Text(l10n.alertsTitle),
+                    subtitle: Text(l10n.alertsHint),
+                    onTap: () =>
+                        unawaited(const AlertsRoute().push<void>(context)),
                   ),
               ],
             ),
           ),
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.settingsBudget,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
+          SectionHeader(title: l10n.settingsSecurity),
+          const Card(child: LockTile()),
+          SectionHeader(title: l10n.settingsAccount),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: Text(l10n.signOut),
+                  enabled: !busy,
+                  onTap: () => unawaited(controller.signOut()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete_forever_outlined),
+                  title: Text(l10n.deleteAccount),
+                  iconColor: scheme.error,
+                  textColor: scheme.error,
+                  onTap: () =>
+                      unawaited(const DeleteAccountRoute().push<void>(context)),
+                ),
+              ],
+            ),
+          ),
+          SectionHeader(title: l10n.settingsAbout),
+          Card(
+            child: Column(
+              children: [
+                _WebPage(
+                  icon: Icons.shield_outlined,
+                  title: l10n.settingsPrivacy,
+                  path: 'privacy',
+                ),
+                _WebPage(
+                  icon: Icons.description_outlined,
+                  title: l10n.settingsTerms,
+                  path: 'terms',
+                ),
+                ListTile(
+                  leading: const Icon(Icons.favorite_outline),
+                  title: Text(l10n.settingsLicenses),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: l10n.appTitle,
+                    applicationVersion: version,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (version != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                l10n.settingsVersion(version),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          const BudgetMonthStartTile(),
-          // The server may not have told anything about alerts yet.
-          if (ref.watch(
-            alertSettingsProvider.select((settings) => settings.value != null),
-          ))
-            ListTile(
-              title: Text(l10n.alertsTitle),
-              subtitle: Text(l10n.alertsHint),
-              onTap: () => unawaited(const AlertsRoute().push<void>(context)),
-            ),
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.settingsSecurity,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          const LockTile(),
-          const Divider(height: 32),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: Text(l10n.signOut),
-            enabled: !busy,
-            onTap: controller.signOut,
-          ),
         ],
       ),
     );
@@ -111,4 +169,69 @@ class SettingsPage extends ConsumerWidget {
         AppLanguage.french => l10n.languageFrench,
         AppLanguage.english => l10n.languageEnglish,
       };
+}
+
+/// Who is signed in, and with which Google account.
+class _Profile extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final profile = ref.watch(currentProfileProvider).value;
+    final email = ref.watch(currentEmailProvider);
+    if (profile == null) return const SizedBox.shrink();
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        leading: MemberAvatar(
+          name: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+          radius: 24,
+        ),
+        title: Text(profile.displayName),
+        subtitle: email == null ? null : Text(email),
+        trailing: Icon(
+          Icons.edit_outlined,
+          semanticLabel: l10n.settingsEditName,
+        ),
+        onTap: () async {
+          final controller = ref.read(settingsControllerProvider.notifier);
+          final name = await askText(
+            context,
+            title: l10n.settingsName,
+            label: l10n.settingsNameHint,
+            initial: profile.displayName,
+            maxLength: ChangeName.maxLength,
+          );
+          if (name == null || name == profile.displayName) return;
+          await controller.changeName(name);
+        },
+      ),
+    );
+  }
+}
+
+/// Opens a page of the website of Zeni.
+class _WebPage extends ConsumerWidget {
+  const new({required this.icon, required this.title, required this.path});
+
+  final IconData icon;
+  final String title;
+  final String path;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: const Icon(Icons.open_in_new, size: 18),
+    onTap: () async {
+      final opening = await ref
+          .read(externalLinksProvider)
+          .open(Uri.https(AppConfig.website, path), inBrowser: true);
+      if (opening is LinkNotOpened && context.mounted) {
+        showMessage(context, context.l10n.settingsPageNotOpened);
+      }
+    },
+  );
 }

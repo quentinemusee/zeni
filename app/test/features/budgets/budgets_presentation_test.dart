@@ -459,15 +459,7 @@ void main() {
       expect(find.text('Day 1'), findsOneWidget);
       await tester.tap(find.text('Budget month starts on'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Day 25'),
-        100,
-        scrollable: find.descendant(
-          of: find.byType(SimpleDialog),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await tester.tap(find.text('Day 25'));
+      await tester.tap(find.text('25'));
       await tester.pumpAndSettle();
 
       verify(() => budgets.setMonthStartDay('s1', 25)).called(1);

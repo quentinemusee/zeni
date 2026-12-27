@@ -36,6 +36,9 @@ class _FakeHttp extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final body = await request.finalize().bytesToString();
     final response = await _server._answer(request, body);
+    if (_server.lostAnswers.contains(request.url.pathSegments.last)) {
+      throw http.ClientException('Connection lost', request.url);
+    }
     return http.StreamedResponse(
       Stream.value(response.bodyBytes),
       response.statusCode,
@@ -94,6 +97,9 @@ class FakeSupabase {
 
   /// Errors thrown instead of answering, by function or table name.
   final Map<String, FakePostgrestError> failures = {};
+
+  /// The functions whose work is done, but whose answer never comes.
+  final Set<String> lostAnswers = {};
 
   /// The tables of a later version of the server, that this one lacks.
   final Set<String> missing = {};
@@ -237,7 +243,11 @@ class FakeSupabase {
       'access_token': '${encode({'alg': 'none'})}.${encode(claims)}.signature',
       'token_type': 'bearer',
       'refresh_token': 'refresh-token',
-      'user': {'id': DemoHousehold.me, 'aud': 'authenticated'},
+      'user': {
+        'id': DemoHousehold.me,
+        'aud': 'authenticated',
+        'email': 'camille@example.org',
+      },
     });
   }
 
@@ -245,6 +255,7 @@ class FakeSupabase {
     switch ((name, request.url.queryParameters['grant_type'])) {
       case ('token', 'id_token'):
         knowsSession = true;
+        if (data.profiles.isEmpty) data.welcomeCamille();
         return jsonResponse(jsonDecode(session()), request: request);
       case ('token', 'refresh_token') when knowsSession:
         return jsonResponse(jsonDecode(session()), request: request);
@@ -254,9 +265,15 @@ class FakeSupabase {
           request: request,
           status: 400,
         );
-      case ('logout', _):
+      case ('logout', _) when knowsSession:
         knowsSession = false;
         return http.Response('', 204, request: request);
+      case ('logout', _):
+        return jsonResponse(
+          {'error_code': 'user_not_found', 'msg': 'Not found'},
+          request: request,
+          status: 403,
+        );
       default:
         return _unknown(name);
     }
@@ -319,6 +336,16 @@ class FakeSupabase {
               ),
         );
         return {'ok': true};
+      case 'delete-account':
+        if (!knowsSession) {
+          throw const FakePostgrestError('unauthorized', '', status: 401);
+        }
+        if (body['confirm'] != true) {
+          throw const FakePostgrestError('invalid_request', '');
+        }
+        data.forgetCamille();
+        knowsSession = false;
+        return {'deleted': true};
       default:
         return _unknown(name);
     }

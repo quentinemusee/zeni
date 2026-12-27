@@ -114,6 +114,73 @@ class DemoHousehold {
   /// The spaces whose budgets stay silent.
   final List<Row> mutedSpaces = [];
 
+  /// Nothing about Camille is left: « Maison » goes on without them, out of
+  /// the app's sight.
+  void forgetCamille() {
+    for (final rows in [
+      profiles,
+      spaces,
+      members,
+      accounts,
+      connections,
+      categories,
+      transactions,
+      splits,
+      rules,
+      budgets,
+      goals,
+      provisions,
+      provisionMatches,
+      requests,
+      visibilities,
+      accountSources,
+      sharedExpenses,
+      settlements,
+      invitations,
+      notifications,
+      notificationSettings,
+      alertThresholds,
+      mutedSpaces,
+    ]) {
+      rows.clear();
+    }
+  }
+
+  /// What a first sign-in creates.
+  void welcomeCamille() {
+    profiles.add({
+      'id': me,
+      'display_name': 'Camille Moreau',
+      'avatar_url': null,
+      'locale': null,
+    });
+    spaces.add({
+      'id': meSpace,
+      'kind': 'personal',
+      'name': null,
+      'budget_month_start_day': 1,
+      'combined_view': false,
+      'shared_expense_mode': 'common_balanced',
+      'expense_split': null,
+    });
+    _categories(meSpace);
+    notificationSettings.add({
+      'user_id': me,
+      'discreet': false,
+      'budget_alerts': true,
+      'consent_reminders': true,
+      'change_requests': true,
+      'applied_changes': true,
+      'new_subscriptions': true,
+      'large_expense_cents': null,
+    });
+    alertThresholds.add({
+      'user_id': me,
+      'budget_id': null,
+      'percents': [80, 100],
+    });
+  }
+
   /// The default category [key] of [space].
   static String category(String space, String key) => '$space/$key';
 

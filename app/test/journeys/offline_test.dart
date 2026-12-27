@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/demo_household.dart';
 import '../support/fake_postgrest.dart';
@@ -93,6 +94,7 @@ void main() {
         'Trust all changes',
         'Combined view',
         'Personal expenses marked as common',
+        'Budget month starts on',
         'Default split of shared expenses',
         'Leave the space',
       ]) {
@@ -133,8 +135,12 @@ void main() {
 
       await zeni.openTab('Home');
       await zeni.tapIcon('Profile and settings');
-      await refuses(find.text('Français'));
+      await refuses(find.text('Camille Moreau'));
+      await refuses(find.text('Language'));
       await refuses(find.text('Budget month starts on'));
+      await zeni.tap('Delete my account');
+      await refuses(find.byType(FilledButton));
+      await zeni.back();
 
       expect(zeni.server.calls.toSet().difference(reads), isEmpty);
     });

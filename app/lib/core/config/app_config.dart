@@ -21,6 +21,10 @@ abstract final class AppConfig {
     'GOOGLE_WEB_CLIENT_ID',
   );
 
+  /// The host of the web pages: the App Links, the privacy policy and the
+  /// terms of use.
+  static const website = 'zeni-83bc3.web.app';
+
   /// Whether this build talks to the test backend.
   static bool get isDev => flavor == 'dev';
 }

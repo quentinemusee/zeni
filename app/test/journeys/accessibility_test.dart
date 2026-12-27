@@ -151,8 +151,20 @@ void main() {
 
     await zeni.openTab('Home');
     await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Camille Moreau');
+    await check('name');
+    await zeni.tap('Cancel');
+    await zeni.tap('Language');
+    await check('language');
+    await zeni.back();
     await zeni.tap('Budget month starts on');
     await check('first day of the month');
+    await zeni.back();
+    await zeni.tap('Delete my account');
+    await check('what is deleted');
+    await zeni.tapOn(find.byType(FilledButton));
+    await check('last question');
+    await zeni.tap('Cancel');
     await zeni.back();
     await zeni.tap('Alerts');
     await zeni.tap('Other…');

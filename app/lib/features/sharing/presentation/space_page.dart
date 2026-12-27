@@ -4,21 +4,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -283,6 +285,14 @@ class SpacePage extends ConsumerWidget {
                     onTap: busy ? null : () => _pickMode(context, ref, space),
                   ),
                   ListTile(
+                    title: Text(l10n.settingsMonthStart),
+                    subtitle: Text(
+                      l10n.settingsMonthStartDay(space.budgetMonthStartDay),
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => chooseMonthStart(context, ref, space),
+                  ),
+                  ListTile(
                     title: Text(l10n.spaceExpenseSplit),
                     subtitle: Text(splitText(l10n, space.expenseSplit, names)),
                     trailing: const Icon(Icons.edit_outlined),
@@ -337,31 +347,15 @@ class SpacePage extends ConsumerWidget {
     WidgetRef ref,
     Space space,
   ) async {
-    if (ReadOnly.refuses(context)) return;
     final l10n = context.l10n;
-    final mode = await showDialog<SharedExpenseMode>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.spaceExpenseMode),
-        children: [
-          RadioGroup<SharedExpenseMode>(
-            groupValue: space.sharedExpenseMode,
-            onChanged: (mode) => Navigator.of(dialogContext).pop(mode),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final mode in SharedExpenseMode.values)
-                  RadioListTile<SharedExpenseMode>(
-                    value: mode,
-                    title: Text(expenseModeLabel(l10n, mode)),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final mode = await chooseOne(
+      context,
+      title: l10n.spaceExpenseMode,
+      options: SharedExpenseMode.values,
+      current: space.sharedExpenseMode,
+      label: (mode) => expenseModeLabel(l10n, mode),
     );
-    if (mode == null || mode == space.sharedExpenseMode) return;
+    if (mode == null) return;
     final done = await ref
         .read(sharingControllerProvider.notifier)
         .change((s) => s.setExpenseMode(space.id, mode));
@@ -541,16 +535,16 @@ class _SplitDialogState extends State<_SplitDialog> {
   }
 }
 
-class _InviteSheet extends StatefulWidget {
+class _InviteSheet extends ConsumerStatefulWidget {
   const new({required this.link});
 
   final String link;
 
   @override
-  State<_InviteSheet> createState() => _InviteSheetState();
+  ConsumerState<_InviteSheet> createState() => _InviteSheetState();
 }
 
-class _InviteSheetState extends State<_InviteSheet> {
+class _InviteSheetState extends ConsumerState<_InviteSheet> {
   bool _copied = false;
 
   @override
@@ -590,9 +584,8 @@ class _InviteSheetState extends State<_InviteSheet> {
                 FilledButton.icon(
                   icon: const Icon(Icons.share),
                   label: Text(l10n.spaceInviteShare),
-                  onPressed: () => unawaited(
-                    SharePlus.instance.share(ShareParams(text: link)),
-                  ),
+                  onPressed: () =>
+                      unawaited(ref.read(externalLinksProvider).share(link)),
                 ),
               ],
             ),

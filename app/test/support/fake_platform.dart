@@ -124,14 +124,23 @@ class MemoryFlags implements LocalFlags {
 class FakeLinks implements ExternalLinks {
   final opened = <({Uri url, bool inBrowser})>[];
 
+  /// The links handed over to a messenger.
+  final shared = <String>[];
+
+  /// What happens to the next links.
+  LinkOpening opening = const LinkOpened();
+
   @override
   MethodChannel get channel => throw UnimplementedError();
 
   @override
   Future<LinkOpening> open(Uri url, {required bool inBrowser}) async {
     opened.add((url: url, inBrowser: inBrowser));
-    return const LinkOpened();
+    return opening;
   }
+
+  @override
+  Future<void> share(String link) async => shared.add(link);
 
   @override
   Future<bool> openOpenByDefault(LinkApp app) async => true;

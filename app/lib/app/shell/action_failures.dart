@@ -6,6 +6,7 @@ import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/notifications/presentation/notifications_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
+import 'package:zeni/features/settings/presentation/settings_controller.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
@@ -24,6 +25,7 @@ void listenToActions(
     notificationsControllerProvider,
     sharingControllerProvider,
     sharedExpensesControllerProvider,
+    settingsControllerProvider,
   ]) {
     ref.listen(controller, (_, state) => onState(state));
   }
