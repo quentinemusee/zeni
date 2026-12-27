@@ -103,7 +103,7 @@ export class FcmSender implements PushSender {
     if (response.ok) return "sent";
     if (response.status === 401) this.#token = null;
     const code = errorCode(body);
-    if (code === "UNREGISTERED" || code === "INVALID_ARGUMENT" && isAboutToken(body)) {
+    if (code === "UNREGISTERED" || code === "INVALID_ARGUMENT" && isAboutPhone(body)) {
       return "gone";
     }
     throw new Error(`FCM ${response.status} ${code}`.trim());
@@ -152,9 +152,9 @@ export class FcmSender implements PushSender {
 
 function toFcmMessage(message: PushMessage): Record<string, unknown> {
   return {
-    // A registration token or, from newer versions of the SDK, a Firebase
-    // installation id: this field takes both until apps have moved to `fid`.
-    token: message.token,
+    // The app registers its Firebase installation id: registration tokens are
+    // on their way out.
+    fid: message.token,
     notification: { title: message.title, body: message.body },
     data: message.data,
     android: {
@@ -174,11 +174,11 @@ function errorCode(body: FcmErrorBody | null): string {
 }
 
 /**
- * Whether FCM refused the token and not the rest of the message: a mistake in
+ * Whether FCM refused the phone and not the rest of the message: a mistake in
  * a message must not cost every phone its registration.
  */
-function isAboutToken(body: FcmErrorBody | null): boolean {
+function isAboutPhone(body: FcmErrorBody | null): boolean {
   const violations = body?.error?.details?.flatMap((detail) => detail.fieldViolations ?? []) ?? [];
-  return violations.some((violation) => violation.field === "message.token") ||
-    /registration token/i.test(body?.error?.message ?? "");
+  return violations.some((violation) => violation.field === "message.fid") ||
+    /installation id|registration token/i.test(body?.error?.message ?? "");
 }
