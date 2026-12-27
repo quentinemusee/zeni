@@ -46,6 +46,29 @@ const Set<String> bankFilesWithoutBalance = {
   'an American bank',
 };
 
+/// The file of an account that has the operations [rows] of the fake server,
+/// and those of [others], each written `12/10/2025;LABEL;-12,50`.
+String bankFileOf(
+  Iterable<Map<String, Object?>> rows, {
+  List<String> others = const [],
+}) => [
+  'Date;Libellé;Montant',
+  for (final row in rows) ...[
+    [
+      '${row['booked_at']}'.split('-').reversed.join('/'),
+      row['raw_label'],
+      _written(row['amount_cents']! as int),
+    ].join(';'),
+  ],
+  ...others,
+].join('\n');
+
+String _written(int cents) {
+  final digits = '${cents.abs()}'.padLeft(3, '0');
+  final units = digits.substring(0, digits.length - 2);
+  return '${cents < 0 ? '-' : ''}$units,${digits.substring(units.length)}';
+}
+
 const _boursoBank = '''
 dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance
 2026-12-14;2026-12-14;"CARTE 12/12/26 CARREFOUR LYON CB*1234";"Alimentation";"Vie quotidienne";"carrefour";-45,67;;00040123456;"BoursoBank";2345.67

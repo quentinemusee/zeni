@@ -5,7 +5,6 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
-import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';

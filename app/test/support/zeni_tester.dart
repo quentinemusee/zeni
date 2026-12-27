@@ -13,6 +13,7 @@ import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/documents.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
@@ -57,6 +58,7 @@ class ZeniTester {
   final deviceAuth = FakeDeviceAuth();
   final crashReports = FakeCrashReports();
   final homeWidget = FakeHomeWidget();
+  final documents = FakeDocuments();
   final FakePushes pushes;
   final _cache = MemoryCache();
   final _spaces = MemorySpaceStore();
@@ -132,6 +134,7 @@ class ZeniTester {
       pushesProvider.overrideWithValue(pushes),
       crashReportsProvider.overrideWithValue(crashReports),
       homeWidgetProvider.overrideWithValue(homeWidget),
+      documentsProvider.overrideWithValue(documents),
       appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
     ],
   );

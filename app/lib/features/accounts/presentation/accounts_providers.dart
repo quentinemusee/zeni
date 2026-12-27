@@ -80,30 +80,6 @@ Account? shownAccount(Ref ref, String id) => [
   ...?ref.watch(cardsProvider).value,
 ].where((account) => account.id == id).firstOrNull;
 
-/// The accounts and cards whose operations show in the current space: the
-/// bank fills them, and their owner shows more than their balance.
-@riverpod
-List<Account> accountsWithOperations(Ref ref) {
-  final space = ref.watch(currentSpaceProvider).value;
-  final visibilities =
-      ref.watch(accountVisibilitiesProvider).value ??
-      const <AccountVisibilityKey, AccountVisibility>{};
-  return [
-    if (space != null)
-      for (final account in ref.watch(accountsProvider).value ?? <Account>[])
-        if (!account.isManual &&
-            accountShownIn(
-              accountId: account.id,
-              accountSpaceId: account.spaceId,
-              spaceId: space.id,
-              visibilities: visibilities,
-              details: true,
-            ))
-          account,
-    ...?ref.watch(cardsProvider).value,
-  ];
-}
-
 /// The user's bank connections, from the cache.
 @riverpod
 Stream<List<BankConnection>> bankConnections(Ref ref) =>

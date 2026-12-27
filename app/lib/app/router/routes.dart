@@ -17,6 +17,7 @@ import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/contributions/presentation/contribution_plan_page.dart';
 import 'package:zeni/features/contributions/presentation/contributions_page.dart';
+import 'package:zeni/features/files/presentation/import_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
 import 'package:zeni/features/notifications/presentation/activity_page.dart';
 import 'package:zeni/features/notifications/presentation/alerts_page.dart';
@@ -70,7 +71,10 @@ class SignInRoute extends GoRouteData with $SignInRoute {
             TypedGoRoute<InstitutionsRoute>(path: 'link'),
             TypedGoRoute<ManualAccountRoute>(path: 'manual'),
             TypedGoRoute<ConsentRoute>(path: 'consent'),
-            TypedGoRoute<AccountRoute>(path: ':accountId'),
+            TypedGoRoute<AccountRoute>(
+              path: ':accountId',
+              routes: [TypedGoRoute<ImportRoute>(path: 'import')],
+            ),
           ],
         ),
       ],
@@ -164,6 +168,19 @@ class AccountRoute extends GoRouteData with $AccountRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       AccountPage(accountId: accountId);
+}
+
+class ImportRoute extends GoRouteData with $ImportRoute {
+  const new({required this.accountId});
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  /// The account that receives the operations of a file.
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ImportPage(accountId: accountId);
 }
 
 /// The same page above one that hides the tabs.

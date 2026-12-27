@@ -10,6 +10,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/documents.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
@@ -241,6 +242,32 @@ class FakeHomeWidget implements HomeWidget {
       yield tap;
     }
     yield* _taps.stream;
+  }
+}
+
+/// The files of the phone, and the windows of Android where the user picks one
+/// or chooses where to keep another.
+class FakeDocuments implements Documents {
+  /// What the user picks, `null` when they change their mind.
+  PickedDocument? next;
+
+  /// How saving ends.
+  SaveOutcome outcome = .saved;
+
+  /// What was saved, by the name of the document.
+  final saved = <String, Map<String, Uint8List>>{};
+
+  /// Has the user pick the file called [name], which holds [text].
+  void put(String name, String text) =>
+      next = ReadDocument(utf8.encode(text), name: name);
+
+  @override
+  Future<PickedDocument?> pick() async => next;
+
+  @override
+  Future<SaveOutcome> save(String name, Map<String, Uint8List> files) async {
+    if (outcome == .saved) saved[name] = files;
+    return outcome;
   }
 }
 

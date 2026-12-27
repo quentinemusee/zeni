@@ -18,6 +18,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/contributions/presentation/contributions_card.dart';
 import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
+import 'package:zeni/features/files/presentation/imports_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_sliver.dart';
@@ -153,18 +154,11 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       showAccounts: false,
                       transfers: true,
                     ),
-                ] else if (account.isManual)
-                  SliverToBoxAdapter(
-                    child: EmptyState(
-                      icon: Icons.edit_note,
-                      title: l10n.accountManualHelp,
-                      action: l10n.accountUpdateBalance,
-                      onAction: () => unawaited(
-                        openForm(context, ManualAccountRoute(id: account.id)),
-                      ),
-                    ),
-                  )
-                else
+                ] else if (account.isManual) ...[
+                  // Its operations may come from the cache in an instant.
+                  if (ref.watch(transactionsProvider).hasValue)
+                    SliverToBoxAdapter(child: _NoOperations(account: account)),
+                ] else
                   SliverToBoxAdapter(
                     child: EmptyState(
                       icon: Icons.visibility_off_outlined,
@@ -180,6 +174,43 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A manual account without operations: its balance only moves by hand, unless
+/// a file of the bank brings some.
+class _NoOperations extends ConsumerWidget {
+  const new({required this.account});
+
+  final Account account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return Column(
+      children: [
+        EmptyState(
+          icon: Icons.edit_note,
+          title: l10n.accountManualHelp,
+          action: l10n.accountUpdateBalance,
+          onAction: () =>
+              unawaited(openForm(context, ManualAccountRoute(id: account.id))),
+        ),
+        if (ref.watch(canImportProvider(account.id)))
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            child: ListTile(
+              leading: const Icon(Icons.upload_file_outlined),
+              title: Text(l10n.importTitle),
+              subtitle: Text(l10n.importHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(
+                openForm(context, ImportRoute(accountId: account.id)),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

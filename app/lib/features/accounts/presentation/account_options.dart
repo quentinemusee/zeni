@@ -12,6 +12,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/files/presentation/import_tiles.dart';
 import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 
 /// Asks how to add an account, and starts it.
@@ -135,6 +136,7 @@ class _AccountOptions extends ConsumerWidget {
                   openForm(context, ManualAccountRoute(id: account.id)),
             ),
           ),
+        ImportTiles(account: account, run: run),
         AccountSharingTiles(account: account, run: run),
         if (account.isManual)
           ListTile(

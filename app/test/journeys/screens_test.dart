@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/pushes.dart';
 
+import '../support/bank_files.dart';
 import '../support/demo_household.dart';
 import '../support/fake_supabase.dart';
 import '../support/tolerant_goldens.dart';
@@ -258,6 +259,68 @@ void main() {
     await zeni.wait(const Duration(seconds: 2));
     await zeni.see(RegExp('^Que verse chacun'));
     await zeni.screenshot('contributions_first');
+  });
+
+  screens('import', (zeni) async {
+    await zeni.openTab('Comptes');
+    await zeni.tap('PEA');
+    await zeni.screenshot('account_by_hand');
+    await zeni.tap('Importer un fichier');
+    await zeni.screenshot('import_help');
+    // Kept by hand, and without a word that tells what its numbers are.
+    zeni.documents.put(
+      'mes frais.csv',
+      'Date;Quoi;Prix;Nombre\n'
+          '14/12/2026;Place de cinéma;24;2\n'
+          '10/12/2026;Librairie;18;1\n'
+          '03/12/2026;Coiffeur;32;1\n',
+    );
+    await zeni.tap('Choisir un fichier');
+    await zeni.screenshot('import_unclear');
+    await zeni.tap('Prix');
+    await zeni.screenshot('import_only_money_in');
+    zeni.documents.put('releve.pdf', '%PDF-1.7');
+    await zeni.back();
+    await zeni.tap('Importer un fichier');
+    await zeni.screenshot('import_useless');
+  });
+
+  screens('import into a linked account', (zeni) async {
+    final known = zeni.server.data.transactions.where(
+      (row) =>
+          row['account_id'] == DemoHousehold.checking &&
+          row['status'] == 'booked' &&
+          '${row['booked_at']}'.compareTo('2026-11-20') > 0,
+    );
+    zeni.documents.put(
+      'Compte courant 2025.csv',
+      bankFileOf(
+        known,
+        others: [
+          '12/09/2025;CARTE 11/09/25 LE COMPTOIR DES HALLES CB*1234;-38,50',
+          '12/09/2025;PRLV SEPA SPOTIFY FRANCE;-10,99',
+          '05/09/2025;VIR SEPA LOYER SEPTEMBRE;-1 050,00',
+          '01/09/2025;VIR SEPA SALAIRE NOVA CONSEIL;2 310,00',
+          ';SOLDE PRECEDENT;1 204,55',
+        ],
+      ),
+    );
+    await zeni.openTab('Comptes');
+    await zeni.tap('Compte courant');
+    await zeni.tapIcon('Options du compte');
+    await zeni.screenshot('account_options');
+    await zeni.tap('Importer un fichier');
+    await zeni.screenshot('import');
+    await zeni.tap(RegExp('^Déjà dans Zeni'));
+    await zeni.screenshot('import_known');
+    await zeni.tap('Compte courant 2025.csv');
+    await zeni.screenshot('import_columns');
+    await zeni.back();
+    await zeni.tap("Solde après l'import");
+    await zeni.screenshot('import_balance');
+    await zeni.back();
+    await zeni.tap(RegExp('^Ajouter 4'));
+    await zeni.screenshot('import_done');
   });
 
   screens('invitation', (zeni) async {
