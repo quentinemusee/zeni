@@ -13,8 +13,8 @@ final class SaveManualAccount {
   final AccountsRepository _accounts;
 
   /// Creates an account in [spaceId] when [accountId] is null, else updates
-  /// [accountId].
-  Future<Result<void, Failure>> call({
+  /// [accountId]; returns the id of the account.
+  Future<Result<String, Failure>> call({
     required String spaceId,
     required String name,
     required AccountKind kind,
@@ -31,14 +31,18 @@ final class SaveManualAccount {
             balance: balance,
             institutionName: institution,
           )
-        : await _accounts.updateManualAccount(
+        : (await _accounts.updateManualAccount(
             accountId: accountId,
             name: name.trim(),
             kind: kind,
             balance: balance,
             institutionName: institution,
-          );
-    if (saved case Err(:final failure)) return Err(failure);
-    return await _accounts.refresh();
+          )).map((_) => accountId);
+    if (!saved.isOk) return saved;
+    final refreshed = await _accounts.refresh();
+    return switch (refreshed) {
+      Ok() => saved,
+      Err(:final failure) => Err(failure),
+    };
   }
 }

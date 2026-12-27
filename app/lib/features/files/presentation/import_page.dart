@@ -34,10 +34,13 @@ import 'package:zeni/features/files/presentation/statement_columns.dart';
 /// file at once; the page then tells what it brings, and one button adds it.
 class ImportPage extends ConsumerStatefulWidget {
   /// Creates the page.
-  const new({required this.accountId, super.key});
+  const new({required this.accountId, this.file, super.key});
 
   /// The account that receives the operations.
   final String accountId;
+
+  /// The file, when the user already chose it.
+  final PickedDocument? file;
 
   @override
   ConsumerState<ImportPage> createState() => _ImportPageState();
@@ -101,10 +104,28 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_pick()));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(switch (widget.file) {
+        null => _pick(),
+        final file => _open(file),
+      }),
+    );
   }
 
   Account? get _account => ref.read(shownAccountProvider(widget.accountId));
+
+  /// The account as soon as it shows: it may have just been made for the
+  /// file, or be in a space that has just been opened.
+  Future<Account> _waitForAccount() {
+    final shown = Completer<Account>();
+    final waiting = ref.listenManual(shownAccountProvider(widget.accountId), (
+      _,
+      account,
+    ) {
+      if (account != null && !shown.isCompleted) shown.complete(account);
+    }, fireImmediately: true);
+    return shown.future.whenComplete(waiting.close);
+  }
 
   ReadStatement _readerFor(Account account) => ReadStatement(
     currency: account.balance.currency,
@@ -116,10 +137,14 @@ class _ImportPageState extends ConsumerState<ImportPage> {
 
   Future<void> _pick() async {
     final picked = await ref.read(documentsProvider).pick();
-    final account = _account;
-    if (!mounted || picked == null || account == null) return;
+    if (picked != null && mounted) await _open(picked);
+  }
+
+  Future<void> _open(PickedDocument file) async {
+    final account = await _waitForAccount();
+    if (!mounted) return;
     _statement = null;
-    switch (picked) {
+    switch (file) {
       case UnreadDocument(:final isTooBig):
         _show(
           _Useless(isTooBig ? FileProblem.tooLong : FileProblem.unreadable),
@@ -328,10 +353,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                     child: WhereToFindIt(onChoose: () => unawaited(_pick())),
                   ),
                 ],
-                _Reading() => [
+                _Reading() => const [
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _Progress(label: l10n.importReading),
+                    child: ReadingFile(),
                   ),
                 ],
                 _Useless(:final problem) => [
@@ -468,20 +493,4 @@ class _AddBar extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Progress extends StatelessWidget {
-  const new({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 16,
-      children: [const CircularProgressIndicator(), Text(label)],
-    ),
-  );
 }

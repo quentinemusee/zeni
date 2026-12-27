@@ -1509,7 +1509,7 @@
   "@importTitle": {"description": "Option of an account and title of the page: bring in the transactions of a file from the bank"},
   "importHint": "A CSV from your bank's website",
   "@importHint": {"description": "Under importTitle, in the options of an account"},
-  "importHelpDownload": "On your bank's website, open this account and look for “Download” or “Export”.",
+  "importHelpDownload": "On your bank's website, open the account and look for “Download” or “Export”.",
   "@importHelpDownload": {"description": "First step to import a file"},
   "importHelpFormat": "Ask for the CSV format, over the longest period.",
   "@importHelpFormat": {"description": "Second step to import a file"},
@@ -1658,5 +1658,17 @@
   "exportPart": "{part} of {count}",
   "@exportPart": {"description": "In a table of an export: which part of a transaction split into categories a row is. The import of a file reads it back.", "placeholders": {"part": {"type": "int"}, "count": {"type": "int"}}},
   "exportBooked": "Booked",
-  "@exportBooked": {"description": "In a table of an export: the bank has booked the transaction."}
+  "@exportBooked": {"description": "In a table of an export: the bank has booked the transaction."},
+  "importAskAccount": "Which account is it for?",
+  "@importAskAccount": {"description": "Question asked when the user starts from the file of a bank: into which account its transactions go."},
+  "importAccountKnown": "{count, plural, =1{1 of its transactions is already there} other{{count} of its transactions are already there}}",
+  "@importAccountKnown": {"description": "Below the name of an account that may be the one of the file: how many transactions of the file it already has.", "placeholders": {"count": {"type": "int"}}},
+  "importNewAccount": "A new account",
+  "@importNewAccount": {"description": "Answer to importAskAccount: create an account for the file."},
+  "importNewAccountHint": "If Zeni does not know it yet",
+  "@importNewAccountHint": {"description": "Below importNewAccount: when to choose it."},
+  "importNotYet": "Importing files is coming soon",
+  "@importNotYet": {"description": "Title when another app opens a file with Zeni while the server cannot import it yet."},
+  "importNotYetHelp": "Zeni's server is not up to date yet. Keep the file and try again in a few days.",
+  "@importNotYetHelp": {"description": "Below importNotYet: what to do."}
 }

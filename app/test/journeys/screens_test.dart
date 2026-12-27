@@ -296,19 +296,22 @@ void main() {
           row['status'] == 'booked' &&
           '${row['booked_at']}'.compareTo('2026-11-20') > 0,
     );
-    zeni.documents.put(
-      'Compte courant 2025.csv',
-      bankFileOf(
-        known,
-        others: [
-          '12/09/2025;CARTE 11/09/25 LE COMPTOIR DES HALLES CB*1234;-38,50',
-          '12/09/2025;PRLV SEPA SPOTIFY FRANCE;-10,99',
-          '05/09/2025;VIR SEPA LOYER SEPTEMBRE;-1 050,00',
-          '01/09/2025;VIR SEPA SALAIRE NOVA CONSEIL;2 310,00',
-          ';SOLDE PRECEDENT;1 204,55',
-        ],
-      ),
+    final file = bankFileOf(
+      known,
+      others: [
+        '12/09/2025;CARTE 11/09/25 LE COMPTOIR DES HALLES CB*1234;-38,50',
+        '12/09/2025;PRLV SEPA SPOTIFY FRANCE;-10,99',
+        '05/09/2025;VIR SEPA LOYER SEPTEMBRE;-1 050,00',
+        '01/09/2025;VIR SEPA SALAIRE NOVA CONSEIL;2 310,00',
+        ';SOLDE PRECEDENT;1 204,55',
+      ],
     );
+    zeni.documents
+      ..put('Compte courant 2025.csv', file)
+      ..open('Compte courant 2025.csv', file);
+    await zeni.settle();
+    await zeni.screenshot('import_account');
+    await zeni.back();
     await zeni.openTab('Comptes');
     await zeni.tap('Compte courant');
     await zeni.tapIcon('Options du compte');

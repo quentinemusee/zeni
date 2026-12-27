@@ -10,6 +10,26 @@ import 'package:zeni/features/files/domain/entities/account_import.dart';
 import 'package:zeni/features/files/presentation/imports_controller.dart';
 import 'package:zeni/features/files/presentation/imports_providers.dart';
 
+/// Offers to bring a file in, once the server can take it.
+class ImportFileTile extends ConsumerWidget {
+  /// Creates the tile.
+  const new({required this.onTap, super.key});
+
+  /// Starts the import.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(lastImportsProvider).value == null
+      ? const SizedBox.shrink()
+      : ListTile(
+          leading: const Icon(Icons.upload_file_outlined),
+          title: Text(context.l10n.importTitle),
+          subtitle: Text(context.l10n.importHint),
+          onTap: onTap,
+        );
+}
+
 /// What files do for [account], for the sheet of its options: bringing one
 /// in, and taking the last one back.
 class ImportTiles extends ConsumerWidget {
@@ -51,10 +71,7 @@ class ImportTiles extends ConsumerWidget {
     final last = ref.watch(lastImportsProvider).value?[account.id];
     return Column(
       children: [
-        ListTile(
-          leading: const Icon(Icons.upload_file_outlined),
-          title: Text(l10n.importTitle),
-          subtitle: Text(l10n.importHint),
+        ImportFileTile(
           onTap: () => run(
             (context, _) =>
                 openForm(context, ImportRoute(accountId: account.id)),

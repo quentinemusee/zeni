@@ -390,8 +390,10 @@ void main() {
     await check('unclear file');
     await zeni.tap('Price');
     await check('money in only');
-    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
-    await zeni.tapIcon('Choose another file');
+    zeni.documents.open('export.csv', bankFiles['BoursoBank']!);
+    await zeni.settle();
+    await check('account of a file');
+    await zeni.tap('PEA');
     await check('import');
     await zeni.tap('export.csv');
     await check('columns');

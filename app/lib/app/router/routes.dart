@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/app_shell.dart';
+import 'package:zeni/core/platform/documents.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
@@ -18,6 +19,7 @@ import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/contributions/presentation/contribution_plan_page.dart';
 import 'package:zeni/features/contributions/presentation/contributions_page.dart';
 import 'package:zeni/features/files/presentation/import_page.dart';
+import 'package:zeni/features/files/presentation/which_account_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
 import 'package:zeni/features/notifications/presentation/activity_page.dart';
 import 'package:zeni/features/notifications/presentation/alerts_page.dart';
@@ -165,22 +167,44 @@ class AccountRoute extends GoRouteData with $AccountRoute {
 
   final String accountId;
 
+  // The page may show another account since: a file that comes for this one
+  // leads back to it.
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      AccountPage(accountId: accountId);
+      AccountPage(key: ObjectKey(state.extra), accountId: accountId);
 }
 
 class ImportRoute extends GoRouteData with $ImportRoute {
-  const new({required this.accountId});
+  const new({required this.accountId, this.$extra});
 
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   /// The account that receives the operations of a file.
   final String accountId;
 
+  /// The file; without one, the phone asks for it.
+  final PickedDocument? $extra;
+
+  // Another file, or another account, starts the import again.
+  @override
+  Widget build(BuildContext context, GoRouterState state) => ImportPage(
+    key: ValueKey((accountId, $extra)),
+    accountId: accountId,
+    file: $extra,
+  );
+}
+
+/// The way into the import from a file rather than from an account.
+@TypedGoRoute<ImportFileRoute>(path: '/import')
+class ImportFileRoute extends GoRouteData with $ImportFileRoute {
+  const new({this.$extra});
+
+  /// The file; without one, the phone asks for it.
+  final PickedDocument? $extra;
+
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ImportPage(accountId: accountId);
+      WhichAccountPage(file: $extra);
 }
 
 /// The same page above one that hides the tabs.

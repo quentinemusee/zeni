@@ -18,50 +18,52 @@ class AccountsController extends _$AccountsController {
   FutureOr<void> build() {}
 
   /// Changes the kind of an account.
-  Future<void> setKind(String accountId, AccountKind kind) => _run(() async {
-    final repository = ref.read(accountsRepositoryProvider);
-    final changed = await repository.setAccountKind(accountId, kind);
-    if (changed case Err(:final failure)) return Err(failure);
-    return await repository.refresh();
-  });
+  Future<void> setKind(String accountId, AccountKind kind) =>
+      _run<void>(() async {
+        final repository = ref.read(accountsRepositoryProvider);
+        final changed = await repository.setAccountKind(accountId, kind);
+        if (changed case Err(:final failure)) return Err(failure);
+        return await repository.refresh();
+      });
 
-  /// Deletes a manual account; true when done.
-  Future<bool> deleteManual(String accountId) => _run(() async {
+  /// Deletes a manual account.
+  Future<void> deleteManual(String accountId) => _run<void>(() async {
     final repository = ref.read(accountsRepositoryProvider);
     final deleted = await repository.deleteManualAccount(accountId);
     if (deleted case Err(:final failure)) return Err(failure);
     return await repository.refresh();
   });
 
-  /// Removes a bank connection, with its accounts and their transactions;
-  /// true when done.
-  Future<bool> unlink(String connectionId) async {
+  /// Removes a bank connection, with its accounts and their transactions.
+  Future<void> unlink(String connectionId) async {
     final sync = ref.read(appSyncProvider.notifier);
     final unlinked = await _run(
       () => ref.read(unlinkBankProvider)(connectionId),
     );
-    if (unlinked) await sync.refresh();
-    return unlinked;
+    if (unlinked.isOk) await sync.refresh();
   }
 
-  /// Creates or updates a manual account; true when saved.
-  Future<bool> saveManual({
+  /// Creates or updates a manual account; returns its id once saved.
+  Future<String?> saveManual({
     required String spaceId,
     required String name,
     required AccountKind kind,
     required Money balance,
     String? accountId,
     String? institutionName,
-  }) => _run(
-    () => ref.read(saveManualAccountProvider)(
-      spaceId: spaceId,
-      accountId: accountId,
-      name: name,
-      kind: kind,
-      balance: balance,
-      institutionName: institutionName,
-    ),
-  );
+  }) async {
+    final saved = await _run(
+      () => ref.read(saveManualAccountProvider)(
+        spaceId: spaceId,
+        accountId: accountId,
+        name: name,
+        kind: kind,
+        balance: balance,
+        institutionName: institutionName,
+      ),
+    );
+    return saved.valueOrNull;
+  }
 
   /// Starts a consent; returns the bank URL to open, or null on error.
   Future<Uri?> startLink(
@@ -83,17 +85,19 @@ class AccountsController extends _$AccountsController {
     }
   }
 
-  Future<bool> _run(Future<Result<void, Failure>> Function() action) async {
+  Future<Result<T, Failure>> _run<T>(
+    Future<Result<T, Failure>> Function() action,
+  ) async {
     final totals = ref.read(totalsRefresherProvider.notifier);
     state = const AsyncLoading();
     final result = await action();
     // The balance of the space may have moved.
     if (result.isOk) totals.soon();
-    if (!ref.mounted) return result.isOk;
+    if (!ref.mounted) return result;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
     };
-    return result.isOk;
+    return result;
   }
 }

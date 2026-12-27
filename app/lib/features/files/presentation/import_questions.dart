@@ -40,6 +40,27 @@ class WhereToFindIt extends StatelessWidget {
   }
 }
 
+/// Tells that a file is being read.
+class ReadingFile extends StatelessWidget {
+  /// Creates the message.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          const CircularProgressIndicator(),
+          Text(context.l10n.importReading),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Why the file brings nothing, and what to do.
 class UselessFile extends StatelessWidget {
   /// Creates the message.

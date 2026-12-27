@@ -741,7 +741,7 @@
   "widgetAsOf": "Au {date}",
   "importTitle": "Importer un fichier",
   "importHint": "Un CSV du site de votre banque",
-  "importHelpDownload": "Sur le site de votre banque, ouvrez ce compte et cherchez « Télécharger » ou « Exporter ».",
+  "importHelpDownload": "Sur le site de votre banque, ouvrez le compte et cherchez « Télécharger » ou « Exporter ».",
   "importHelpFormat": "Demandez le format CSV, sur la plus longue période.",
   "importHelpChoose": "Choisissez le fichier ici : Zeni reconnaît ses colonnes et laisse de côté ce qu'il a déjà.",
   "importChoose": "Choisir un fichier",
@@ -815,5 +815,11 @@
   "exportColumnsSettlements": "Date, De, À, Montant, Devise, Espace",
   "exportYes": "Oui",
   "exportPart": "{part} sur {count}",
-  "exportBooked": "Comptabilisée"
+  "exportBooked": "Comptabilisée",
+  "importAskAccount": "Dans quel compte ?",
+  "importAccountKnown": "{count, plural, =1{1 de ses opérations y est déjà} other{{count} de ses opérations y sont déjà}}",
+  "importNewAccount": "Un nouveau compte",
+  "importNewAccountHint": "Si Zeni ne le connaît pas encore",
+  "importNotYet": "L'import de fichiers arrive bientôt",
+  "importNotYetHelp": "Le serveur de Zeni n'est pas encore à jour. Gardez le fichier et réessayez dans quelques jours."
 }

@@ -144,7 +144,7 @@ void main() {
         balance: const Money.eur(100),
         institutionName: ' Fortuneo ',
       );
-      expect(result.isOk, isTrue);
+      expect(result.valueOrNull, 'a1');
       verify(
         () => accounts.createManualAccount(
           spaceId: 's1',

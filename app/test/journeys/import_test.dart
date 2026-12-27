@@ -208,7 +208,7 @@ void main() {
     final zeni = await ZeniTester.start(tester);
     // The user closes the list of files: the page tells where to find one.
     await import(zeni, 'PEA');
-    await zeni.see(RegExp("^On your bank's website, open this account"));
+    await zeni.see(RegExp("^On your bank's website, open the account"));
     await zeni.tap('Choose a file');
     await zeni.see(RegExp('^Ask for the CSV format'));
 

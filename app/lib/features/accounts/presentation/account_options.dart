@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
@@ -20,7 +21,7 @@ import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 Future<void> addAccount(BuildContext context) async {
   if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
-  final bank = await showSheet<bool>(
+  final form = await showSheet<GoRouteData>(
     context,
     builder: (context) => ListView(
       shrinkWrap: true,
@@ -30,21 +31,21 @@ Future<void> addAccount(BuildContext context) async {
           leading: const Icon(Icons.account_balance_outlined),
           title: Text(l10n.accountsLinkBank),
           subtitle: Text(l10n.accountsLinkBankHint),
-          onTap: () => Navigator.of(context).pop(true),
+          onTap: () => Navigator.of(context).pop(const InstitutionsRoute()),
         ),
         ListTile(
           leading: const Icon(Icons.edit_outlined),
           title: Text(l10n.accountsAddManual),
           subtitle: Text(l10n.accountsAddManualHint),
-          onTap: () => Navigator.of(context).pop(false),
+          onTap: () => Navigator.of(context).pop(const ManualAccountRoute()),
+        ),
+        ImportFileTile(
+          onTap: () => Navigator.of(context).pop(const ImportFileRoute()),
         ),
       ],
     ),
   );
-  if (bank == null || !context.mounted) return;
-  await (bank
-      ? openForm(context, const InstitutionsRoute())
-      : openForm(context, const ManualAccountRoute()));
+  if (form != null && context.mounted) await openForm(context, form);
 }
 
 /// Shows what can be done with [account].
