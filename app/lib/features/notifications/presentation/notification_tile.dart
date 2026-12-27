@@ -9,6 +9,7 @@ import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
 import 'package:zeni/features/notifications/presentation/open_notification.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -50,6 +51,18 @@ class NotificationTile extends ConsumerWidget {
         title: l10n.activitySubscription,
         details: [
           l10n.activityMonthly(readableLabel(label), context.money(-amount)),
+        ],
+      ),
+      ContributionMissing(:final dueOn, :final expected, :final received) => (
+        mark: _Mark(icon: contributionIcon, color: context.zeniColors.amber),
+        title: l10n.contributionNotArrived,
+        details: [
+          contributionDueText(
+            context,
+            expected: expected,
+            received: received,
+            dueOn: dueOn,
+          ),
         ],
       ),
     };

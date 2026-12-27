@@ -38,6 +38,7 @@ class DriftNotificationsRepository implements NotificationsRepository {
     AlertKind.requests: 'change_requests',
     AlertKind.changes: 'applied_changes',
     AlertKind.subscriptions: 'new_subscriptions',
+    AlertKind.contributions: 'contribution_reminders',
   };
 
   @override
@@ -152,6 +153,20 @@ class DriftNotificationsRepository implements NotificationsRepository {
         label: label,
         amount: _money(amount, currency),
       ),
+    (
+      'contribution_missing',
+      {
+        'due_on': final String dueOn,
+        'expected_cents': final int expected,
+        'received_cents': final int received,
+        'currency': final String currency,
+      },
+    ) =>
+      ContributionMissing(
+        dueOn: DateTime.parse(dueOn),
+        expected: _money(expected, currency),
+        received: _money(received, currency),
+      ),
     _ => null,
   };
 
@@ -241,6 +256,8 @@ class DriftNotificationsRepository implements NotificationsRepository {
             if (settings.changeRequests) AlertKind.requests,
             if (settings.appliedChanges) AlertKind.changes,
             if (settings.newSubscriptions) AlertKind.subscriptions,
+            if (settings.contributionReminders ?? false)
+              AlertKind.contributions,
           },
           thresholds: [
             for (final dto in thresholds)

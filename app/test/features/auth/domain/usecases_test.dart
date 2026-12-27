@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
+import 'package:zeni/features/auth/domain/usecases/change_income.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
@@ -88,6 +90,45 @@ void main() {
       expect(
         await ChangeName(auth, profile)('Camille'),
         const Err<void, Failure>(UnauthorizedFailure()),
+      );
+    });
+  });
+
+  group('ChangeIncome', () {
+    setUp(() {
+      when(
+        () =>
+            profile.updateIncome(any(), any(), isShown: any(named: 'isShown')),
+      ).thenAnswer((_) async => const Ok(null));
+    });
+
+    test('saves what the signed-in user earns, and who sees it', () async {
+      const income = Money.eur(240000);
+      expect(
+        (await ChangeIncome(auth, profile)(income, isShown: true)).isOk,
+        isTrue,
+      );
+      verify(() => profile.updateIncome('u1', income, isShown: true)).called(1);
+    });
+
+    test('hides an income that is taken back', () async {
+      await ChangeIncome(auth, profile)(null, isShown: true);
+      verify(() => profile.updateIncome('u1', null, isShown: false)).called(1);
+    });
+
+    test('refuses less than nothing, and nobody', () async {
+      expect(
+        await ChangeIncome(auth, profile)(const Money.eur(-1), isShown: true),
+        const Err<void, Failure>(InvalidInputFailure()),
+      );
+      when(() => auth.currentUserId).thenReturn(null);
+      expect(
+        await ChangeIncome(auth, profile)(const Money.eur(1), isShown: true),
+        const Err<void, Failure>(UnauthorizedFailure()),
+      );
+      verifyNever(
+        () =>
+            profile.updateIncome(any(), any(), isShown: any(named: 'isShown')),
       );
     });
   });

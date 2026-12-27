@@ -13,6 +13,7 @@ class SpaceMembersTable extends Table {
   BoolColumn get isOwner => boolean()();
   BoolColumn get trustAll => boolean()();
   DateTimeColumn get joinedAt => dateTime()();
+  IntColumn get monthlyIncomeCents => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {spaceId, userId};

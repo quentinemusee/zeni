@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 
@@ -38,6 +39,21 @@ void main() {
       expect(copy.displayName, 'Léa');
       expect(copy.language, AppLanguage.french);
       expect(profile.copyWith(), profile);
+    });
+
+    test('keeps the income whatever else changes', () {
+      const earner = UserProfile(
+        id: 'u1',
+        displayName: 'Léa',
+        income: Money.eur(240000),
+        showsIncome: true,
+      );
+      final copy = earner.copyWith(displayName: 'Léo');
+
+      expect(copy.income, const Money.eur(240000));
+      expect(copy.showsIncome, isTrue);
+      expect(earner, isNot(const UserProfile(id: 'u1', displayName: 'Léa')));
+      expect(profile.showsIncome, isFalse);
     });
 
     test('has value semantics', () {

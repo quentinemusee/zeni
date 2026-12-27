@@ -18,6 +18,7 @@ void main() {
     SpaceRequestKind kind,
     Map<String, Object?> payload, {
     Map<String, Object?>? previous,
+    Map<String, String> names = const {},
     Money? replaced,
   }) => requestText(
     l10n,
@@ -31,6 +32,7 @@ void main() {
       createdAt: DateTime(2026, 12, 14),
     ),
     categories,
+    names: names,
     replaced: replaced,
   );
 
@@ -104,6 +106,30 @@ void main() {
         previous: const {'pattern': 'CARREFOUR'},
       ),
       'Rule “CARREFOUR”: removed',
+    );
+  });
+
+  test('contributions tell who pays what, and when', () {
+    const kind = SpaceRequestKind.contributionPlan;
+    expect(
+      read(
+        kind,
+        const {
+          'mode': 'income_ratio',
+          'need_cents': 100000,
+          'computed_cents': 98000,
+          'currency': 'EUR',
+          'due_day': 5,
+          'shares': <String, Object?>{'u1': 60000, 'gone': 40000},
+        },
+        names: const {'u1': 'Camille'},
+      ),
+      '€1,000.00 a month for the joint account, on day 5: '
+      'Camille €600.00, A former member €400.00',
+    );
+    expect(
+      read(kind, const {'deleted': true}),
+      'No more contributions to the joint account',
     );
   });
 

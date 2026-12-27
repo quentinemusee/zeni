@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
@@ -23,10 +24,22 @@ class SettingsController extends _$SettingsController {
       _run(() => ref.read(changeLanguageProvider)(language));
 
   /// Calls the user [name] from now on.
-  Future<bool> changeName(String name) async {
+  Future<bool> changeName(String name) =>
+      _changeMember(() => ref.read(changeNameProvider)(name));
+
+  /// Saves what the user earns a month, `null` when they do not say it, and
+  /// whether the members of their spaces see it.
+  Future<bool> changeIncome(Money? income, {required bool isShown}) =>
+      _changeMember(
+        () => ref.read(changeIncomeProvider)(income, isShown: isShown),
+      );
+
+  /// Changes what the members of a space also come with.
+  Future<bool> _changeMember(
+    Future<Result<void, Failure>> Function() change,
+  ) async {
     final sync = ref.read(appSyncProvider.notifier);
-    final done = await _run(() => ref.read(changeNameProvider)(name));
-    // The members of a space also come with their names.
+    final done = await _run(change);
     if (done) unawaited(sync.refresh());
     return done;
   }

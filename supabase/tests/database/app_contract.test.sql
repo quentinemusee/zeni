@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(102);
+select plan(112);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -154,7 +154,7 @@ $$;
 select is(pg_temp.links('shared_expenses', 'transactions'), 1, 'transactions in shared_expenses');
 select is(pg_temp.links('shared_expenses', 'shared_expense_shares'), 1, 'shared_expense_shares in shared_expenses');
 select is(pg_temp.links('space_requests', 'space_request_votes'), 1, 'space_request_votes in space_requests');
-select is(pg_temp.table_problem('profiles', '{"id":"string","display_name":"string","avatar_url":null,"locale":null}'), null, 'table profiles');
+select is(pg_temp.table_problem('profiles', '{"id":"string","display_name":"string","avatar_url":null,"locale":null,"monthly_income_cents":"number","income_visible":"boolean"}'), null, 'table profiles');
 select is(pg_temp.table_problem('spaces', '{"id":"string","kind":["personal","shared"],"name":"string","budget_month_start_day":"number","combined_view":"boolean","shared_expense_mode":["common_balanced"],"expense_split":null}'), null, 'table spaces');
 select is(pg_temp.table_problem('accounts', '{"id":"string","owner_space_id":"string","connection_id":"string","kind":["checking","investment","savings"],"name":"string","institution_name":"string","iban_masked":"string","currency":"string","balance_cents":"number","balance_at":"string","expected_balance_cents":"number","is_card":"boolean"}'), null, 'table accounts');
 select is(pg_temp.table_problem('bank_connections', '{"id":"string","institution_name":"string","institution_country":"string","consent_expires_at":"string","status":["active"],"last_synced_at":"string"}'), null, 'table bank_connections');
@@ -165,11 +165,12 @@ select is(pg_temp.table_problem('categorization_rules', '{"id":"string","space_i
 select is(pg_temp.table_problem('provision_matches', '{"transaction_id":"string","provision_id":"string","kind":["manual"]}'), null, 'table provision_matches');
 select is(pg_temp.table_problem('shared_expenses', '{"transaction_id":"string","space_id":"string","amount_cents":"number","payer_id":"string","balanced":"boolean"}'), null, 'table shared_expenses');
 select is(pg_temp.table_problem('settlements', '{"id":"string","space_id":"string","from_user":"string","to_user":"string","amount_cents":"number","currency":"string","transaction_id":null,"created_at":"string"}'), null, 'table settlements');
+select is(pg_temp.table_problem('contribution_plans', '{"space_id":"string","valid_from":"string","mode":["equal"],"need_cents":"number","computed_cents":"number","currency":"string","due_day":"number","shares":"object"}'), null, 'table contribution_plans');
 select is(pg_temp.table_problem('space_requests', '{"id":"string","space_id":"string","kind":["budget","provision"],"payload":"object","previous":null,"status":["applied","pending"],"created_by":"string","decided_by":"string","created_at":"string"}'), null, 'table space_requests');
 select is(pg_temp.table_problem('account_visibilities', '{"account_id":"string","space_id":"string","level":["balance"]}'), null, 'table account_visibilities');
 select is(pg_temp.table_problem('account_sources', '{"account_id":"string","owner_id":"string"}'), null, 'table account_sources');
-select is(pg_temp.table_problem('notifications', '{"id":"string","space_id":"string","kind":["budget_threshold","change_request","consent_expiring","large_expense","new_subscription"],"payload":"object","created_at":"string","read_at":"string"}'), null, 'table notifications');
-select is(pg_temp.table_problem('notification_settings', '{"user_id":"string","discreet":"boolean","budget_alerts":"boolean","consent_reminders":"boolean","change_requests":"boolean","applied_changes":"boolean","new_subscriptions":"boolean","large_expense_cents":"number"}'), null, 'table notification_settings');
+select is(pg_temp.table_problem('notifications', '{"id":"string","space_id":"string","kind":["budget_threshold","change_request","consent_expiring","contribution_missing","large_expense","new_subscription"],"payload":"object","created_at":"string","read_at":"string"}'), null, 'table notifications');
+select is(pg_temp.table_problem('notification_settings', '{"user_id":"string","discreet":"boolean","budget_alerts":"boolean","consent_reminders":"boolean","change_requests":"boolean","applied_changes":"boolean","new_subscriptions":"boolean","large_expense_cents":"number","contribution_reminders":"boolean"}'), null, 'table notification_settings');
 select is(pg_temp.table_problem('alert_thresholds', '{"user_id":"string","budget_id":"string","percents":"array"}'), null, 'table alert_thresholds');
 select is(pg_temp.table_problem('space_alert_mutes', '{"user_id":"string","space_id":"string"}'), null, 'table space_alert_mutes');
 select is(pg_temp.table_problem('v_net_worth', '{"space_id":"string","kind":["checking","investment","savings"],"currency":"string","balance_cents":"number","account_count":"number","expected_balance_cents":"number"}'), null, 'table v_net_worth');
@@ -217,7 +218,7 @@ select is(pg_temp.function_problem('delete_provision', '{p_provision_id}', '{}',
 select is(pg_temp.function_problem('link_provision', '{p_transaction_id, p_provision_id}', '{}', null), null, 'function link_provision');
 select is(pg_temp.function_problem('unlink_provision', '{p_transaction_id}', '{}', null), null, 'function unlink_provision');
 select is(pg_temp.function_problem('space_member_profiles', '{p_space_id}', '{}', 'rows'), null, 'function space_member_profiles');
-select is(pg_temp.result_problem('space_member_profiles', '{"user_id":"string","display_name":"string","avatar_url":null,"role":["member","owner"],"trust_all":"boolean","joined_at":"string"}'), null, 'result of space_member_profiles');
+select is(pg_temp.result_problem('space_member_profiles', '{"user_id":"string","display_name":"string","avatar_url":null,"role":["member","owner"],"trust_all":"boolean","joined_at":"string","monthly_income_cents":"number"}'), null, 'result of space_member_profiles');
 select is(pg_temp.function_problem('invitation_preview', '{p_token}', '{}', 'rows'), null, 'function invitation_preview');
 select is(pg_temp.result_problem('invitation_preview', '{"space_id":"string","space_name":"string","member_count":"number","is_member":"boolean","invited_by":"string"}'), null, 'result of invitation_preview');
 select is(pg_temp.function_problem('create_shared_space', '{p_name}', '{}', 'string'), null, 'function create_shared_space');
@@ -247,6 +248,15 @@ select is(pg_temp.function_problem('set_shared_expense_category', '{p_transactio
 select is(pg_temp.function_problem('unshare_expense', '{p_transaction_id}', '{}', null), null, 'function unshare_expense');
 select is(pg_temp.function_problem('record_settlement', '{p_space_id, p_from, p_to, p_amount_cents, p_currency}', '{}', null), null, 'function record_settlement');
 select is(pg_temp.function_problem('delete_settlement', '{p_settlement_id}', '{}', null), null, 'function delete_settlement');
+select is(pg_temp.function_problem('contribution_need', '{p_space_id, p_month}', '{}', 'rows'), null, 'function contribution_need');
+select is(pg_temp.result_problem('contribution_need', '{"kind":["budget","provision","recurring"],"item_id":"string","currency":"string","amount_cents":"number"}'), null, 'result of contribution_need');
+select is(pg_temp.function_problem('contribution_months', '{p_space_id}', '{}', 'rows'), null, 'function contribution_months');
+select is(pg_temp.result_problem('contribution_months', '{"month":"string","user_id":"string","currency":"string","expected_cents":"number","received_cents":"number","extra_cents":"number","due_on":"string","arrived_on":"string","is_late":"boolean"}'), null, 'result of contribution_months');
+select is(pg_temp.function_problem('contribution_transfers', '{p_space_id}', '{}', 'rows'), null, 'function contribution_transfers');
+select is(pg_temp.result_problem('contribution_transfers', '{"transaction_id":"string","status":["known"],"user_id":"string","month":"string","exceptional":"boolean"}'), null, 'result of contribution_transfers');
+select is(pg_temp.function_problem('set_contribution', '{p_transaction_id, p_user_id}', '{}', null), null, 'function set_contribution');
+select is(pg_temp.function_problem('propose_contributions', '{p_space_id, p_mode, p_need_cents, p_due_day}', '{p_shares}', null), null, 'function propose_contributions');
+select is(pg_temp.function_problem('stop_contributions', '{p_space_id}', '{}', null), null, 'function stop_contributions');
 select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
 select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');

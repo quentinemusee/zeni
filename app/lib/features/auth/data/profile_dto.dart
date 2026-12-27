@@ -11,10 +11,14 @@ abstract class ProfileDto with _$ProfileDto {
     required String displayName,
     String? avatarUrl,
     String? locale,
+    int? monthlyIncomeCents,
+    @Default(false) bool incomeVisible,
   }) = _ProfileDto;
 
   factory fromJson(Map<String, Object?> json) => _$ProfileDtoFromJson(json);
 
   /// The columns to select.
-  static const columns = 'id, display_name, avatar_url, locale';
+  static const columns =
+      'id, display_name, avatar_url, locale, monthly_income_cents, '
+      'income_visible';
 }

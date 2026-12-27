@@ -9,6 +9,8 @@ import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
+import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
+import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
@@ -116,6 +118,18 @@ class AlertsPage extends ConsumerWidget {
                     title: l10n.alertsChanges,
                     hint: l10n.alertsChangesHint,
                   ),
+                  // The server learnt about both at once.
+                  if (groups.any(
+                    (group) =>
+                        ref.watch(contributionsProvider(group.id)).value !=
+                        null,
+                  ))
+                    alert(
+                      AlertKind.contributions,
+                      icon: contributionIcon,
+                      title: l10n.alertsContributions,
+                      hint: l10n.alertsContributionsHint,
+                    ),
                 ],
                 SectionHeader(
                   title: l10n.alertsLockScreen,

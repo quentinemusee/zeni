@@ -7,12 +7,16 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
+import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
+import 'package:zeni/features/contributions/domain/entities/contributions.dart';
+import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
+import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
@@ -25,6 +29,7 @@ import 'package:zeni/features/sharing/presentation/request_text.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
+import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 
 /// What waits for the user, the most urgent first, each with its action.
 class TodoSection extends ConsumerStatefulWidget {
@@ -74,8 +79,12 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
         const CrashOfferTile(),
       for (final request in requests) _RequestTile(request: request),
       for (final connection in expired) _ConsentTile(connection: connection),
+      if (ref.watch(lateContributionProvider) case final part?)
+        _LateContributionTile(part: part),
       for (final transfer in transfers)
         if (transfer.fromUser == me) _DebtTile(debt: transfer),
+      if (ref.watch(unknownTransfersProvider).firstOrNull case final transfer?)
+        _SenderTile(transfer: transfer),
       if (sort.thisMonth > 0) _SortTile(counts: sort),
       for (final connection in expiring) _ConsentTile(connection: connection),
       for (final transfer in transfers)
@@ -217,6 +226,54 @@ class _RequestTile extends ConsumerWidget {
         ],
       ),
       onTap: () => unawaited(const SpaceRoute().push<void>(context)),
+    );
+  }
+}
+
+/// What the user pays each month to the joint account, when it did not
+/// arrive.
+class _LateContributionTile extends StatelessWidget {
+  const new({required this.part});
+
+  final MemberContribution part;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(contributionIcon, color: context.zeniColors.amber),
+    title: Text(context.l10n.contributionNotArrived),
+    subtitle: Text(
+      contributionDueText(
+        context,
+        expected: part.expected!,
+        received: part.received,
+        dueOn: part.dueOn!,
+      ),
+    ),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => unawaited(const ContributionsRoute().push<void>(context)),
+  );
+}
+
+/// A transfer to the joint account that several members may have sent.
+class _SenderTile extends StatelessWidget {
+  const new({required this.transfer});
+
+  final AccountTransaction transfer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      leading: Icon(contributionIcon, color: context.zeniColors.indigo),
+      title: Text(l10n.contributionWho),
+      subtitle: Text(
+        l10n.contributionReceived(
+          context.money(transfer.amount),
+          l10n.formatShortDate(transfer.bookedAt),
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => unawaited(const ContributionsRoute().push<void>(context)),
     );
   }
 }

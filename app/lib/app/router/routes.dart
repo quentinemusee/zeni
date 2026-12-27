@@ -14,6 +14,8 @@ import 'package:zeni/features/budgets/presentation/budget_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
+import 'package:zeni/features/contributions/presentation/contribution_plan_page.dart';
+import 'package:zeni/features/contributions/presentation/contributions_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
 import 'package:zeni/features/notifications/presentation/activity_page.dart';
 import 'package:zeni/features/notifications/presentation/alerts_page.dart';
@@ -391,7 +393,13 @@ class ProvisionRoute extends GoRouteData with $ProvisionRoute {
 
 @TypedGoRoute<SpaceRoute>(
   path: '/space',
-  routes: [TypedGoRoute<BalanceRoute>(path: 'balance')],
+  routes: [
+    TypedGoRoute<BalanceRoute>(path: 'balance'),
+    TypedGoRoute<ContributionsRoute>(
+      path: 'contributions',
+      routes: [TypedGoRoute<ContributionPlanRoute>(path: 'plan')],
+    ),
+  ],
 )
 class SpaceRoute extends GoRouteData with $SpaceRoute {
   const new();
@@ -406,6 +414,22 @@ class BalanceRoute extends GoRouteData with $BalanceRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const BalancePage();
+}
+
+class ContributionsRoute extends GoRouteData with $ContributionsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ContributionsPage();
+}
+
+class ContributionPlanRoute extends GoRouteData with $ContributionPlanRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ContributionPlanPage();
 }
 
 /// A page opened by a link, from a bank or from an invitation: it is already

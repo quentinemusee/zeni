@@ -12,6 +12,7 @@ import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/contributions/presentation/contribution_row.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
@@ -248,6 +249,8 @@ class TransactionSheet extends ConsumerWidget {
                     enabled: !linking,
                     onTap: () => _changeProvision(context, ref, linkedId),
                   ),
+                if (account != null)
+                  ContributionRow(transaction: transaction, account: account),
                 if (account != null)
                   ListTile(
                     leading: _RowIcon(

@@ -17,6 +17,9 @@ enum AlertKind {
 
   /// An expense started to come back every month.
   subscriptions,
+
+  /// What the user pays each month to a joint account did not arrive.
+  contributions,
 }
 
 /// What the user wants to be told.

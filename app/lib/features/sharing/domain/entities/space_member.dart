@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
 
 /// A member of a space.
 @immutable
@@ -11,6 +12,7 @@ final class SpaceMember {
     required this.trustAll,
     required this.joinedAt,
     this.avatarUrl,
+    this.income,
   });
 
   /// The member's user id.
@@ -32,6 +34,21 @@ final class SpaceMember {
   /// When the member joined.
   final DateTime joinedAt;
 
+  /// Their monthly income, `null` unless they show it. The user always sees
+  /// their own.
+  final Money? income;
+
+  /// The same member with another [income].
+  SpaceMember withIncome(Money? income) => SpaceMember(
+    userId: userId,
+    displayName: displayName,
+    avatarUrl: avatarUrl,
+    isOwner: isOwner,
+    trustAll: trustAll,
+    joinedAt: joinedAt,
+    income: income,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is SpaceMember &&
@@ -40,11 +57,19 @@ final class SpaceMember {
       other.avatarUrl == avatarUrl &&
       other.isOwner == isOwner &&
       other.trustAll == trustAll &&
-      other.joinedAt == joinedAt;
+      other.joinedAt == joinedAt &&
+      other.income == income;
 
   @override
-  int get hashCode =>
-      Object.hash(userId, displayName, avatarUrl, isOwner, trustAll, joinedAt);
+  int get hashCode => Object.hash(
+    userId,
+    displayName,
+    avatarUrl,
+    isOwner,
+    trustAll,
+    joinedAt,
+    income,
+  );
 }
 
 /// Whether a change [authorId] makes in a space of [members] waits for

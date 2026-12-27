@@ -7,10 +7,13 @@ import 'package:zeni/core/l10n/l10n.dart';
 /// go back from a button that only turns grey. A second tap sends nothing.
 class SaveButton extends StatefulWidget {
   /// Creates the button.
-  const new({required this.onPressed, super.key});
+  const new({required this.onPressed, this.label, super.key});
 
   /// Saves what the form holds; `null` while something is missing.
   final Future<void> Function()? onPressed;
+
+  /// What the button does, « Save » by default.
+  final String? label;
 
   @override
   State<SaveButton> createState() => _SaveButtonState();
@@ -52,7 +55,7 @@ class _SaveButtonState extends State<SaveButton> {
                 Flexible(child: Text(l10n.saving)),
               ],
             )
-          : Text(l10n.save),
+          : Text(widget.label ?? l10n.save),
     );
   }
 }

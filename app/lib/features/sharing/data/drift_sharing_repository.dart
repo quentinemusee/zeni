@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
@@ -31,6 +32,7 @@ class DriftSharingRepository implements SharingRepository {
     SpaceRequestKind.provision => 'provision',
     SpaceRequestKind.rule => 'rule',
     SpaceRequestKind.expenseSplit => 'expense_split',
+    SpaceRequestKind.contributionPlan => 'contribution_plan',
   };
 
   @override
@@ -49,6 +51,9 @@ class DriftSharingRepository implements SharingRepository {
                   isOwner: row.isOwner,
                   trustAll: row.trustAll,
                   joinedAt: row.joinedAt,
+                  income: row.monthlyIncomeCents == null
+                      ? null
+                      : Money.eur(row.monthlyIncomeCents!),
                 ),
             ],
           );
@@ -59,26 +64,33 @@ class DriftSharingRepository implements SharingRepository {
             ..where((row) => row.spaceId.equals(spaceId))
             ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
           .watch()
-          .map((rows) => [for (final row in rows) _request(row)]);
+          .map((rows) => [for (final row in rows) ?_request(row)]);
 
-  SpaceRequest _request(SpaceRequestRow row) => SpaceRequest(
-    id: row.id,
-    spaceId: row.spaceId,
-    kind: SpaceRequestKind.values.firstWhere(
-      (kind) => kindName(kind) == row.kind,
-    ),
-    payload: jsonDecode(row.payload) as Map<String, Object?>,
-    previous: row.previous == null
+  /// The request of [row], `null` when it is about something that this version
+  /// of the app does not know.
+  SpaceRequest? _request(SpaceRequestRow row) {
+    final kind = SpaceRequestKind.values
+        .where((kind) => kindName(kind) == row.kind)
+        .firstOrNull;
+    return kind == null
         ? null
-        : jsonDecode(row.previous!) as Map<String, Object?>,
-    status: SpaceRequestStatus.values.byName(row.status),
-    createdBy: row.createdBy,
-    decidedBy: row.decidedBy,
-    createdAt: row.createdAt,
-    votes: (jsonDecode(row.votes) as Map<String, Object?>).map(
-      (user, accepted) => MapEntry(user, accepted! as bool),
-    ),
-  );
+        : SpaceRequest(
+            id: row.id,
+            spaceId: row.spaceId,
+            kind: kind,
+            payload: jsonDecode(row.payload) as Map<String, Object?>,
+            previous: row.previous == null
+                ? null
+                : jsonDecode(row.previous!) as Map<String, Object?>,
+            status: SpaceRequestStatus.values.byName(row.status),
+            createdBy: row.createdBy,
+            decidedBy: row.decidedBy,
+            createdAt: row.createdAt,
+            votes: (jsonDecode(row.votes) as Map<String, Object?>).map(
+              (user, accepted) => MapEntry(user, accepted! as bool),
+            ),
+          );
+  }
 
   @override
   Stream<Map<AccountVisibilityKey, AccountVisibility>> watchVisibilities() =>
@@ -134,6 +146,7 @@ class DriftSharingRepository implements SharingRepository {
                     isOwner: dto.role == 'owner',
                     trustAll: dto.trustAll,
                     joinedAt: dto.joinedAt,
+                    monthlyIncomeCents: Value(dto.monthlyIncomeCents),
                   ),
               ])
               ..insertAll(_database.spaceRequestsTable, [

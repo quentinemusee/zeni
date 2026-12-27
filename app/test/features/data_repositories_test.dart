@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/auth/data/drift_profile_repository.dart';
 import 'package:zeni/features/auth/data/profile_dto.dart';
@@ -80,6 +81,28 @@ void main() {
 
       expect((await repository.updateName('u1', 'Léo')).isOk, isTrue);
       expect((await repository.watchProfile('u1').first)?.displayName, 'Léo');
+    });
+
+    test('keeps what the user earns, and takes it back', () async {
+      when(
+        () => remote.fetch('u1'),
+      ).thenAnswer((_) async => const ProfileDto(id: 'u1', displayName: 'Léa'));
+      when(
+        () => remote.updateIncome('u1', any(), isShown: any(named: 'isShown')),
+      ).thenAnswer((_) async {});
+      await repository.refresh('u1');
+
+      const income = Money.eur(240000);
+      await repository.updateIncome('u1', income, isShown: true);
+      verify(() => remote.updateIncome('u1', 240000, isShown: true)).called(1);
+      final profile = (await repository.watchProfile('u1').first)!;
+      expect(profile.income, income);
+      expect(profile.showsIncome, isTrue);
+
+      await repository.updateIncome('u1', null, isShown: false);
+      final after = (await repository.watchProfile('u1').first)!;
+      expect(after.income, isNull);
+      expect(after.showsIncome, isFalse);
     });
 
     test('returns a failure instead of throwing', () async {

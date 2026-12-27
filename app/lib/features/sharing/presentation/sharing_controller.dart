@@ -4,6 +4,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/contributions/data/contributions_data_providers.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
@@ -15,12 +17,20 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 part 'sharing_controller.g.dart';
 
 /// Fetches the requests of the space shown after a change there: it may wait
-/// for the other members. A failure stays silent: the change was sent, and
+/// for the other members. When it does not, the joint account pays for
+/// something else each month. A failure stays silent: the change was sent, and
 /// the next sync tells.
 void refreshRequests(Ref ref) {
   final space = ref.read(currentSpaceProvider).value;
   if (space == null || space.isPersonal) return;
   unawaited(ref.read(sharingRepositoryProvider).refresh(space.id));
+  unawaited(_refreshContributions(ref, space));
+}
+
+Future<void> _refreshContributions(Ref ref, Space space) async {
+  final month = ref.read(currentBudgetMonthProvider);
+  if (month == null) return;
+  await ref.read(contributionsRepositoryProvider).refresh(space.id, month);
 }
 
 /// Changes to shared spaces; the error of the state is a [Failure].
@@ -63,13 +73,15 @@ class SharingController extends _$SharingController {
   }
 
   /// Fetches the members, requests and visibilities of the current shared
-  /// space, the shared expenses and the space's balances.
+  /// space, its contributions, the shared expenses and the space's balances.
   Future<void> refresh() async {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     final expenses = ref.read(sharedExpensesRepositoryProvider);
     if (!space.isPersonal) {
+      final contributions = _refreshContributions(ref, space);
       await ref.read(sharingRepositoryProvider).refresh(space.id);
+      await contributions;
     }
     await expenses.refresh(space.id);
   }

@@ -13,7 +13,6 @@ import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
-import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/close_page.dart';
@@ -23,6 +22,7 @@ import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/month_start.dart';
+import 'package:zeni/features/contributions/presentation/contributions_card.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -33,6 +33,7 @@ import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dar
 import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
+import 'package:zeni/features/sharing/presentation/request_tile.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/sharing/presentation/space_accounts_section.dart';
@@ -119,50 +120,6 @@ class SpacePage extends ConsumerWidget {
       Future<Result<void, Failure>> Function(SharingRepository sharing) action,
     ) async => !ReadOnly.refuses(context) && await controller.change(action);
 
-    Widget requestTile(SpaceRequest request) {
-      final author = names[request.createdBy] ?? l10n.requestFormerMember;
-      final actions = [
-        if (request.awaits(me)) ...[
-          IconButton(
-            tooltip: l10n.requestRefuse,
-            icon: const Icon(Icons.close),
-            onPressed: busy
-                ? null
-                : () => change((s) => s.respond(request.id, accept: false)),
-          ),
-          IconButton(
-            tooltip: l10n.requestAccept,
-            icon: const Icon(Icons.check),
-            onPressed: busy
-                ? null
-                : () => change((s) => s.respond(request.id, accept: true)),
-          ),
-        ],
-        if (request.status == SpaceRequestStatus.pending &&
-            request.createdBy == me)
-          TextButton(
-            onPressed: busy ? null : () => change((s) => s.cancel(request.id)),
-            child: Text(l10n.requestCancel),
-          ),
-        if (request.canRevert)
-          TextButton(
-            onPressed: busy ? null : () => change((s) => s.revert(request.id)),
-            child: Text(l10n.requestUndo),
-          ),
-      ];
-      return ActionTile(
-        title: RequestText(request: request),
-        subtitle: Text(
-          l10n.requestBy(
-            author,
-            requestStatusLabel(l10n, request.status),
-            l10n.formatShortDate(request.createdAt),
-          ),
-        ),
-        trailing: actions.isEmpty ? null : Wrap(spacing: 4, children: actions),
-      );
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: Text(spaceLabel(l10n, space)),
@@ -200,7 +157,8 @@ class SpacePage extends ConsumerWidget {
               Card(
                 child: Column(
                   children: [
-                    for (final request in pending) requestTile(request),
+                    for (final request in pending)
+                      RequestTile(request: request),
                   ],
                 ),
               ),
@@ -241,6 +199,7 @@ class SpacePage extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             _BalanceCard(spaceId: space.id),
+            const ContributionsCard(margin: EdgeInsets.only(top: 12)),
             SpaceAccountsSection(space: space, me: me),
             SectionHeader(title: l10n.spaceRules),
             Card(
@@ -309,7 +268,7 @@ class SpacePage extends ConsumerWidget {
                 children: [
                   if (history.isEmpty)
                     ListTile(title: Text(l10n.spaceHistoryEmpty)),
-                  for (final request in history) requestTile(request),
+                  for (final request in history) RequestTile(request: request),
                 ],
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
+import 'package:zeni/features/contributions/presentation/contributions_controller.dart';
 import 'package:zeni/features/notifications/presentation/notifications_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
@@ -20,6 +21,7 @@ final List<ProviderListenable<AsyncValue<void>>> _controllers = [
   provisionsControllerProvider,
   notificationsControllerProvider,
   sharingControllerProvider,
+  contributionsControllerProvider,
   sharedExpensesControllerProvider,
   settingsControllerProvider,
 ];

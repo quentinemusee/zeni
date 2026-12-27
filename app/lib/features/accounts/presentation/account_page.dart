@@ -16,6 +16,8 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_options.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
+import 'package:zeni/features/contributions/presentation/contributions_card.dart';
+import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_sliver.dart';
@@ -105,6 +107,14 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 SliverToBoxAdapter(
                   child: _Balance(key: ValueKey(_accountId), account: account),
                 ),
+                if (ref
+                    .watch(jointAccountsProvider)
+                    .any((joint) => joint.id == account.id))
+                  const SliverToBoxAdapter(
+                    child: ContributionsCard(
+                      margin: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    ),
+                  ),
                 if (withOperations) ...[
                   SliverToBoxAdapter(
                     child: Padding(

@@ -10,6 +10,8 @@ class ProfilesTable extends Table {
   TextColumn get displayName => text()();
   TextColumn get avatarUrl => text().nullable()();
   TextColumn get locale => text().nullable()();
+  IntColumn get monthlyIncomeCents => integer().nullable()();
+  BoolColumn get incomeVisible => boolean()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

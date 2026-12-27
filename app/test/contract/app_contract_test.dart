@@ -38,7 +38,17 @@ const _embedded = {
 };
 
 String _contract(FakeSupabase server) {
-  // Tables that start empty.
+  // What starts empty: columns, tables, and the only kind of notification
+  // Camille has not received.
+  server.data.profiles.single['monthly_income_cents'] = 240000;
+  server.data.notifications.add({
+    'id': 'notification-contribution',
+    'space_id': DemoHousehold.homeSpace,
+    'kind': 'contribution_missing',
+    'payload': const <String, Object?>{},
+    'created_at': '2026-12-08T04:00:00Z',
+    'read_at': null,
+  });
   server.functions['link_provision']!.run({
     'p_transaction_id': server.data.transactions.first['id'],
     'p_provision_id': server.data.provisions.first['provision_id'],

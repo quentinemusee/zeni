@@ -156,3 +156,22 @@ final class NewSubscription extends NotificationEvent {
   /// The amount of each month, negative.
   final Money amount;
 }
+
+/// What the user pays each month to a joint account did not arrive.
+final class ContributionMissing extends NotificationEvent {
+  /// Creates the event.
+  const new({
+    required this.dueOn,
+    required this.expected,
+    required this.received,
+  });
+
+  /// The day it was expected.
+  final DateTime dueOn;
+
+  /// Their part of the month.
+  final Money expected;
+
+  /// What arrived of it.
+  final Money received;
+}

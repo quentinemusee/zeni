@@ -18,6 +18,7 @@ import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_start.dart';
+import 'package:zeni/features/contributions/presentation/income_sheet.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
 import 'package:zeni/features/settings/presentation/crash_reporting.dart';
@@ -51,9 +52,12 @@ class SettingsPage extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final language =
-        ref.watch(currentProfileProvider).value?.language ?? AppLanguage.system;
+    final profile = ref.watch(currentProfileProvider).value;
+    final language = profile?.language ?? AppLanguage.system;
     final personal = ref.watch(personalSpaceProvider).value;
+    final hasGroup = (ref.watch(spacesProvider).value ?? const []).any(
+      (space) => !space.isPersonal,
+    );
     final version = ref.watch(appVersionProvider).value;
     final crashReports = ref.watch(crashReportingProvider).value;
     final busy = ref.watch(settingsControllerProvider).isLoading;
@@ -91,6 +95,20 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     onTap: () =>
                         unawaited(chooseMonthStart(context, ref, personal)),
+                  ),
+                // It only serves a group.
+                if (profile != null && (hasGroup || profile.income != null))
+                  ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: Text(l10n.incomeLabel),
+                    subtitle: Text(
+                      incomeText(
+                        context,
+                        income: profile.income,
+                        isShown: profile.showsIncome,
+                      ),
+                    ),
+                    onTap: () => unawaited(showIncomeSheet(context)),
                   ),
                 // The server may not have told anything about alerts yet.
                 if (ref.watch(
