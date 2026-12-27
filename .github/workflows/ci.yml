@@ -135,6 +135,15 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # Maven Central refuses a runner that asks for too much.
+      - name: Cache the dependencies of Gradle
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: gradle-
       - run: flutter pub get
       - run: dart run build_runner build
       # Unsigned (debug key) builds: only check that both flavors compile.
