@@ -103,9 +103,18 @@ final class StatementLayout {
   /// each.
   bool get hasTwoAmounts => moneyOut != moneyIn;
 
+  /// What it lacks to read operations: the first of their day, their amount
+  /// and their label that no column tells.
+  ColumnKind? get missing => switch (this) {
+    StatementLayout(day: null) => ColumnKind.day,
+    StatementLayout(moneyOut: null) ||
+    StatementLayout(moneyIn: null) => ColumnKind.amount,
+    StatementLayout(label: null) => ColumnKind.text,
+    _ => null,
+  };
+
   /// Whether it is enough to read operations.
-  bool get isComplete =>
-      day != null && label != null && moneyOut != null && moneyIn != null;
+  bool get isComplete => missing == null;
 
   /// The same layout with other columns.
   StatementLayout copyWith({

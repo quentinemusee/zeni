@@ -251,11 +251,25 @@ void main() {
       );
     });
 
+    test('make sense both ways, or only one', () {
+      bool isDoubtful(List<String> days) => ReadStatement.hasDoubtfulDays(
+        read(
+          [
+            'Date;Label;Amount',
+            for (final day in days) '$day;A;-1,50',
+          ].join('\n'),
+        ),
+      );
+      expect(isDoubtful(['05/06/2026', '07/07/2026']), isTrue);
+      expect(isDoubtful(['05/06/2026', '13/07/2026']), isFalse);
+      expect(isDoubtful(['06/06/2026', '07/07/2026']), isFalse);
+      expect(isDoubtful(['2026-06-05']), isFalse);
+    });
+
     test('are those of the booking when the file has several', () {
       expect(
         read(
-          'Date de valeur;Date opération;Date de comptabilisation;Texte;'
-          'Montant\n'
+          'Date valeur;Date opération;Date comptabilisation;Texte;Montant\n'
           '11/12/2026;12/12/2026;14/12/2026;CARREFOUR;-45,67\n',
         ).lastDay,
         DateTime(2026, 12, 14),
@@ -452,6 +466,7 @@ void main() {
       expect(statement.lines, isEmpty);
       expect(statement.balance, isNull);
       expect(statement.layout.isComplete, isFalse);
+      expect(statement.layout.missing, ColumnKind.amount);
       expect(
         linesOf(
           reader.read(
@@ -467,6 +482,21 @@ void main() {
         ),
         [('CARREFOUR', -4500)],
       );
+    });
+
+    test('lacks the day first, then the amount, then the label', () {
+      ColumnKind? missing({int? day, int? out, int? into, int? label}) =>
+          StatementLayout(
+            day: day,
+            moneyOut: out,
+            moneyIn: into,
+            label: label,
+          ).missing;
+      expect(missing(), ColumnKind.day);
+      expect(missing(day: 0), ColumnKind.amount);
+      expect(missing(day: 0, out: 1), ColumnKind.amount);
+      expect(missing(day: 0, out: 1, into: 2), ColumnKind.text);
+      expect(missing(day: 0, out: 1, into: 2, label: 3), isNull);
     });
   });
 }

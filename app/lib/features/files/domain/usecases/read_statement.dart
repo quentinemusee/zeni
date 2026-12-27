@@ -20,6 +20,9 @@ enum FileProblem {
 
   /// It holds more than what can be imported at once.
   tooLong,
+
+  /// The phone does not give it.
+  unreadable,
 }
 
 /// What came out of a file: a statement or a problem.
@@ -151,6 +154,23 @@ final class ReadStatement {
           : _runningBalance(table, layout, lines) ??
                 (shown == null ? _writtenBalance(table, lines, unnamed) : null),
     );
+  }
+
+  /// Whether the days of [statement] make sense both ways, with the month
+  /// after the day or before it.
+  static bool hasDoubtfulDays(Statement statement) {
+    final Statement(:table, :layout) = statement;
+    final days = [
+      for (final row in table.rows.skip(table.start))
+        ?readDay(cellOf(row, layout.day)),
+    ];
+    return days.any((day) => day.first != day.second) &&
+        days.every(
+          (day) =>
+              !day.isYearFirst &&
+              calendarDay(day) != null &&
+              calendarDay(day, isMonthFirst: true) != null,
+        );
   }
 
   /// The accounts of the file: the one that has the name of the account
