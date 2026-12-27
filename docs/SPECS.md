@@ -449,7 +449,7 @@ L'app s'ouvre sans réseau en affichant les dernières données, existe en fran�
 ### Distribution
 
 - Pendant les tests : Firebase App Distribution (gratuit). Chaque version est envoyée par la CI ; vous recevez un e-mail et l'installez depuis l'app Firebase App Tester.
-- Plus tard : Google Play Console, piste de test interne, puis publication. Les plantages sont suivis par Firebase Crashlytics, sans aucune donnée financière dans les rapports. Le retour du consentement bancaire et les App Links passent par une adresse Firebase Hosting gratuite (.web.app), remplaçable par un domaine propre (VPS prévu en 2027).
+- Plus tard : Google Play Console, piste de test interne, puis publication. Les plantages sont suivis par Firebase Crashlytics, sans aucune donnée financière dans les rapports : le type de l'erreur et sa place dans le code, jamais son texte. L'accord est demandé la première fois qu'il y a un rapport à envoyer, pas avant, et se change dans les paramètres ; d'ici là, rien ne quitte le téléphone. Le retour du consentement bancaire et les App Links passent par une adresse Firebase Hosting gratuite (.web.app), remplaçable par un domaine propre (VPS prévu en 2027).
 - Deux variantes de build (`dev` sur un projet Supabase de test avec la sandbox Enable Banking, `prod` sur le projet réel), installables côte à côte.
 
 ### Qualité du code

@@ -59,8 +59,8 @@ after 90 days.
   writes the last notifications in clear in the preferences of the app and
   leaves them there after a sign-out.
 - Firebase knows nothing of a phone until its user is signed in and lets the
-  notifications show: nothing registers by itself (`auto_init` is off in the
-  manifest). `PhoneAlerts` then registers it, tells the server the address and
+  notifications show, or agrees to send the [crash reports](app.md#crash-reports):
+  nothing registers by itself (`auto_init` is off in the manifest). `PhoneAlerts` then registers it, tells the server the address and
   the language, and undoes both when the user signs out or turns the
   notifications off in Android. What fails without a network is tried again
   when it comes back, at the next sync and at the next launch.
