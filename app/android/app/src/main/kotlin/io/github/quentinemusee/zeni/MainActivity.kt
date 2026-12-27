@@ -35,10 +35,14 @@ class MainActivity : FlutterFragmentActivity() {
         open(intent)
     }
 
-    /** Leads to the notification or to the part of the widget that was touched. */
+    /**
+     * Leads to the notification or to the part of the widget that was touched,
+     * or to the file that another app opens.
+     */
     private fun open(intent: Intent) {
         pushes.open(intent)
         homeWidget.open(intent)
+        documents.open(intent)
     }
 
     /**

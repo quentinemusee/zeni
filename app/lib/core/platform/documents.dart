@@ -4,7 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'documents.g.dart';
 
-/// What comes out of [Documents.pick].
+/// A file the user chose, here or in another app.
 @immutable
 sealed class PickedDocument {
   const new();
@@ -50,22 +50,35 @@ class Documents {
   const new();
 
   static const _channel = MethodChannel('zeni/documents');
+  static const _opened = EventChannel('zeni/documents/opened');
 
   /// Lets the user pick a file; `null` when they change their mind.
   Future<PickedDocument?> pick() async {
     try {
-      final file = await _channel.invokeMapMethod<String, Object?>('pick');
-      if (file == null) return null;
-      return ReadDocument(
-        file['bytes']! as Uint8List,
-        name: file['name'] as String?,
-      );
-    } on PlatformException catch (error) {
-      return UnreadDocument(isTooBig: error.code == 'too_big');
+      final file = await _channel.invokeMapMethod<Object?, Object?>('pick');
+      return file == null ? null : _documentOf(file);
+    } on PlatformException {
+      return const UnreadDocument();
     } on MissingPluginException {
       return const UnreadDocument();
     }
   }
+
+  /// The files that other apps open with Zeni, or share with it; the one that
+  /// opened the app comes first.
+  Stream<PickedDocument> opened() => _opened
+      .receiveBroadcastStream()
+      .cast<Map<Object?, Object?>>()
+      .map(_documentOf);
+
+  static PickedDocument _documentOf(Map<Object?, Object?> file) =>
+      switch (file['bytes']) {
+        final Uint8List bytes => ReadDocument(
+          bytes,
+          name: file['name'] as String?,
+        ),
+        _ => UnreadDocument(isTooBig: file['error'] == 'too_big'),
+      };
 
   /// Lets the user choose where to keep [files], given by name: one as it is,
   /// several in an archive. [name] is the one proposed.

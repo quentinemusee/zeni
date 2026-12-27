@@ -8,6 +8,7 @@ void main() {
   final phone =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const channel = MethodChannel('zeni/documents');
+  const files = EventChannel('zeni/documents/opened');
   const documents = Documents();
   final bytes = Uint8List.fromList([1, 2, 3]);
   MethodCall? asked;
@@ -18,7 +19,11 @@ void main() {
         return run();
       });
 
-  tearDown(() => phone.setMockMethodCallHandler(channel, null));
+  tearDown(() {
+    phone
+      ..setMockMethodCallHandler(channel, null)
+      ..setMockStreamHandler(files, null);
+  });
 
   test('reads the file the user picks', () async {
     answer(() => {'name': 'december.csv', 'bytes': bytes});
@@ -32,13 +37,35 @@ void main() {
   });
 
   test('says why a file cannot be read', () async {
-    for (final (code, isTooBig) in [('too_big', true), ('failed', false)]) {
-      answer(() => throw PlatformException(code: code));
+    for (final (error, isTooBig) in [('too_big', true), ('failed', false)]) {
+      answer(() => {'error': error});
       final picked = await documents.pick();
       expect((picked! as UnreadDocument).isTooBig, isTooBig);
     }
+    // No app shows the files of the phone.
+    answer(() => throw PlatformException(code: 'failed'));
+    expect(await documents.pick(), isA<UnreadDocument>());
     phone.setMockMethodCallHandler(channel, null);
     expect(await documents.pick(), isA<UnreadDocument>());
+  });
+
+  test('brings the files that other apps open with Zeni', () async {
+    late MockStreamHandlerEventSink android;
+    phone.setMockStreamHandler(
+      files,
+      MockStreamHandler.inline(onListen: (_, sink) => android = sink),
+    );
+    final opened = <PickedDocument>[];
+    final listening = documents.opened().listen(opened.add);
+    await pumpEventQueue();
+    android
+      ..success({'name': 'december.csv', 'bytes': bytes})
+      ..success({'error': 'too_big'});
+    await pumpEventQueue();
+    expect((opened.first as ReadDocument).name, 'december.csv');
+    expect((opened.first as ReadDocument).bytes, bytes);
+    expect((opened.last as UnreadDocument).isTooBig, isTrue);
+    await listening.cancel();
   });
 
   test('saves files where the user wants them', () async {

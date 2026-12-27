@@ -248,6 +248,11 @@ class FakeHomeWidget implements HomeWidget {
 /// The files of the phone, and the windows of Android where the user picks one
 /// or chooses where to keep another.
 class FakeDocuments implements Documents {
+  final _files = StreamController<PickedDocument>.broadcast();
+
+  /// The file that opened the app, until someone listens.
+  PickedDocument? _opened;
+
   /// What the user picks, `null` when they change their mind.
   PickedDocument? next;
 
@@ -260,6 +265,23 @@ class FakeDocuments implements Documents {
   /// Has the user pick the file called [name], which holds [text].
   void put(String name, String text) =>
       next = ReadDocument(utf8.encode(text), name: name);
+
+  /// Another app opens with Zeni the file called [name], which holds [text].
+  void open(String name, String text) =>
+      openDocument(ReadDocument(utf8.encode(text), name: name));
+
+  /// Another app opens [file] with Zeni.
+  void openDocument(PickedDocument file) =>
+      _files.hasListener ? _files.add(file) : _opened = file;
+
+  @override
+  Stream<PickedDocument> opened() async* {
+    if (_opened case final file?) {
+      _opened = null;
+      yield file;
+    }
+    yield* _files.stream;
+  }
 
   @override
   Future<PickedDocument?> pick() async => next;

@@ -1,6 +1,7 @@
 package io.github.quentinemusee.zeni
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -9,8 +10,10 @@ import io.flutter.plugin.common.FlutterException
 import io.github.quentinemusee.zeni.widget.Dart
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.ZipInputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -23,15 +26,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.fakes.RoboCursor
 
-/** The files the user picks and saves. */
+/** The files the user picks, saves, or opens with Zeni from another app. */
 @RunWith(RobolectricTestRunner::class)
 class DocumentsTest {
     private val dart = Dart()
+    private lateinit var documents: Documents
     private val activity = Robolectric.buildActivity(ComponentActivity::class.java).run {
         // The bridge registers before the activity starts, as in the app.
-        Documents(get()) { it.run() }.connect(dart)
+        documents = Documents(get()) { it.run() }.apply { connect(dart) }
         setup().get()
     }
+    private val context: Context get() = activity
     private val file = Uri.parse("content://files/december")
     private val resolver = shadowOf(activity.contentResolver)
 
@@ -46,12 +51,15 @@ class DocumentsTest {
         return asked
     }
 
-    private fun codeOf(answer: List<Result<Any?>>) =
-        (answer.single().exceptionOrNull() as FlutterException).code
+    /** What came of the file the user chose. */
+    private fun List<Result<Any?>>.file() = single().getOrThrow() as Map<*, *>
+
+    private fun holds(text: String, at: Uri = file) =
+        resolver.registerInputStream(at, ByteArrayInputStream(text.toByteArray()))
 
     @Test
     fun theAppReadsTheFileThatIsPicked() {
-        resolver.registerInputStream(file, ByteArrayInputStream("Date;Montant".toByteArray()))
+        holds("Date;Montant")
         resolver.setCursor(
             file,
             RoboCursor().apply {
@@ -62,19 +70,17 @@ class DocumentsTest {
         val answer = ask("pick")
         assertTrue(answer.isEmpty())
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, choose(file).action)
-        val read = answer.single().getOrThrow() as Map<*, *>
+        val read = answer.file()
         assertEquals("décembre.csv", read["name"])
         assertEquals("Date;Montant", String(read["bytes"] as ByteArray))
     }
 
     @Test
     fun aFileWithoutANameIsRead() {
-        resolver.registerInputStream(file, ByteArrayInputStream(byteArrayOf(1, 2, 3)))
-        val answer = ask("pick")
-        choose(file)
-        val read = answer.single().getOrThrow() as Map<*, *>
+        holds("abc")
+        val read = ask("pick").also { choose(file) }.file()
         assertNull(read["name"])
-        assertArrayEquals(byteArrayOf(1, 2, 3), read["bytes"] as ByteArray)
+        assertEquals("abc", String(read["bytes"] as ByteArray))
     }
 
     @Test
@@ -90,18 +96,60 @@ class DocumentsTest {
     fun aFileMayBeTooBigOrUnreadable() {
         val limit = Documents.MAX_SIZE
         resolver.registerInputStream(file, ByteArrayInputStream(ByteArray(limit)))
-        val biggest = ask("pick").also { choose(file) }
-        val read = biggest.single().getOrThrow() as Map<*, *>
-        assertEquals(limit, (read["bytes"] as ByteArray).size)
+        val biggest = ask("pick").also { choose(file) }.file()
+        assertEquals(limit, (biggest["bytes"] as ByteArray).size)
 
         resolver.registerInputStream(file, ByteArrayInputStream(ByteArray(limit + 1)))
-        assertEquals("too_big", codeOf(ask("pick").also { choose(file) }))
+        assertEquals(mapOf("error" to "too_big"), ask("pick").also { choose(file) }.file())
 
         val broken = object : InputStream() {
             override fun read(): Int = throw IOException("gone")
         }
         resolver.registerInputStream(file, broken)
-        assertEquals("failed", codeOf(ask("pick").also { choose(file) }))
+        assertEquals(mapOf("error" to "failed"), ask("pick").also { choose(file) }.file())
+    }
+
+    @Test
+    fun aFileMayBeImpossibleToSave() {
+        val full = object : OutputStream() {
+            override fun write(byte: Int) = throw IOException("full")
+        }
+        resolver.registerOutputStream(file, full)
+        val files = mapOf("zeni.csv" to byteArrayOf(1))
+        val answer = ask("save", mapOf("name" to "zeni.csv", "files" to files))
+        choose(file)
+        assertEquals("failed", (answer.single().exceptionOrNull() as FlutterException).code)
+    }
+
+    @Test
+    fun aFileOfAnotherAppWaitsForTheApp() {
+        holds("first")
+        documents.open(Documents.open(context, file))
+        assertTrue(dart.events.isEmpty())
+        dart.call("zeni/documents/opened", "listen")
+        assertEquals("first", String((dart.events.single() as Map<*, *>)["bytes"] as ByteArray))
+
+        // Brought once.
+        dart.call("zeni/documents/opened", "cancel")
+        dart.call("zeni/documents/opened", "listen")
+        assertEquals(1, dart.events.size)
+
+        holds("second")
+        documents.open(Documents.open(context, file))
+        assertEquals("second", String((dart.events.last() as Map<*, *>)["bytes"] as ByteArray))
+    }
+
+    @Test
+    fun anotherAppOnlyBringsItsOwnFiles() {
+        dart.call("zeni/documents/opened", "listen")
+        documents.open(Intent(Intent.ACTION_MAIN))
+        documents.open(Intent(Intent.ACTION_VIEW, file))
+        assertTrue(dart.events.isEmpty())
+
+        // What only Zeni reads stays out of reach.
+        val own = File(context.filesDir, "zeni.csv").apply { writeText("Date;Montant") }
+        documents.open(Documents.open(context, Uri.fromFile(own)))
+        assertEquals(mapOf("error" to "failed"), dart.events.single())
     }
 
     @Test

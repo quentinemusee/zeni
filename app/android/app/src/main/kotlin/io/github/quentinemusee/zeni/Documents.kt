@@ -2,6 +2,9 @@ package io.github.quentinemusee.zeni
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -9,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -20,15 +24,16 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * The files the user picks and saves, for lib/core/platform/documents.dart.
- * Android shows its own list of them: Zeni needs no right on the files of the
- * phone, and only knows the one that is chosen.
+ * The files the user picks, saves, or opens with Zeni from another app, for
+ * lib/core/platform/documents.dart. Android shows its own list of them: Zeni
+ * needs no right on the files of the phone, and only knows the one that is
+ * chosen.
  */
 class Documents(
     private val activity: ComponentActivity,
     // The file may come from the network.
     private val background: Executor = Executors.newSingleThreadExecutor(),
-) {
+) : EventChannel.StreamHandler {
     // Both have to be there before the activity starts.
     private val opening = activity.registerForActivityResult(StartActivityForResult()) {
         finish(it.data?.data.takeIf { _ -> it.resultCode == Activity.RESULT_OK })
@@ -41,6 +46,12 @@ class Documents(
     private class Question(val result: MethodChannel.Result, val use: (Uri) -> Any)
 
     private var question: Question? = null
+
+    /** Where to bring the files of the other apps. */
+    private var files: EventChannel.EventSink? = null
+
+    /** The one that opened the app, until it can be brought. */
+    private var opened: Any? = null
 
     fun connect(messenger: BinaryMessenger) {
         MethodChannel(messenger, "zeni/documents").setMethodCallHandler { call, result ->
@@ -63,6 +74,30 @@ class Documents(
                 else -> result.notImplemented()
             }
         }
+        EventChannel(messenger, "zeni/documents/opened").setStreamHandler(this)
+    }
+
+    /** Brings the file that [intent] comes with, if it does (OpenFileActivity.kt). */
+    fun open(intent: Intent) {
+        if (intent.action != OPEN) return
+        val uri = intent.clipData?.getItemAt(0)?.uri ?: return
+        background.execute {
+            val file = read(uri)
+            activity.runOnUiThread {
+                val files = files
+                if (files == null) opened = file else files.success(file)
+            }
+        }
+    }
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+        files = events
+        opened?.let(events::success)
+        opened = null
+    }
+
+    override fun onCancel(arguments: Any?) {
+        files = null
     }
 
     private fun ask(launcher: ActivityResultLauncher<Intent>, intent: Intent, asked: Question) {
@@ -85,17 +120,20 @@ class Documents(
         background.execute {
             val answer = runCatching { asked.use(uri) }
             activity.runOnUiThread {
-                answer.fold(asked.result::success) {
-                    asked.result.error(if (it is TooBigException) TOO_BIG else FAILED, null, null)
-                }
+                answer.fold(asked.result::success) { asked.result.error(FAILED, null, null) }
             }
         }
     }
 
-    private fun read(uri: Uri): Any = mapOf(
-        "name" to nameOf(uri),
-        "bytes" to activity.contentResolver.openInputStream(uri)!!.use(::readAll),
-    )
+    /** What the file at [uri] holds, or why nobody can tell. */
+    private fun read(uri: Uri): Map<String, Any?> = try {
+        // A path could lead to the files that only Zeni reads.
+        require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+        val bytes = activity.contentResolver.openInputStream(uri)!!.use(::readAll)
+        mapOf("name" to nameOf(uri), "bytes" to bytes)
+    } catch (e: Exception) {
+        mapOf("error" to if (e is TooBigException) TOO_BIG else FAILED)
+    }
 
     private fun nameOf(uri: Uri): String? = activity.contentResolver
         .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -139,5 +177,15 @@ class Documents(
 
         private const val TOO_BIG = "too_big"
         private const val FAILED = "failed"
+        private const val OPEN = "io.github.quentinemusee.zeni.OPEN_FILE"
+
+        /** Opens the app on the file at [uri]. */
+        fun open(context: Context, uri: Uri): Intent =
+            Intent(OPEN, null, context, MainActivity::class.java)
+                // What the app may have opened above its pages goes away.
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // As its data, Flutter would take the file for a page of the app.
+                .apply { clipData = ClipData.newRawUri(null, uri) }
     }
 }

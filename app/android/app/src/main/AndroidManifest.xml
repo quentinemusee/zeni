@@ -50,6 +50,39 @@
                     android:path="${invitePath}"/>
             </intent-filter>
         </activity>
+        <!-- The file of a bank, opened or shared from another app: such a
+             file has many types, and Excel is the one some banks give. -->
+        <activity
+            android:name=".OpenFileActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/x-csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="text/tab-separated-values"/>
+                <data android:mimeType="application/csv"/>
+                <data android:mimeType="application/x-csv"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/x-csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="text/tab-separated-values"/>
+                <data android:mimeType="application/csv"/>
+                <data android:mimeType="application/x-csv"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+            </intent-filter>
+        </activity>
         <!-- The widget of the home screen (HomeWidget.kt). -->
         <receiver
             android:name=".widget.HomeWidgetProvider"
