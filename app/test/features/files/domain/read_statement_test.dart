@@ -254,7 +254,8 @@ void main() {
     test('are those of the booking when the file has several', () {
       expect(
         read(
-          'Date de valeur;Date opération;Date de comptabilisation;Texte;Montant\n'
+          'Date de valeur;Date opération;Date de comptabilisation;Texte;'
+          'Montant\n'
           '11/12/2026;12/12/2026;14/12/2026;CARREFOUR;-45,67\n',
         ).lastDay,
         DateTime(2026, 12, 14),

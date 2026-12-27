@@ -94,6 +94,9 @@ class DemoHousehold {
   /// `transaction_id, space_id, user_id, source`: who sent a transfer to a
   /// joint account.
   final List<Row> contributions = [];
+
+  /// What files brought to the accounts, the last import first.
+  final List<Row> imports = [];
   final List<Row> invitations = [];
   final List<Row> notifications = [];
 

@@ -13,6 +13,7 @@ import 'demo_household.dart';
 import 'fake_postgrest.dart';
 
 part 'fake_contributions.dart';
+part 'fake_imports.dart';
 
 /// Decodes on the spot: a real isolate never answers under fake time.
 class _InlineJson implements YAJsonIsolate {
@@ -126,6 +127,19 @@ class FakeSupabase {
   /// app turns every error into a message, which would hide them.
   final List<String> surprises = [];
 
+  /// What an import has to know to be undone.
+  final Map<
+    Object?,
+    ({
+      String countedUntil,
+      Set<Object?> transactions,
+      Object? balance,
+      Object? expected,
+      Object? balanceAt,
+    })
+  >
+  _importDetails = {};
+
   int _nextId = 0;
 
   String _id(String prefix) => '$prefix-new-${_nextId++}';
@@ -214,6 +228,7 @@ class FakeSupabase {
     'shared_expenses': data.sharedExpenses,
     'settlements': data.settlements,
     'contribution_plans': data.contributionPlans,
+    'account_imports': data.imports,
     'space_requests': data.requests,
     'account_visibilities': data.visibilities,
     'account_sources': data.accountSources,
@@ -607,6 +622,7 @@ class FakeSupabase {
     ..._sharingFunctions,
     ..._expenseFunctions,
     ..._contributionFunctions,
+    ..._importFunctions,
     ..._notificationFunctions,
   };
 

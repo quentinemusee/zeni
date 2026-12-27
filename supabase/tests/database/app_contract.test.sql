@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(112);
+select plan(116);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -166,6 +166,7 @@ select is(pg_temp.table_problem('provision_matches', '{"transaction_id":"string"
 select is(pg_temp.table_problem('shared_expenses', '{"transaction_id":"string","space_id":"string","amount_cents":"number","payer_id":"string","balanced":"boolean"}'), null, 'table shared_expenses');
 select is(pg_temp.table_problem('settlements', '{"id":"string","space_id":"string","from_user":"string","to_user":"string","amount_cents":"number","currency":"string","transaction_id":null,"created_at":"string"}'), null, 'table settlements');
 select is(pg_temp.table_problem('contribution_plans', '{"space_id":"string","valid_from":"string","mode":["equal"],"need_cents":"number","computed_cents":"number","currency":"string","due_day":"number","shares":"object"}'), null, 'table contribution_plans');
+select is(pg_temp.table_problem('account_imports', '{"id":["import"],"account_id":"string","created_at":"string","added_count":"number"}'), null, 'table account_imports');
 select is(pg_temp.table_problem('space_requests', '{"id":"string","space_id":"string","kind":["budget","provision"],"payload":"object","previous":null,"status":["applied","pending"],"created_by":"string","decided_by":"string","created_at":"string"}'), null, 'table space_requests');
 select is(pg_temp.table_problem('account_visibilities', '{"account_id":"string","space_id":"string","level":["balance"]}'), null, 'table account_visibilities');
 select is(pg_temp.table_problem('account_sources', '{"account_id":"string","owner_id":"string"}'), null, 'table account_sources');
@@ -257,6 +258,9 @@ select is(pg_temp.result_problem('contribution_transfers', '{"transaction_id":"s
 select is(pg_temp.function_problem('set_contribution', '{p_transaction_id, p_user_id}', '{}', null), null, 'function set_contribution');
 select is(pg_temp.function_problem('propose_contributions', '{p_space_id, p_mode, p_need_cents, p_due_day}', '{p_shares}', null), null, 'function propose_contributions');
 select is(pg_temp.function_problem('stop_contributions', '{p_space_id}', '{}', null), null, 'function stop_contributions');
+select is(pg_temp.function_problem('preview_import', '{p_account_id, p_lines}', '{}', 'object'), null, 'function preview_import');
+select is(pg_temp.function_problem('import_lines', '{p_import_id, p_account_id, p_lines}', '{p_balance_cents}', 'number'), null, 'function import_lines');
+select is(pg_temp.function_problem('undo_import', '{p_import_id}', '{}', null), null, 'function undo_import');
 select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
 select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');

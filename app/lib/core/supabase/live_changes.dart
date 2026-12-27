@@ -63,6 +63,9 @@ class LiveChanges {
       'contribution_plans',
       'contributions',
     ], event: PostgresChangeEvent.all);
+    follow('imports', const [
+      'account_imports',
+    ], event: PostgresChangeEvent.all);
     return controller.stream;
   }
 }
