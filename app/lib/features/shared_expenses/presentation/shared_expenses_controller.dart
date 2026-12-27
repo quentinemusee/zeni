@@ -1,11 +1,11 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
-import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 
 part 'shared_expenses_controller.g.dart';
 
@@ -55,19 +55,12 @@ class SharedExpensesController extends _$SharedExpensesController {
   Future<bool> _run(
     Future<Result<void, Failure>> Function(SharedExpensesRepository) action,
   ) async {
+    final sync = ref.read(appSyncProvider.notifier);
     state = const AsyncLoading();
     final result = await action(ref.read(sharedExpensesRepositoryProvider));
-    if (result.isOk && ref.mounted) {
-      // The transactions, budgets and balances it changes; the listener
-      // keeps the sharing controller alive meanwhile.
-      final sharing = ref.listen(sharingControllerProvider, (_, _) {});
-      try {
-        await ref.read(sharingControllerProvider.notifier).refreshAll();
-      } finally {
-        sharing.close();
-      }
-    }
-    if (!ref.mounted) return false;
+    // The transactions, budgets and balances it changes.
+    if (result.isOk) await sync.refresh();
+    if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),
       Err(:final failure) => AsyncError(failure, StackTrace.current),
