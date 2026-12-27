@@ -93,7 +93,8 @@ class HomeWidget(
         fun open(context: Context, space: String?, budget: String?): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction("$OPEN/$space/$budget")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // What the app may have opened above its pages goes away.
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(SPACE, space)
                 .putExtra(BUDGET, budget)
             return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
