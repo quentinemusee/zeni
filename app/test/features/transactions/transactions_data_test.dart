@@ -7,6 +7,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/features/transactions/data/drift_transactions_repository.dart';
 import 'package:zeni/features/transactions/data/transactions_dtos.dart';
 import 'package:zeni/features/transactions/data/transactions_remote_data_source.dart';
+import 'package:zeni/features/transactions/domain/entities/category_copy.dart';
 
 class MockTransactionsRemote extends Mock
     implements TransactionsRemoteDataSource;
@@ -189,5 +190,87 @@ void main() {
     final refused = await repository.split('t1', const []);
     expect(refused.failureOrNull, isA<UnexpectedFailure>());
     verifyNever(remote.fetchTransactionVersions);
+  });
+
+  test('who created a category is kept', () async {
+    when(remote.fetchCategories).thenAnswer(
+      (_) async => const [
+        CategoryDto(id: 'c1', spaceId: 'h', position: 0, hidden: false),
+        CategoryDto(
+          id: 'c2',
+          spaceId: 'h',
+          position: 1,
+          hidden: false,
+          name: 'Garden',
+          createdBy: 'u2',
+        ),
+      ],
+    );
+    await repository.refresh();
+    final categories = await repository.watchCategories().first;
+    expect(
+      {for (final category in categories) category.id: category.createdBy},
+      {'c1': null, 'c2': 'u2'},
+    );
+  });
+
+  group('a copy', () {
+    late List<String> done;
+
+    setUp(() {
+      done = [];
+      when(
+        () => remote.createCategory(
+          spaceId: any(named: 'spaceId'),
+          name: any(named: 'name'),
+          parentId: any(named: 'parentId'),
+          icon: any(named: 'icon'),
+          color: any(named: 'color'),
+        ),
+      ).thenAnswer((call) async {
+        final named = call.namedArguments;
+        final path = [?named[#parentId], named[#name]].join('/');
+        done.add('$path in ${named[#spaceId]}, ${named[#icon]}');
+        return path;
+      });
+      when(() => remote.setCategoryHidden(any(), hidden: false)).thenAnswer(
+        (call) async => done.add('show ${call.positionalArguments.single}'),
+      );
+    });
+
+    const garden = (name: 'Garden', icon: 'park', color: null);
+    const tools = (name: 'Tools', icon: 'build', color: null);
+    const plants = (name: 'Plants', icon: 'spa', color: null);
+
+    test('starts with the main category', () async {
+      final result = await repository.copyCategory(
+        const CategoryCopy(
+          spaceId: 'me',
+          main: garden,
+          subcategories: [tools, plants],
+        ),
+      );
+      expect(result.isOk, isTrue);
+      expect(done, [
+        'Garden in me, park',
+        'Garden/Tools in me, build',
+        'Garden/Plants in me, spa',
+      ]);
+      // What was created is read back.
+      verify(remote.fetchCategories).called(1);
+    });
+
+    test('only does what is missing', () async {
+      await repository.copyCategory(
+        const CategoryCopy(
+          spaceId: 'me',
+          main: garden,
+          mainId: 'g',
+          subcategories: [tools],
+          hiddenIds: ['g'],
+        ),
+      );
+      expect(done, ['g/Tools in me, build', 'show g']);
+    });
   });
 }

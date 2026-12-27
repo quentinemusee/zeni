@@ -13,6 +13,7 @@ class DemoHousehold {
     _accounts();
     _categories(meSpace);
     _categories(homeSpace);
+    _categoriesOfAlex();
     _personalHistory();
     _homeHistory();
     _budgets();
@@ -410,6 +411,31 @@ class DemoHousehold {
         'system_kind': system,
         'position': index,
         'hidden': false,
+        'created_by': null,
+      });
+    }
+  }
+
+  /// What Alex added to the categories of « Maison ».
+  void _categoriesOfAlex() {
+    const added = [
+      ('Jardin', null, 'park'),
+      ('Plantes', 'Jardin', 'spa'),
+      ('Outils', 'Jardin', 'handyman'),
+    ];
+    for (final (index, (name, parent, icon)) in added.indexed) {
+      categories.add({
+        'id': category(homeSpace, name),
+        'space_id': homeSpace,
+        'parent_id': parent == null ? null : category(homeSpace, parent),
+        'name_key': null,
+        'name': name,
+        'icon': icon,
+        'color': '#43A047',
+        'system_kind': null,
+        'position': _defaults.length + index,
+        'hidden': false,
+        'created_by': partner,
       });
     }
   }

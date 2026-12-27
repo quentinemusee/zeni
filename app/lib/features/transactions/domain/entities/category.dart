@@ -33,6 +33,7 @@ final class Category {
     this.systemKind,
     this.position = 0,
     this.hidden = false,
+    this.createdBy,
   });
 
   /// The category id.
@@ -65,6 +66,9 @@ final class Category {
   /// Hidden from the pickers.
   final bool hidden;
 
+  /// The user who created it; null for a default one.
+  final String? createdBy;
+
   /// Whether it is one of the fixed categories, which cannot change.
   bool get isSystem => systemKind != null;
 
@@ -86,7 +90,8 @@ final class Category {
       other.color == color &&
       other.systemKind == systemKind &&
       other.position == position &&
-      other.hidden == hidden;
+      other.hidden == hidden &&
+      other.createdBy == createdBy;
 
   @override
   int get hashCode => Object.hash(
@@ -100,6 +105,7 @@ final class Category {
     systemKind,
     position,
     hidden,
+    createdBy,
   );
 
   @override

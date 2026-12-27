@@ -466,6 +466,7 @@ class FakeSupabase {
           'system_kind': null,
           'position': 100 + _nextId,
           'hidden': false,
+          'created_by': DemoHousehold.me,
         });
         return id;
       },

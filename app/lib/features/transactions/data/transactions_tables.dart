@@ -68,6 +68,7 @@ class CategoriesTable extends Table {
   TextColumn get systemKind => textEnum<CategorySystemKind>().nullable()();
   IntColumn get position => integer()();
   BoolColumn get hidden => boolean()();
+  TextColumn get createdBy => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

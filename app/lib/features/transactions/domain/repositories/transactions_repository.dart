@@ -3,6 +3,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/categorization_rule.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
+import 'package:zeni/features/transactions/domain/entities/category_copy.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 
 /// Transactions, their categories and the categorization rules.
@@ -51,6 +52,9 @@ abstract interface class TransactionsRepository {
     String? icon,
     String? color,
   });
+
+  /// Adds to a space what it lacks to have a category of another one.
+  Future<Result<void, Failure>> copyCategory(CategoryCopy copy);
 
   /// Renames a category (`null` restores the default name) and changes its
   /// icon and color.
