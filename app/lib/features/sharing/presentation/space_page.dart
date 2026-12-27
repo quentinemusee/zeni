@@ -4,19 +4,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -24,6 +29,7 @@ import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
@@ -38,7 +44,7 @@ import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 /// when it does.
 void notifyAgreement(BuildContext context, WidgetRef ref) {
   final space = ref.read(currentSpaceProvider).value;
-  final me = ref.read(authUserIdProvider).value;
+  final me = ref.read(authUserIdProvider);
   if (space == null || space.isPersonal || me == null) return;
   final members = ref.read(spaceMembersProvider(space.id)).value ?? const [];
   if (changeNeedsAgreement(members, me)) {
@@ -82,7 +88,7 @@ class SpacePage extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final space = ref.watch(currentSpaceProvider).value;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     if (space != null && space.isPersonal) return const NoGroupPage();
     if (space == null || me == null) {
       return Scaffold(
@@ -109,6 +115,10 @@ class SpacePage extends ConsumerWidget {
       (r) => r.kind == SpaceRequestKind.combinedView,
     );
 
+    Future<bool> change(
+      Future<Result<void, Failure>> Function(SharingRepository sharing) action,
+    ) async => !ReadOnly.refuses(context) && await controller.change(action);
+
     Widget requestTile(SpaceRequest request) {
       final author = names[request.createdBy] ?? l10n.requestFormerMember;
       final actions = [
@@ -118,33 +128,25 @@ class SpacePage extends ConsumerWidget {
             icon: const Icon(Icons.close),
             onPressed: busy
                 ? null
-                : () => controller.change(
-                    (s) => s.respond(request.id, accept: false),
-                  ),
+                : () => change((s) => s.respond(request.id, accept: false)),
           ),
           IconButton(
             tooltip: l10n.requestAccept,
             icon: const Icon(Icons.check),
             onPressed: busy
                 ? null
-                : () => controller.change(
-                    (s) => s.respond(request.id, accept: true),
-                  ),
+                : () => change((s) => s.respond(request.id, accept: true)),
           ),
         ],
         if (request.status == SpaceRequestStatus.pending &&
             request.createdBy == me)
           TextButton(
-            onPressed: busy
-                ? null
-                : () => controller.change((s) => s.cancel(request.id)),
+            onPressed: busy ? null : () => change((s) => s.cancel(request.id)),
             child: Text(l10n.requestCancel),
           ),
         if (request.canRevert)
           TextButton(
-            onPressed: busy
-                ? null
-                : () => controller.change((s) => s.revert(request.id)),
+            onPressed: busy ? null : () => change((s) => s.revert(request.id)),
             child: Text(l10n.requestUndo),
           ),
       ];
@@ -191,7 +193,12 @@ class SpacePage extends ConsumerWidget {
         onRefresh: controller.refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            32,
+          ).aboveNavigationBar(context),
           children: [
             // What waits for an answer comes first.
             if (pending.isNotEmpty) ...[
@@ -251,7 +258,7 @@ class SpacePage extends ConsumerWidget {
                     value: mine?.trustAll ?? false,
                     onChanged: busy || mine == null
                         ? null
-                        : (trust) => controller.change(
+                        : (trust) => change(
                             (s) => s.setTrustAll(space.id, trust: trust),
                           ),
                   ),
@@ -266,7 +273,7 @@ class SpacePage extends ConsumerWidget {
                     onChanged: busy
                         ? null
                         : (enabled) async {
-                            final done = await controller.change(
+                            final done = await change(
                               (s) =>
                                   s.setCombinedView(space.id, enabled: enabled),
                             );
@@ -282,6 +289,14 @@ class SpacePage extends ConsumerWidget {
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                     onTap: busy ? null : () => _pickMode(context, ref, space),
+                  ),
+                  ListTile(
+                    title: Text(l10n.settingsMonthStart),
+                    subtitle: Text(
+                      l10n.settingsMonthStartDay(space.budgetMonthStartDay),
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => chooseMonthStart(context, ref, space),
                   ),
                   ListTile(
                     title: Text(l10n.spaceExpenseSplit),
@@ -339,29 +354,14 @@ class SpacePage extends ConsumerWidget {
     Space space,
   ) async {
     final l10n = context.l10n;
-    final mode = await showDialog<SharedExpenseMode>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.spaceExpenseMode),
-        children: [
-          RadioGroup<SharedExpenseMode>(
-            groupValue: space.sharedExpenseMode,
-            onChanged: (mode) => Navigator.of(dialogContext).pop(mode),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final mode in SharedExpenseMode.values)
-                  RadioListTile<SharedExpenseMode>(
-                    value: mode,
-                    title: Text(expenseModeLabel(l10n, mode)),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final mode = await chooseOne(
+      context,
+      title: l10n.spaceExpenseMode,
+      options: SharedExpenseMode.values,
+      current: space.sharedExpenseMode,
+      label: (mode) => expenseModeLabel(l10n, mode),
     );
-    if (mode == null || mode == space.sharedExpenseMode) return;
+    if (mode == null) return;
     final done = await ref
         .read(sharingControllerProvider.notifier)
         .change((s) => s.setExpenseMode(space.id, mode));
@@ -375,6 +375,7 @@ class SpacePage extends ConsumerWidget {
     List<SpaceMember> members,
     String me,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final picked = await showDialog<({Map<String, int>? split})>(
       context: context,
       builder: (_) =>
@@ -389,6 +390,7 @@ class SpacePage extends ConsumerWidget {
   }
 
   Future<void> _invite(BuildContext context, WidgetRef ref, Space space) async {
+    if (ReadOnly.refuses(context)) return;
     final result = await ref
         .read(sharingRepositoryProvider)
         .createInvitation(space.id);
@@ -415,7 +417,7 @@ class _BalanceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final debts = ref.watch(settlePlanProvider(spaceId)).value ?? const [];
     final mine = debts.where((d) => d.fromUser == me || d.toUser == me);
     return Card(
@@ -539,16 +541,16 @@ class _SplitDialogState extends State<_SplitDialog> {
   }
 }
 
-class _InviteSheet extends StatefulWidget {
+class _InviteSheet extends ConsumerStatefulWidget {
   const new({required this.link});
 
   final String link;
 
   @override
-  State<_InviteSheet> createState() => _InviteSheetState();
+  ConsumerState<_InviteSheet> createState() => _InviteSheetState();
 }
 
-class _InviteSheetState extends State<_InviteSheet> {
+class _InviteSheetState extends ConsumerState<_InviteSheet> {
   bool _copied = false;
 
   @override
@@ -588,9 +590,8 @@ class _InviteSheetState extends State<_InviteSheet> {
                 FilledButton.icon(
                   icon: const Icon(Icons.share),
                   label: Text(l10n.spaceInviteShare),
-                  onPressed: () => unawaited(
-                    SharePlus.instance.share(ShareParams(text: link)),
-                  ),
+                  onPressed: () =>
+                      unawaited(ref.read(externalLinksProvider).share(link)),
                 ),
               ],
             ),

@@ -5,11 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expense_section.dart';
@@ -69,7 +70,12 @@ class BalancePage extends ConsumerWidget {
         onRefresh: ref.read(sharingControllerProvider.notifier).refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            32,
+          ).aboveNavigationBar(context),
           children: [
             _DebtsCard(debts: debts),
             // With two members, the debt already says it all.
@@ -205,7 +211,7 @@ class _ExpenseTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final spaceId = transaction.sharedSpaceId!;
     final expense = ref.watch(
       sharedExpensesByIdProvider.select((byId) => byId[transaction.id]),

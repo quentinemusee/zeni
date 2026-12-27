@@ -9,6 +9,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/closes_when_gone.dart';
 import 'package:zeni/core/ui/month_bars.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
@@ -16,6 +17,7 @@ import 'package:zeni/features/budgets/presentation/budget_spending.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/notifications/presentation/budget_alerts.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/spending_providers.dart';
@@ -39,11 +41,10 @@ class BudgetDetailPage extends ConsumerWidget {
         .where((budget) => budget.budgetId == budgetId)
         .firstOrNull;
     // A budget that ended is still part of the months before.
-    final exists = ref
-        .watch(currentBudgetOverviewProvider)
-        .value
-        ?.budgets
-        .any((budget) => budget.budgetId == budgetId);
+    final current = ref.watch(currentBudgetOverviewProvider).value;
+    final ongoing = current?.budgets
+        .where((budget) => budget.budgetId == budgetId)
+        .firstOrNull;
     // The name stays while another month loads.
     final subject = ref.watch(subjectOfBudgetProvider(budgetId));
     final categoryId = subject?.categoryId;
@@ -61,7 +62,7 @@ class BudgetDetailPage extends ConsumerWidget {
         : progress.spent.cents - shown.cents;
 
     return ClosesWhenGone(
-      exists: exists,
+      exists: current == null ? null : ongoing != null,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -72,12 +73,12 @@ class BudgetDetailPage extends ConsumerWidget {
                 : categoryName(l10n, category),
           ),
           actions: [
-            if (exists ?? false)
+            if (ongoing != null)
               IconButton(
                 tooltip: l10n.budgetEdit,
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () =>
-                    unawaited(BudgetRoute(id: budgetId).push<void>(context)),
+                    unawaited(openForm(context, BudgetRoute(id: budgetId))),
               ),
           ],
         ),
@@ -109,6 +110,14 @@ class BudgetDetailPage extends ConsumerWidget {
                             ),
                           ),
                   ),
+                  if (current != null && ongoing != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: BudgetAlertsTile(
+                        progress: ongoing,
+                        spaceId: current.spaceId,
+                      ),
+                    ),
                   if (months.length > 1) ...[
                     SectionHeader(
                       title: l10n.budgetLastMonths,
@@ -175,7 +184,10 @@ class BudgetDetailPage extends ConsumerWidget {
                   );
                 },
               ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 32)
+                    .aboveNavigationBar(context),
+              ),
             ],
           ),
         ),

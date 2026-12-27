@@ -4,6 +4,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
@@ -14,6 +15,7 @@ import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 
 /// Asks how to add an account, and starts it.
 Future<void> addAccount(BuildContext context) async {
+  if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
   final bank = await showSheet<bool>(
     context,
@@ -38,8 +40,8 @@ Future<void> addAccount(BuildContext context) async {
   );
   if (bank == null || !context.mounted) return;
   await (bank
-      ? const InstitutionsRoute().push<void>(context)
-      : const ManualAccountRoute().push<void>(context));
+      ? openForm(context, const InstitutionsRoute())
+      : openForm(context, const ManualAccountRoute()));
 }
 
 /// Shows what can be done with [account].
@@ -48,6 +50,7 @@ Future<void> showAccountOptions(
   WidgetRef ref,
   Account account,
 ) async {
+  if (ReadOnly.refuses(context)) return;
   final action = await showSheet<PageAction>(
     context,
     builder: (_) => _AccountOptions(account: account),
@@ -147,7 +150,7 @@ class _AccountOptions extends ConsumerWidget {
             title: Text(l10n.accountEdit),
             onTap: () => run(
               (context, _) =>
-                  ManualAccountRoute(id: account.id).push<void>(context),
+                  openForm(context, ManualAccountRoute(id: account.id)),
             ),
           ),
         AccountSharingTiles(account: account, run: run),

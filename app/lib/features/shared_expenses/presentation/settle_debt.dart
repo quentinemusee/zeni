@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expense_section.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
@@ -13,7 +13,7 @@ import 'package:zeni/features/shared_expenses/presentation/shared_expenses_contr
 /// Which member of a payment the user is, as the texts about it expect:
 /// `from`, `to` or `other`. For the `build` of a widget.
 String paymentSide(WidgetRef ref, {required String from, String? to}) {
-  final me = ref.watch(authUserIdProvider).value;
+  final me = ref.watch(authUserIdProvider);
   if (me == null) return 'other';
   if (me == from) return 'from';
   return me == to ? 'to' : 'other';

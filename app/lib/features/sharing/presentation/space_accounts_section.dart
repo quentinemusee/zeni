@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -166,6 +167,7 @@ class SpaceAccountsSection extends ConsumerWidget {
     Account account,
     List<Account> candidates,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final controller = ref.read(sharingControllerProvider.notifier);
     if (account.isManual) {
       await controller.moveAccount(account.id, space.id);
@@ -225,6 +227,7 @@ class SpaceAccountsSection extends ConsumerWidget {
     Account account,
     Space personal,
   ) async {
+    if (ReadOnly.refuses(context)) return;
     final controller = ref.read(sharingControllerProvider.notifier);
     if (account.isManual) {
       await controller.moveAccount(account.id, personal.id);

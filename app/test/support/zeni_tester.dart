@@ -1,27 +1,25 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/app/app.dart';
-import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/app/lock/app_lock.dart';
+import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/app_version.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
-import 'package:zeni/core/result/failure.dart';
-import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
-import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
-import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
-import 'demo_household.dart';
 import 'fake_platform.dart';
 import 'fake_supabase.dart';
 
@@ -38,37 +36,6 @@ enum Phone {
   final Size size;
 }
 
-/// Signs Camille in without Google.
-class FakeAuth implements AuthRepository {
-  new(this._database, {required bool signedIn})
-    : currentUserId = signedIn ? DemoHousehold.me : null;
-
-  final AppDatabase _database;
-  final _changes = StreamController<String?>.broadcast();
-
-  @override
-  String? currentUserId;
-
-  @override
-  Stream<String?> watchUserId() async* {
-    yield currentUserId;
-    yield* _changes.stream;
-  }
-
-  @override
-  Future<Result<void, Failure>> signInWithGoogle() async {
-    _changes.add(currentUserId = DemoHousehold.me);
-    return const Ok(null);
-  }
-
-  @override
-  Future<Result<void, Failure>> signOut() async {
-    await _database.clearAll();
-    _changes.add(currentUserId = null);
-    return const Ok(null);
-  }
-}
-
 /// What shows [text]: the whole text of a widget when it is a [String],
 /// else a part of it.
 Finder showing(Pattern text) =>
@@ -76,79 +43,101 @@ Finder showing(Pattern text) =>
 
 /// The whole app running against a [FakeSupabase].
 class ZeniTester {
-  new _(this.tester, this.server, this.auth, DateTime now) : _now = now;
+  new _(this.tester, this.server, this.pushes, DateTime now) : _now = now;
 
   final WidgetTester tester;
   final FakeSupabase server;
-  final FakeAuth auth;
   final realtime = FakeRealtime();
   final links = FakeLinks();
+  final network = FakeNetwork();
+  final deviceAuth = FakeDeviceAuth();
+  final FakePushes pushes;
+  final _cache = MemoryCache();
+  final _spaces = MemorySpaceStore();
+  final _flags = MemoryFlags();
+  late ProviderContainer _container;
 
   /// The time the phone shows.
   DateTime get now => _now;
   DateTime _now;
 
-  /// Starts the app and waits for its first sync.
+  /// Starts the app and waits for its first sync; [locks] when its lock was
+  /// turned on before, [pushes] for a phone with other notifications,
+  /// [navigationBar] for the height of the one at the bottom of the phone.
   static Future<ZeniTester> start(
     WidgetTester tester, {
     FakeSupabase? server,
     bool signedIn = true,
+    bool locks = false,
+    FakePushes? pushes,
     Phone phone = Phone.pixel,
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    double navigationBar = 24,
   }) async {
     final fake = server ?? FakeSupabase();
-    final database = AppDatabase(
-      DatabaseConnection(
-        NativeDatabase.memory(),
-        closeStreamsSynchronously: true,
-      ),
-    );
+    if (signedIn) {
+      await fake.client.auth.setInitialSession(FakeSupabase.session());
+    }
     WebViewPlatform.instance = FakeWebViews();
+    final bars = FakeViewPadding(top: 56, bottom: navigationBar * 2);
     tester.view
       ..devicePixelRatio = 2
       ..physicalSize = phone.size * 2
-      ..padding = const FakeViewPadding(top: 56, bottom: 48)
-      ..viewPadding = const FakeViewPadding(top: 56, bottom: 48);
+      ..padding = bars
+      ..viewPadding = bars;
     tester.platformDispatcher
       ..localesTestValue = [locale]
       ..platformBrightnessTestValue = brightness
       ..textScaleFactorTestValue = textScale;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     final zeni = ZeniTester._(
       tester,
       fake,
-      FakeAuth(database, signedIn: signedIn),
+      pushes ?? FakePushes(),
       fake.data.today.add(const Duration(hours: 10)),
     );
-    final container = ProviderContainer(
+    zeni._flags.values[AppLock.flag] = locks;
+    await zeni._open();
+    addTearDown(() async {
+      await zeni._close();
+      expect(fake.surprises, isEmpty);
+    });
+    return zeni;
+  }
+
+  Future<void> _open() async {
+    _container = ProviderContainer(
       overrides: [
-        supabaseClientProvider.overrideWithValue(fake.client),
-        appDatabaseProvider.overrideWithValue(database),
-        authRepositoryProvider.overrideWithValue(zeni.auth),
-        clockProvider.overrideWith((ref) => zeni.now),
-        sharingRealtimeProvider.overrideWithValue(zeni.realtime),
-        selectedSpaceStoreProvider.overrideWithValue(MemorySpaceStore()),
-        localFlagsProvider.overrideWithValue(MemoryFlags()),
-        externalLinksProvider.overrideWithValue(zeni.links),
+        supabaseClientProvider.overrideWithValue(server.client),
+        cacheFileProvider.overrideWithValue(_cache),
+        googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
+        clockProvider.overrideWith((ref) => now),
+        liveChangesProvider.overrideWithValue(realtime),
+        selectedSpaceStoreProvider.overrideWithValue(_spaces),
+        localFlagsProvider.overrideWithValue(_flags),
+        externalLinksProvider.overrideWithValue(links),
+        networkProvider.overrideWithValue(network),
+        deviceAuthProvider.overrideWithValue(deviceAuth),
+        pushesProvider.overrideWithValue(pushes),
+        appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
       ],
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ZeniApp()),
+      UncontrolledProviderScope(container: _container, child: const ZeniApp()),
     );
-    addTearDown(() async {
-      // Unmount first: the screens' streams close before the database does.
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await tester.pump(const Duration(seconds: 2));
-      await database.close();
-      expect(fake.surprises, isEmpty);
-    });
-    await zeni.settle();
-    return zeni;
+    await settle();
+  }
+
+  Future<void> _close() async {
+    // Unmount first: the screens' streams close before the database does.
+    await tester.pumpWidget(const SizedBox());
+    _container.dispose();
+    await tester.pump(const Duration(seconds: 2));
   }
 
   /// Waits until nothing moves and nothing is on its way any more.
@@ -299,6 +288,28 @@ class ZeniTester {
       AppLifecycleState.resumed,
     ];
     back.forEach(tester.binding.handleAppLifecycleStateChanged);
+    await settle();
+  }
+
+  /// Closes the app and opens it again [after] some time, on the same phone;
+  /// [locks] turns the lock of the app on or off meanwhile.
+  Future<void> relaunch({Duration after = Duration.zero, bool? locks}) async {
+    await _close();
+    _now = _now.add(after);
+    if (locks != null) _flags.values[AppLock.flag] = locks;
+    await _open();
+  }
+
+  /// Leaves the network: the phone knows it, and the server is out of reach.
+  Future<void> loseNetwork() => _connect(connected: false);
+
+  /// Joins a network again.
+  Future<void> findNetwork() => _connect(connected: true);
+
+  Future<void> _connect({required bool connected}) async {
+    server.offline = !connected;
+    pushes.isReachable = connected;
+    network.change(connected: connected);
     await settle();
   }
 

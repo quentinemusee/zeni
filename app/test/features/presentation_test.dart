@@ -30,7 +30,7 @@ void main() {
     profile = MockProfileRepository();
     spaces = MockSpacesRepository();
     when(() => auth.currentUserId).thenReturn('u1');
-    when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
+    when(auth.watchSessionLost).thenAnswer((_) => Stream.value(false));
     when(() => profile.watchProfile('u1')).thenAnswer(
       (_) => Stream.value(
         const UserProfile(
@@ -68,7 +68,6 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(auth.signInWithGoogle).called(1);
-      verify(() => profile.refresh('u1')).called(1);
     });
 
     testWidgets('shows a translated error', (tester) async {
@@ -88,12 +87,21 @@ void main() {
   });
 
   group('SettingsPage', () {
+    Future<void> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(const SettingsPage(), overrides: overrides());
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('changes the language', (tester) async {
       when(() => profile.updateLanguage(any(), any()))
           .thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const SettingsPage(), overrides: overrides());
-      await tester.pumpAndSettle();
+      await open(tester);
 
+      expect(find.text('Français'), findsOneWidget);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
 
@@ -102,8 +110,7 @@ void main() {
 
     testWidgets('signs out', (tester) async {
       when(auth.signOut).thenAnswer((_) async => const Ok(null));
-      await tester.pumpApp(const SettingsPage(), overrides: overrides());
-      await tester.pumpAndSettle();
+      await open(tester);
 
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();

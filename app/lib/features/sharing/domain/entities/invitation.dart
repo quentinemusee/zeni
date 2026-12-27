@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/config/app_config.dart';
 
 /// What an invitation leads to.
 @immutable
@@ -28,15 +29,12 @@ final class InvitationPreview {
   final bool isMember;
 }
 
-/// The address of the invitation pages and App Links.
-const invitationHost = 'zeni-83bc3.web.app';
-
 /// The path of the invitation App Link of a flavor.
 String invitationPath({required bool dev}) => dev ? '/dev/invite' : '/invite';
 
 /// The link that invites with [token].
 Uri invitationLink(String token, {required bool dev}) =>
-    Uri.https(invitationHost, invitationPath(dev: dev), {'t': token});
+    Uri.https(AppConfig.website, invitationPath(dev: dev), {'t': token});
 
 /// The token of an invitation link, or of the bare token, in [text]; null
 /// when there is none.

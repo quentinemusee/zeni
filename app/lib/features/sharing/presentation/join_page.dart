@@ -5,6 +5,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
@@ -91,6 +92,7 @@ class JoinPage extends ConsumerWidget {
                             const HomeRoute().go(context);
                             return;
                           }
+                          if (ReadOnly.refuses(context)) return;
                           final joined = await ref
                               .read(sharingControllerProvider.notifier)
                               .join(token!);

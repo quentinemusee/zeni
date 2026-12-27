@@ -120,7 +120,7 @@ Deno.test("a push carries its text, its data and the channel of the app", async 
     authorization: "Bearer access-1",
     body: {
       message: {
-        token: "phone-token",
+        fid: "phone-token",
         notification: { title: "Title", body: "Body" },
         data: { notification_id: "n1", kind: "budget_threshold", space_id: "space-1" },
         android: {
@@ -202,12 +202,13 @@ Deno.test("a phone FCM no longer knows is gone", async () => {
         "INVALID_ARGUMENT",
         "The registration token is not a valid FCM registration token",
       ),
+      fcmError(400, "INVALID_ARGUMENT", "Invalid Firebase Installation ID"),
       fcmError(400, "INVALID_ARGUMENT", "Request contains an invalid argument.", [
-        "message.token",
+        "message.fid",
       ]),
     ],
   });
-  for (let i = 0; i < 3; i++) assertEquals(await sender.send(MESSAGE), "gone");
+  for (let i = 0; i < 4; i++) assertEquals(await sender.send(MESSAGE), "gone");
 });
 
 Deno.test("any other error keeps the phone and names no one", async () => {

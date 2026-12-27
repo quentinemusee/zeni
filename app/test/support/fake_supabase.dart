@@ -36,6 +36,9 @@ class _FakeHttp extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final body = await request.finalize().bytesToString();
     final response = await _server._answer(request, body);
+    if (_server.lostAnswers.contains(request.url.pathSegments.last)) {
+      throw http.ClientException('Connection lost', request.url);
+    }
     return http.StreamedResponse(
       Stream.value(response.bodyBytes),
       response.statusCode,
@@ -95,6 +98,18 @@ class FakeSupabase {
   /// Errors thrown instead of answering, by function or table name.
   final Map<String, FakePostgrestError> failures = {};
 
+  /// The functions whose work is done, but whose answer never comes.
+  final Set<String> lostAnswers = {};
+
+  /// The tables of a later version of the server, that this one lacks.
+  final Set<String> missing = {};
+
+  /// The phones it sends the notifications to, with the language of each.
+  final Map<String, String> phones = {};
+
+  /// Whether the server still knows the session of the phone.
+  bool knowsSession = true;
+
   /// What a sync with any bank ends with: `ok`, `expired`, `rate_limited`
   /// or `failed`.
   String bankOutcome = 'ok';
@@ -126,10 +141,18 @@ class FakeSupabase {
     final [area, _, ...path] = request.url.pathSegments;
     final name = path.last;
     calls.add(name);
+    if (missing.contains(name)) {
+      return jsonResponse(
+        const FakePostgrestError('PGRST205', 'no such table').toJson(),
+        request: request,
+        status: 404,
+      );
+    }
     try {
       if (failures[name] case final failure?) throw failure;
       final json =
           (body.isEmpty ? null : jsonDecode(body)) ?? const <String, Object?>{};
+      if (area == 'auth') return _auth(name, request);
       if (area == 'functions') {
         return jsonResponse(_edge(name, json as Row), request: request);
       }
@@ -188,14 +211,74 @@ class FakeSupabase {
     'space_requests': data.requests,
     'account_visibilities': data.visibilities,
     'account_sources': data.accountSources,
+    'notifications': data.notifications,
+    'notification_settings': data.notificationSettings,
+    'alert_thresholds': data.alertThresholds,
+    'space_alert_mutes': data.mutedSpaces,
   };
 
   Map<String, List<Row>> get tables => {..._fixed, 'v_net_worth': _netWorth()};
 
   void _patch(String table, Map<String, String> filters, Row changes) {
-    final rows = tables[table] ?? _unknown(table);
-    for (final match in queryRows(rows, filters)) {
-      rows.firstWhere((row) => row['id'] == match['id']).addAll(changes);
+    // Without a projection, these are the rows of the table themselves.
+    for (final row in queryRows(tables[table] ?? _unknown(table), filters)) {
+      for (final column in changes.keys) {
+        if (!row.containsKey(column)) {
+          throw FakePostgrestError('42703', 'column $column does not exist');
+        }
+      }
+      row.addAll(changes);
+    }
+  }
+
+  // -- Auth ----------------------------------------------------------------
+
+  /// A session of Camille, as the phone keeps it.
+  static String session({bool expired = false}) {
+    String encode(Object value) =>
+        base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+    final end = DateTime.utc(expired ? 2020 : 2100);
+    final claims = {
+      'sub': DemoHousehold.me,
+      'exp': end.millisecondsSinceEpoch ~/ 1000,
+    };
+    return jsonEncode({
+      'access_token': '${encode({'alg': 'none'})}.${encode(claims)}.signature',
+      'token_type': 'bearer',
+      'refresh_token': 'refresh-token',
+      'user': {
+        'id': DemoHousehold.me,
+        'aud': 'authenticated',
+        'email': 'camille@example.org',
+      },
+    });
+  }
+
+  http.Response _auth(String name, http.BaseRequest request) {
+    switch ((name, request.url.queryParameters['grant_type'])) {
+      case ('token', 'id_token'):
+        knowsSession = true;
+        if (data.profiles.isEmpty) data.welcomeCamille();
+        return jsonResponse(jsonDecode(session()), request: request);
+      case ('token', 'refresh_token') when knowsSession:
+        return jsonResponse(jsonDecode(session()), request: request);
+      case ('token', 'refresh_token'):
+        return jsonResponse(
+          {'error_code': 'refresh_token_not_found', 'msg': 'Not found'},
+          request: request,
+          status: 400,
+        );
+      case ('logout', _) when knowsSession:
+        knowsSession = false;
+        return http.Response('', 204, request: request);
+      case ('logout', _):
+        return jsonResponse(
+          {'error_code': 'user_not_found', 'msg': 'Not found'},
+          request: request,
+          status: 403,
+        );
+      default:
+        return _unknown(name);
     }
   }
 
@@ -247,7 +330,25 @@ class FakeSupabase {
         data.transactions.removeWhere(
           (row) => gone.contains(row['account_id']),
         );
+        _forget((row, payload) => payload['connection_id'] == id);
+        _forget(
+          (row, payload) =>
+              payload['transaction_id'] != null &&
+              data.transactions.every(
+                (transaction) => transaction['id'] != payload['transaction_id'],
+              ),
+        );
         return {'ok': true};
+      case 'delete-account':
+        if (!knowsSession) {
+          throw const FakePostgrestError('unauthorized', '', status: 401);
+        }
+        if (body['confirm'] != true) {
+          throw const FakePostgrestError('invalid_request', '');
+        }
+        data.forgetCamille();
+        knowsSession = false;
+        return {'deleted': true};
       default:
         return _unknown(name);
     }
@@ -263,6 +364,10 @@ class FakeSupabase {
       data.connections.firstWhere(
         (row) => row['id'] == renewed,
       )['consent_expires_at'] = expiresAt;
+      _forget(
+        (row, payload) =>
+            row['read_at'] == null && payload['connection_id'] == renewed,
+      );
       return;
     }
     final id = _id('connection');
@@ -494,6 +599,7 @@ class FakeSupabase {
     ..._provisionFunctions,
     ..._sharingFunctions,
     ..._expenseFunctions,
+    ..._notificationFunctions,
   };
 
   Row _transaction(Object? id) => data.transactions.firstWhere(
@@ -833,7 +939,11 @@ class FakeSupabase {
   void _deleteBudget(Row? budget) {
     if (budget == null) return;
     _changeFromNow(budget, {'amount_cents': null, 'rollover': false});
-    if (_versions(budget).length == 1) data.budgets.remove(budget);
+    if (_versions(budget).length > 1) return;
+    final id = budget['budget_id'];
+    data.budgets.remove(budget);
+    data.alertThresholds.removeWhere((row) => row['budget_id'] == id);
+    _forget((row, payload) => payload['budget_id'] == id);
   }
 
   void _changeFromNow(Row budget, Row version) {
@@ -1225,6 +1335,11 @@ class FakeSupabase {
     request
       ..['status'] = status
       ..['decided_by'] = by;
+    // Nobody waits for an answer any more.
+    _forget(
+      (row, payload) =>
+          row['read_at'] == null && payload['request_id'] == request['id'],
+    );
     if (status != 'applied') return;
     final payload = request['payload']! as Row;
     final space = request['space_id'];
@@ -1334,6 +1449,8 @@ class FakeSupabase {
       data.spaces.removeWhere((row) => row['id'] == id);
       data.members.removeWhere((row) => row['space_id'] == id);
       data.accounts.removeWhere((row) => row['owner_space_id'] == id);
+      data.mutedSpaces.removeWhere((row) => row['space_id'] == id);
+      _forget((row, payload) => row['space_id'] == id);
       return const _Nothing();
     }),
     'set_account_visibility': FakeFunction(
@@ -1588,6 +1705,75 @@ class FakeSupabase {
     ),
     'delete_settlement': FakeFunction(const ['p_settlement_id'], (p) {
       data.settlements.removeWhere((row) => row['id'] == p['p_settlement_id']);
+      return const _Nothing();
+    }),
+  };
+
+  // -- Notifications -------------------------------------------------------
+
+  /// Removes the notifications that match [test].
+  void _forget(bool Function(Row row, Row payload) test) => data.notifications
+      .removeWhere((row) => test(row, row['payload']! as Row));
+
+  late final Map<String, FakeFunction> _notificationFunctions = {
+    'register_device': FakeFunction(const ['p_token', 'p_locale'], (p) {
+      if (!const {'fr', 'en'}.contains(p['p_locale'])) {
+        throw const FakePostgrestError.invalid('no such language');
+      }
+      phones['${p['p_token']}'] = '${p['p_locale']}';
+      return const _Nothing();
+    }),
+    'unregister_device': FakeFunction(const ['p_token'], (p) {
+      phones.remove(p['p_token']);
+      return const _Nothing();
+    }),
+    'mark_notifications_read': FakeFunction(const ['p_until'], (p) {
+      final until = DateTime.parse('${p['p_until']}');
+      for (final row in data.notifications) {
+        if (DateTime.parse('${row['created_at']}').isAfter(until)) continue;
+        row['read_at'] ??= '${DemoHousehold.day(data.today)}T10:00:00Z';
+      }
+      return const _Nothing();
+    }),
+    'set_alert_thresholds': FakeFunction(const ['p_budget_id', 'p_percents'], (
+      p,
+    ) {
+      final id = p['p_budget_id'];
+      if (id != null && data.budgets.every((row) => row['budget_id'] != id)) {
+        throw const FakePostgrestError.forbidden();
+      }
+      final percents = {...(p['p_percents']! as List).cast<int>()}.toList()
+        ..sort();
+      if (percents.length > 10 ||
+          percents.any((percent) => percent < 1 || percent > 999)) {
+        throw const FakePostgrestError.invalid('thresholds are from 1 to 999');
+      }
+      data.alertThresholds
+        ..removeWhere((row) => row['budget_id'] == id)
+        ..add({
+          'user_id': DemoHousehold.me,
+          'budget_id': id,
+          'percents': percents,
+        });
+      return const _Nothing();
+    }),
+    'reset_alert_thresholds': FakeFunction(const ['p_budget_id'], (p) {
+      final id = p['p_budget_id'];
+      if (id == null) {
+        throw const FakePostgrestError.invalid('the template follows nothing');
+      }
+      data.alertThresholds.removeWhere((row) => row['budget_id'] == id);
+      return const _Nothing();
+    }),
+    'set_space_alerts': FakeFunction(const ['p_space_id', 'p_enabled'], (p) {
+      final id = p['p_space_id'];
+      if (data.spaces.every((row) => row['id'] != id)) {
+        throw const FakePostgrestError.forbidden();
+      }
+      data.mutedSpaces.removeWhere((row) => row['space_id'] == id);
+      if (p['p_enabled'] == false) {
+        data.mutedSpaces.add({'user_id': DemoHousehold.me, 'space_id': id});
+      }
       return const _Nothing();
     }),
   };

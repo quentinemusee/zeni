@@ -35,9 +35,8 @@ app  ──► public.notifications (select, Realtime): the inbox
 - The `data` of a push are `notification_id`, `kind` and `space_id` (left out
   when the notification is about no space). The Android channel is `alerts`,
   which the app creates.
-- FCM is given what `register_device` received: a registration token, or the
-  Firebase installation id that replaces it in recent SDKs (the `token` field
-  takes both until Google removes it, then `fcm.ts` must send `fid`).
+- FCM is given what `register_device` received: the Firebase installation id
+  of the app (`fid`), which replaces the registration tokens Google retires.
   Phones FCM no longer knows are deleted. Logs hold error codes only.
 
 | Kind | Written | At most once per user and |
@@ -52,6 +51,32 @@ app  ──► public.notifications (select, Realtime): the inbox
 A kind turned off in `notification_settings` is not written at all. An unread
 request or reminder that no longer makes sense is deleted; the rest is purged
 after 90 days.
+
+## On the phone
+
+- `Pushes.kt` talks to the Firebase SDK, and `lib/core/platform/pushes.dart`
+  to `Pushes.kt`. The app does without the `firebase_messaging` plugin, which
+  writes the last notifications in clear in the preferences of the app and
+  leaves them there after a sign-out.
+- Firebase knows nothing of a phone until its user is signed in and lets the
+  notifications show: nothing registers by itself (`auto_init` is off in the
+  manifest). `PhoneAlerts` then registers it, tells the server the address and
+  the language, and undoes both when the user signs out or turns the
+  notifications off in Android. What fails without a network is tried again
+  when it comes back, at the next sync and at the next launch.
+- The permission is asked where it makes sense: a tile of the first screen
+  offers it once, and the alerts page as long as the notifications are off.
+  When Android does not ask any more, both open its settings.
+- Android shows what arrives while the app is closed or behind. In front, the
+  app shows nothing more: Realtime starts a sync and the bell counts.
+- A tap opens the activity page, which opens the notification as a tap on its
+  line would, once the sync that brings it is over. It waits behind the lock,
+  and for a user who has to sign in first.
+- The Firebase values of the dev flavor are in
+  `app/android/app/src/dev/res/values/firebase.xml`: they are public, every
+  APK holds them. The prod flavor has none yet and does without pushes; it
+  needs its own Android app in the Firebase console, and the same file in
+  `src/prod`.
 
 ## Setting up a Supabase project
 
@@ -130,6 +155,14 @@ The migrations create the jobs (`select * from cron.job`):
      the app and the service account belong to two Firebase projects.
    - No row: the Vault secrets are missing. Status 401: the two copies of the
      cron secret differ.
+
+To try only what a tap opens, on a phone plugged to the computer (the ids are
+those of `public.notifications`):
+
+```sh
+adb shell am start --es notification_id <id> \
+  -n io.github.quentinemusee.zeni.dev/io.github.quentinemusee.zeni.MainActivity
+```
 
 Without a project, `node supabase/tests/local/run.mjs` runs the pgTAP tests of
 the database (see `supabase/tests/local/README.md`), and `deno test` from

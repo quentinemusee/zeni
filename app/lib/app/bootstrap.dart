@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zeni/app/app.dart';
@@ -12,6 +16,20 @@ Future<void> bootstrap() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
     authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()),
+    // The screens show the cache meanwhile: better tell soon that nothing
+    // comes than insist.
+    postgrestOptions: const PostgrestClientOptions(
+      retryCount: 1,
+      requestTimeout: Duration(seconds: 30),
+    ),
   );
-  runApp(const ProviderScope(child: ZeniApp()));
+  runZeni();
+}
+
+/// Shows the app, with [overrides] in place of its services for the demo of
+/// the tests.
+void runZeni({List<Override> overrides = const []}) {
+  // From Android 15 on, the phone does it by itself.
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  runApp(ProviderScope(overrides: overrides, child: const ZeniApp()));
 }

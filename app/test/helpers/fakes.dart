@@ -1,7 +1,12 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/institution.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
@@ -12,16 +17,19 @@ import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/repositories/profile_repository.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
+import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
+import 'package:zeni/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
-import 'package:zeni/features/sharing/data/sharing_realtime.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/spaces/data/selected_space_store.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
+
+import '../support/fake_platform.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository;
 
@@ -35,12 +43,20 @@ class MockBankLinkRepository extends Mock implements BankLinkRepository;
 
 class MockTransactionsRepository extends Mock implements TransactionsRepository;
 
-/// A user signed in as `u1`, whose profile syncs without a change.
+/// Forgets when the last sync was, for the pages tested without a cache.
+class FakeLastSync implements LastSyncStore {
+  @override
+  Stream<DateTime?> watch() => Stream.value(null);
+
+  @override
+  Future<void> write(DateTime at) async {}
+}
+
+/// The session and the profile of `u1`, which sync without a change.
 List<Override> signedInOverrides() {
   final auth = MockAuthRepository();
   final profile = MockProfileRepository();
   when(() => auth.currentUserId).thenReturn('u1');
-  when(auth.watchUserId).thenAnswer((_) => Stream.value('u1'));
   when(() => profile.watchProfile('u1')).thenAnswer((_) => Stream.value(null));
   when(() => profile.refresh(any())).thenAnswer((_) async => const Ok(null));
   return [
@@ -133,10 +149,16 @@ MockSharedExpensesRepository emptySharedExpensesRepository() {
   return repository;
 }
 
-/// No Realtime change ever comes.
-class FakeSharingRealtime implements SharingRealtime {
-  @override
-  Stream<void> changes() => const Stream.empty();
+class MockNotificationsRepository extends Mock
+    implements NotificationsRepository;
+
+/// A notifications repository that told nothing yet, nor the settings.
+MockNotificationsRepository emptyNotificationsRepository() {
+  final repository = MockNotificationsRepository();
+  when(repository.watchInbox).thenAnswer((_) => Stream.value(const []));
+  when(repository.watchSettings).thenAnswer((_) => Stream.value(null));
+  when(repository.refresh).thenAnswer((_) async => const Ok(null));
+  return repository;
 }
 
 /// Remembers nothing.
@@ -148,17 +170,27 @@ class FakeSelectedSpaceStore implements SelectedSpaceStore {
   Future<void> write(String spaceId) async {}
 }
 
-/// Sharing without a server: no member, request, visibility or change.
+/// The user `u1` and their sharing without a server: no member, request,
+/// visibility, change or notification.
 List<Override> sharingOverrides([
   SharingRepository? sharing,
   SharedExpensesRepository? sharedExpenses,
 ]) => [
+  authUserIdProvider.overrideWithBuild((_, _) => 'u1'),
+  networkProvider.overrideWithValue(FakeNetwork()),
+  pushesProvider.overrideWithValue(
+    FakePushes()..current = PushStatus.unavailable,
+  ),
+  lastSyncStoreProvider.overrideWithValue(FakeLastSync()),
   sharingRepositoryProvider.overrideWithValue(
     sharing ?? emptySharingRepository(),
   ),
   sharedExpensesRepositoryProvider.overrideWithValue(
     sharedExpenses ?? emptySharedExpensesRepository(),
   ),
-  sharingRealtimeProvider.overrideWithValue(FakeSharingRealtime()),
+  notificationsRepositoryProvider.overrideWithValue(
+    emptyNotificationsRepository(),
+  ),
+  liveChangesProvider.overrideWithValue(FakeRealtime()),
   selectedSpaceStoreProvider.overrideWithValue(FakeSelectedSpaceStore()),
 ];

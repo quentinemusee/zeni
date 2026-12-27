@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/demo_household.dart';
 import '../support/tolerant_goldens.dart';
@@ -43,6 +45,12 @@ void main() {
   });
 
   screens('sign in', signedIn: false, (zeni) => zeni.screenshot('sign_in'));
+
+  screens('locked', (zeni) async {
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    await zeni.relaunch(locks: true);
+    await zeni.screenshot('locked');
+  });
 
   screens('home', (zeni) async {
     await zeni.screenshot('home');
@@ -100,6 +108,35 @@ void main() {
     await zeni.screenshot('budgets');
     await zeni.tap('Transport');
     await zeni.screenshot('budget');
+    await zeni.tap('Alertes');
+    await zeni.screenshot('budget_alerts');
+  });
+
+  screens('activity', (zeni) async {
+    await zeni.tapIcon('Activité, 3 nouveautés');
+    await zeni.screenshot('activity');
+    await zeni.tapIcon('Choisir mes alertes');
+    await zeni.screenshot('alerts');
+  });
+
+  screens('silent phone', (zeni) async {
+    zeni.pushes.current = PushStatus.off;
+    await zeni.relaunch();
+    await zeni.see('Ne rien manquer');
+    await zeni.screenshot('silent_home');
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.tap('Alertes');
+    await zeni.screenshot('silent_alerts');
+  });
+
+  screens('settings', (zeni) async {
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.screenshot('settings');
+    await zeni.tap('Début du mois budgétaire');
+    await zeni.screenshot('month_start');
+    await zeni.back();
+    await zeni.tap('Supprimer mon compte');
+    await zeni.screenshot('delete_account');
   });
 
   screens('group', (zeni) async {
@@ -114,6 +151,14 @@ void main() {
   screens('invitation', (zeni) async {
     await zeni.openLink('/dev/invite?t=${DemoHousehold.invitationToken}');
     await zeni.screenshot('invitation');
+  });
+
+  screens('without a network', (zeni) async {
+    await zeni.loseNetwork();
+    await zeni.screenshot('offline_home');
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Ajouter un objectif');
+    await zeni.screenshot('offline_refusal');
   });
 
   screens('dark', brightness: Brightness.dark, (zeni) async {

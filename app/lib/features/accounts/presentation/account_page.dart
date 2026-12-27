@@ -8,6 +8,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/balance_curve.dart';
 import 'package:zeni/core/ui/closes_when_gone.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/balance_history.dart';
@@ -149,7 +150,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       title: l10n.accountManualHelp,
                       action: l10n.accountUpdateBalance,
                       onAction: () => unawaited(
-                        ManualAccountRoute(id: account.id).push<void>(context),
+                        openForm(context, ManualAccountRoute(id: account.id)),
                       ),
                     ),
                   )
@@ -160,7 +161,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       title: l10n.accountBalanceOnly,
                     ),
                   ),
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                SliverPadding(
+                  padding: const EdgeInsets.only(bottom: 32)
+                      .aboveNavigationBar(context),
+                ),
               ],
             ],
           ),

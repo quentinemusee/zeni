@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/sharing/presentation/space_page.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -68,7 +69,8 @@ class RulesPage extends ConsumerWidget {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.only(bottom: 96)
+                  .aboveNavigationBar(context),
               children: [
                 for (final rule in rules)
                   ListTile(

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
@@ -34,6 +36,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
   int _moving = 0;
 
   Future<void> _move(List<Category> siblings, int from, int to) async {
+    if (ReadOnly.refuses(context)) return;
     final moved = [...siblings];
     moved.insert(to, moved.removeAt(from));
     final ids = [for (final category in moved) category.id];
@@ -134,7 +137,12 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
           ),
           if (fixed.isNotEmpty)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                96,
+              ).aboveNavigationBar(context),
               sliver: SliverList.list(
                 children: [
                   SectionHeader(title: l10n.categoriesFixed),

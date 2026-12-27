@@ -6,14 +6,22 @@ abstract interface class AuthRepository {
   /// The id of the signed-in user, or `null`.
   String? get currentUserId;
 
-  /// Emits the signed-in user id (or `null`) each time it changes.
-  Stream<String?> watchUserId();
+  /// The address of the Google account they signed in with, or `null`.
+  String? get currentEmail;
 
   /// Shows the Google account picker and opens a session.
   ///
   /// Fails with [CancelledFailure] if the user closes the picker.
   Future<Result<void, Failure>> signInWithGoogle();
 
-  /// Closes the session and wipes the local cache.
+  /// Emits whether the last session ended without the user asking for it,
+  /// now and each time it changes.
+  Stream<bool> watchSessionLost();
+
+  /// Closes the session: the local cache goes with it.
   Future<Result<void, Failure>> signOut();
+
+  /// Deletes the account and everything about the user, for good, then
+  /// closes the session. When it fails, it can be asked again.
+  Future<Result<void, Failure>> deleteAccount();
 }

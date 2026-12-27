@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -94,7 +96,12 @@ class _SortCard extends ConsumerWidget {
         ),
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          24,
+        ).aboveNavigationBar(context),
         children: [
           Dismissible(
             key: ValueKey(group.latest.id),
@@ -324,35 +331,38 @@ class _Undo extends ConsumerWidget {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final category = ref.watch(categoriesByIdProvider)[decision.categoryId];
-    return Semantics(
-      liveRegion: true,
-      child: Material(
-        color: scheme.inverseSurface,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.sortSorted(
-                      decision.group.latest.title,
-                      category == null ? '' : categoryName(l10n, category),
+    return PhoneBars(
+      behindButtons: scheme.inverseSurface,
+      child: Semantics(
+        liveRegion: true,
+        child: Material(
+          color: scheme.inverseSurface,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.sortSorted(
+                        decision.group.latest.title,
+                        category == null ? '' : categoryName(l10n, category),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: scheme.onInverseSurface),
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: scheme.onInverseSurface),
                   ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: scheme.inversePrimary,
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.inversePrimary,
+                    ),
+                    onPressed: ref.read(quickSortProvider.notifier).undo,
+                    child: Text(l10n.sortUndo),
                   ),
-                  onPressed: ref.read(quickSortProvider.notifier).undo,
-                  child: Text(l10n.sortUndo),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

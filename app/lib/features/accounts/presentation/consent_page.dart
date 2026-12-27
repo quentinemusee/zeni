@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 
 /// The bank consent: the provider's pages run in a web view, and the first
 /// page outside the provider's host (the bank's, or the return link) is
@@ -120,7 +121,8 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
         null when _handingOff => const Center(
           child: CircularProgressIndicator(),
         ),
-        null => WebViewWidget(controller: _web),
+        // The buttons of the bank may be at the very bottom of its page.
+        null => SafeArea(top: false, child: WebViewWidget(controller: _web)),
         _ => ConsentHandoffView(
           opening: opening,
           onOpenSettings: (app) =>
@@ -160,7 +162,7 @@ class ConsentHandoffView extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(24).aboveNavigationBar(context),
       children: [
         if (opening is LinkNotOpened)
           Text(l10n.consentNotOpened, style: theme.textTheme.titleMedium)

@@ -1,21 +1,168 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show DatabaseConnection, GeneratedDatabase;
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
+import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/storage/local_flags.dart';
-import 'package:zeni/features/sharing/data/sharing_realtime.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
+import 'package:zeni/features/auth/data/google_id_token_source.dart';
 import 'package:zeni/features/spaces/data/selected_space_store.dart';
 
-/// Lets a test play the other members' changes.
-class FakeRealtime implements SharingRealtime {
+/// Signs in with the only Google account of the phone.
+class FakeGoogle implements GoogleIdTokenSource {
+  @override
+  Future<GoogleIdToken> obtain() async => (idToken: 'token', rawNonce: 'nonce');
+
+  @override
+  Future<void> signOut() async {}
+}
+
+/// Keeps the cache of a user in memory from one launch of the app to the
+/// next, until it is deleted.
+class MemoryCache implements CacheFile {
+  final _files = <String, Database>{};
+
+  @override
+  DatabaseConnection open(String userId, {required int version}) =>
+      DatabaseConnection(
+        NativeDatabase.opened(
+          _files[userId] ??= sqlite3.openInMemory(),
+          closeUnderlyingOnClose: false,
+        ),
+        closeStreamsSynchronously: true,
+      );
+
+  @override
+  Future<void> close(GeneratedDatabase database) => database.close();
+
+  @override
+  Future<void> delete() async => _files.clear();
+}
+
+/// The network of the phone, for a test to cut and to give back.
+class FakeNetwork implements Network {
+  final _changes = StreamController<bool>.broadcast();
+  bool _connected = true;
+
+  @override
+  Future<bool> isConnected() async => _connected;
+
+  @override
+  Stream<bool> changes() => _changes.stream;
+
+  /// The phone leaves its network or joins one.
+  void change({required bool connected}) {
+    _connected = connected;
+    _changes.add(connected);
+  }
+}
+
+/// The screen lock of the phone, whose owner answers what the test says.
+class FakeDeviceAuth implements DeviceAuth {
+  /// What comes out of the next questions; null when nobody answers.
+  DeviceAuthResult? answer = DeviceAuthResult.granted;
+
+  /// The titles of the questions asked.
+  final asked = <String>[];
+
+  @override
+  Future<DeviceAuthResult> ask({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) {
+    asked.add(title);
+    final answer = this.answer;
+    return answer == null
+        ? Completer<DeviceAuthResult>().future
+        : Future.syncValue(answer);
+  }
+}
+
+/// The notifications of the phone, as Android and Firebase handle them.
+class FakePushes implements Pushes {
+  final _taps = StreamController<String>.broadcast();
+
+  /// Whether the notifications show: the user may change it in the settings
+  /// of Android.
+  PushStatus current = PushStatus.on;
+
+  /// What the user answers when asked.
+  PushStatus answer = PushStatus.on;
+
+  /// How many times the user was asked.
+  int questions = 0;
+
+  /// Whether Firebase can be reached.
+  bool isReachable = true;
+
+  /// The name of the notifications in the settings of Android, once Firebase
+  /// knows the phone.
+  String? channel;
+
+  /// Whether the status bar was emptied.
+  bool isClear = true;
+
+  /// The notification that opened the app, until someone listens.
+  String? _tapped;
+
+  /// The user taps the notification [id] in the status bar.
+  void tap(String id) => _taps.hasListener ? _taps.add(id) : _tapped = id;
+
+  @override
+  Future<PushStatus> status() async => current;
+
+  @override
+  Future<PushStatus> ask() async {
+    questions++;
+    return current = answer;
+  }
+
+  @override
+  Future<String?> register({
+    required String name,
+    required String description,
+  }) async {
+    if (!isReachable) return null;
+    channel = name;
+    return 'installation';
+  }
+
+  @override
+  Future<bool> unregister() async {
+    if (isReachable) channel = null;
+    return isReachable;
+  }
+
+  @override
+  Future<void> clear() async => isClear = true;
+
+  @override
+  Stream<String> opened() async* {
+    if (_tapped case final id?) {
+      _tapped = null;
+      yield id;
+    }
+    yield* _taps.stream;
+  }
+}
+
+/// Lets a test play what changes on the server without the phone.
+class FakeRealtime implements LiveChanges {
   final _changes = StreamController<void>.broadcast();
 
   @override
   Stream<void> changes() => _changes.stream;
 
-  /// Another member changed something.
+  /// Another member changed something, or the server noticed something.
   void push() => _changes.add(null);
 }
 
@@ -46,14 +193,23 @@ class MemoryFlags implements LocalFlags {
 class FakeLinks implements ExternalLinks {
   final opened = <({Uri url, bool inBrowser})>[];
 
+  /// The links handed over to a messenger.
+  final shared = <String>[];
+
+  /// What happens to the next links.
+  LinkOpening opening = const LinkOpened();
+
   @override
   MethodChannel get channel => throw UnimplementedError();
 
   @override
   Future<LinkOpening> open(Uri url, {required bool inBrowser}) async {
     opened.add((url: url, inBrowser: inBrowser));
-    return const LinkOpened();
+    return opening;
   }
+
+  @override
+  Future<void> share(String link) async => shared.add(link);
 
   @override
   Future<bool> openOpenByDefault(LinkApp app) async => true;

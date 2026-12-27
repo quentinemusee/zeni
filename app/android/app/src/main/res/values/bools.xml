@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether the screens can be neither captured nor recorded (MainActivity). -->
+    <bool name="secure_screens">true</bool>
+    <!-- Whether the phone is in its light mode. -->
+    <bool name="light">true</bool>
+</resources>

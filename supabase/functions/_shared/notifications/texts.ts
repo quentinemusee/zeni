@@ -99,7 +99,7 @@ const FRENCH: Writer = {
     // Nothing available: no percentage means anything.
     if (budgeted_cents <= 0) {
       return {
-        title: `${name} : budget dépassé`,
+        title: `${name}\u00a0: budget dépassé`,
         body: inSpace(
           n,
           n.discreet ? "Il ne restait rien ce mois-ci" : `${spent}, il ne restait rien`,
@@ -107,7 +107,7 @@ const FRENCH: Writer = {
       };
     }
     return {
-      title: `${name} : ${percent} % du budget`,
+      title: `${name}\u00a0: ${percent}\u00a0% du budget`,
       body: inSpace(
         n,
         n.discreet
@@ -120,7 +120,7 @@ const FRENCH: Writer = {
     const days = payload.days_left;
     const when = days < 1 ? "aujourd'hui" : `dans ${days} jour${days === 1 ? "" : "s"}`;
     return {
-      title: `${payload.institution_name} : le lien expire ${when}`,
+      title: `${payload.institution_name}\u00a0: le lien expire ${when}`,
       body: "Reconnectez cette banque pour continuer à recevoir ses opérations.",
     };
   },

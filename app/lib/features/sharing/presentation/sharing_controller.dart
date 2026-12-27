@@ -178,26 +178,4 @@ class SharingController extends _$SharingController {
 
   /// Fetches everything again: a change here shows on every screen.
   Future<void> refreshAll() => ref.read(appSyncProvider.notifier).refresh();
-
-  /// Follows the other members' changes while signed in: each change
-  /// fetches the current space again.
-  void listen() {
-    if (_listening != null) return;
-    _listening = ref
-        .read(sharingRealtimeProvider)
-        .changes()
-        .listen((_) => _scheduleRefresh());
-    ref.onDispose(() => unawaited(_listening?.cancel()));
-  }
-
-  StreamSubscription<void>? _listening;
-  Timer? _debounce;
-
-  void _scheduleRefresh() {
-    _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(seconds: 1),
-      () => unawaited(refreshAll()),
-    );
-  }
 }

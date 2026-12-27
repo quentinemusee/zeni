@@ -1,0 +1,183 @@
+# The app, from the inside
+
+What to know before adding a screen: how the user moves, where the data comes
+from, which building blocks exist, and how to test the whole app without a
+phone or a server. The rules that apply everywhere are in `CLAUDE.md`.
+
+## What the screens owe to the user
+
+- One question per screen, and the answer at the top.
+- Every figure opens what it is made of; every account opens its transactions.
+- What waits for the user comes to them (*To do* on the first screen), with
+  the button that settles it.
+- The future shows like the past: due dates, end of the month.
+- A way back rather than a question. `confirmAction` is for what cannot be
+  undone.
+- One visual language: the stroke of the ring is what is spent, its notch is
+  today. Status colours always come with an icon or a word.
+
+## Moving around
+
+Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
+
+| To open | Use | Why |
+| --- | --- | --- |
+| a tab | `const XRoute().go(context)` | |
+| something to look at | `XRoute(...).push(context)` | Back returns to where the user was, whichever tab it was; the tabs stay |
+| a form | `openForm(context, XRoute(...))` | refuses, and tells why, without a connection |
+| an account | `openAccount(context, id)` | works from every page |
+
+- A route that needs the whole screen has `$parentNavigatorKey =
+  rootNavigatorKey`, or stands at the top level.
+- Never `push` a route of the tabs from a page that covers them: the tabs
+  would exist twice and the app crashes. `go` there, or give it a second
+  route above the tabs, as `openAccount` does.
+- Sheets go through `showSheet` (above the tabs, tells what failed inside the
+  sheet). Its content must scroll, and leave room for the keyboard when it has
+  a field. A sheet that starts something else closes first and returns a
+  `PageAction`, that the page runs: its own context is gone.
+- The app draws behind the bars of the phone. A page that scrolls above the
+  tabs ends its margin with `aboveNavigationBar(context)`, or its last button
+  stays under those of the phone.
+- App Links (`_LinkPage`) have no transition: they go to the tabs as soon as
+  they are done. A link that opens the app before the sign-in is followed
+  after it (`SignInRoute.from`).
+- After an `await`, a page may be gone. What must happen anyway takes the
+  router, the messenger or the `ProviderContainer` before the `await`.
+  `isInFront(context)` tells whether something covers the page.
+
+## Where the data comes from
+
+- Screens read drift, never an answer of the network. `AppSync` brings
+  everything at once: when the app opens, comes back after five minutes, finds
+  the network again, or when `LiveChanges` (Supabase Realtime) tells that a
+  shared space or the inbox changed. Pull-to-refresh on the accounts and the
+  transactions also asks the banks (`syncBanks`).
+- A repository refreshes what a change touches. `TotalsRefresher` then asks
+  the server for the totals of the space shown (`soon()`), and at each sync
+  for those of the others.
+- `WaitingForSync` shows until the first figures are there. `EditedItem` keeps
+  what a form edits while a sync goes on. `ClosesWhenGone` leaves the page of
+  something that no longer exists.
+- Controllers expose the failure of an action, and `ActionFailures` tells it:
+  a page never handles it. Add a new controller to the list of
+  `listenToActions` (`lib/app/shell/action_failures.dart`).
+- Totals are computed by Postgres. The exceptions are series that only show
+  (month of the ring, curve of a balance, bars of the last months): the domain
+  computes them from the transactions, anchored on the figures of the server.
+  They follow the rules of the server (`SpendingRules`).
+
+### The cache
+
+`CacheFile` encrypts it (SQLite3 Multiple Ciphers) with a key kept by the
+Keystore. It belongs to one user, and disappears when they sign out.
+
+It is only a cache: there are no migrations. When a table changes, add 1 to
+`AppDatabase.version` and put the new fingerprint, given by the failing test,
+in `test/core/database/app_database_test.dart`. The next launch starts a new
+file.
+
+`LocalFlags` keeps the yes or no answers that belong to the phone, not to the
+account.
+
+### Without a connection
+
+The app shows what it knows, with its date (`SyncNotice`, below every page),
+and changes nothing. What starts a change calls `ReadOnly.refuses(context)`
+first, as `openForm` and `askText` do: the user learns it before the effort.
+Buttons keep their look.
+
+## What the phone offers
+
+Every feature of Android is behind a small class of `lib/core/platform/`,
+given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
+`appVersion`. A plugin called from a screen works on a phone, and breaks the
+tests of the whole app.
+
+- **Lock**: `LockGate` hides the pages, that go on behind it. `DeviceAuth` must
+  only ask while the app is in front, or the answer never comes. The activity
+  has to stay a `FlutterFragmentActivity` with an AppCompat theme.
+- **Launch**: `LockGate` keeps the launch image until it is known whether the
+  app is locked: no empty page in between.
+- **Bars**: `PhoneBars` around the app keeps their icons readable, and
+  `values/styles.xml` does before Flutter starts. A page has nothing to do; a
+  bar of the app at the bottom of the screen tells its colour
+  (`behindButtons`).
+- **Recent apps**: prod hides the screens everywhere (`FLAG_SECURE`); dev only
+  in the recent apps, and from Android 13 on, so that testers can send
+  screenshots (`values/bools.xml`).
+- **Notifications**: see [notifications.md](notifications.md).
+
+## Building blocks
+
+| For | Use |
+| --- | --- |
+| a list line that ends with a button or an amount | `ActionTile`: it stacks when the letters are large |
+| the title of a section, an empty page | `SectionHeader`, `EmptyState` |
+| a text, a number, one choice among a few | `askText`, `chooseOne` |
+| a category to choose, search or create | `pickCategory`, `showCategories` |
+| an amount | `context.money`, `context.roundMoney`: the user can hide them |
+| a budget | `BudgetTile`, `BudgetHero`, `BudgetPace` |
+| charts | `BalanceCurve`, `MonthBars`, `MonthRing` |
+| status colours | `context.zeniColors`, never on a tint of their own above 10 % |
+
+- In `ThemeData`, the styles given to the themes of the components must come
+  from `base.typography.englishLike.merge(base.textTheme)`: those of
+  `base.textTheme` alone have no size.
+- French punctuation keeps a non-breaking space before `: ; ? ! % »` and after
+  `«`; a test checks it.
+- The mark of the app is the path of `values/mark.xml`, shared by the launcher
+  icon, the splash screen and the notifications; `BrushRing` draws it in the
+  app.
+
+## Testing without a phone
+
+`test/journeys/` plays what a user does in the real app, from the sign-in to
+the database: only the network and the phone are fake.
+
+```dart
+testWidgets('a budget opens its transactions', (tester) async {
+  final zeni = await ZeniTester.start(tester);
+  await zeni.openTab('Budget');
+  await zeni.tap('Restaurants');
+  await zeni.see('Le Comptoir');
+});
+```
+
+- `ZeniTester` (`test/support/`) also loses the network (`loseNetwork`),
+  leaves the app for a while (`leaveFor`), closes and opens it again
+  (`relaunch`), follows a link (`openLink`). Use its `settle()`, not
+  `pumpAndSettle()`: drift needs real turns of the event loop.
+- `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
+  Auth, from the data of `DemoHousehold`. It can fail (`failures`), be slow
+  (`latency`), or be older than the app (`missing`). It refuses what it does
+  not know, and a test that made it refuse something fails.
+- **Contract**: `test/contract/` writes what the fake server believes, tables,
+  columns and parameters, into `supabase/tests/database/app_contract.test.sql`,
+  which runs against the real schema. After a change of `FakeSupabase`:
+  `flutter test --update-goldens test/contract`.
+- **Screens**: `screens_test.dart` compares each screen with an image. After a
+  change that is wanted, `flutter test --update-goldens
+  test/journeys/screens_test.dart`, then look at every image that moved. When
+  CI fails, its `screenshots` artifact holds the differences. The time of a
+  demo row must be a local one: CI runs in UTC.
+- **Accessibility**: `accessibility_test.dart` visits the screens, light, dark
+  and with letters twice as large, and checks contrasts, labels, sizes,
+  overflows, and what stays under the buttons of the phone at the end of a
+  page. Add a new screen to a visit.
+- **Monkeys**: `test/journeys/monkey/` taps, types and goes back at random,
+  with a network that comes and goes, one file for each kind of phone: they
+  run together. A failure tells its story; keep the bug it found as a journey.
+
+Run one `flutter test` at a time: two of them fight over the SQLite library.
+
+### On a phone, without a server
+
+```sh
+flutter run --flavor dev --dart-define-from-file=config/dev.json \
+  -t test/support/demo.dart
+```
+
+opens the app on the household of the tests. The phone does its part for
+real: the encrypted cache, the lock, the network (try the airplane mode) and
+the notifications. Good for a demonstration, and to check what no test sees.

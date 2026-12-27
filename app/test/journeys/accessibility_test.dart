@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
+import '../support/reach.dart';
 import '../support/zeni_tester.dart';
 
 /// The app for who sees, touches or reads differently.
@@ -36,6 +39,9 @@ void main() {
     await check('budgets');
     await zeni.tap('Transport');
     await check('budget');
+    await zeni.tap('Alerts');
+    await check('alerts of a budget');
+    await zeni.back();
     await zeni.tapIcon('Edit the budget');
     await check('limit');
     await zeni.back();
@@ -44,6 +50,14 @@ void main() {
     await check('yearly expenses');
     await zeni.back();
     await zeni.openTab('Home');
+    await zeni.tapIcon('Activity, 3 new');
+    await check('activity');
+    await zeni.tapIcon('Choose my alerts');
+    await check('alerts');
+    await zeni.see('Discreet notifications');
+    await check('end of the alerts');
+    await zeni.back();
+    await zeni.back();
     await zeni.tapIcon('Profile and settings');
     await check('settings');
     await zeni.back();
@@ -139,8 +153,27 @@ void main() {
 
     await zeni.openTab('Home');
     await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Camille Moreau');
+    await check('name');
+    await zeni.tap('Cancel');
+    await zeni.tap('Language');
+    await check('language');
+    await zeni.back();
     await zeni.tap('Budget month starts on');
     await check('first day of the month');
+    await zeni.back();
+    await zeni.tap('Delete my account');
+    await check('what is deleted');
+    await zeni.tapOn(find.byType(FilledButton));
+    await check('last question');
+    await zeni.tap('Cancel');
+    await zeni.back();
+    await zeni.tap('Alerts');
+    await zeni.tap('Other…');
+    await zeni.type('Percentage of the budget', '0');
+    await zeni.tap('Save');
+    await check('another threshold');
+    await zeni.tap('Cancel');
     await zeni.back();
     await zeni.back();
     await zeni.tap('Maison');
@@ -162,7 +195,44 @@ void main() {
     await check('invitation');
   }
 
-  final visits = {'screen': visitScreens, 'form': visitForms};
+  /// Loses the network, and checks what tells it.
+  Future<void> visitOffline(ZeniTester zeni, Check check) async {
+    await zeni.loseNetwork();
+    await check('home without a network');
+    await zeni.tap('8 transactions to sort');
+    await check('refusal of a change');
+    await zeni.tap('Close');
+    await zeni.tapIcon('Profile and settings');
+    await check('settings without a network');
+  }
+
+  /// Locks the app, and checks what hides it.
+  Future<void> visitLock(ZeniTester zeni, Check check) async {
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    await zeni.relaunch(locks: true);
+    await zeni.see('Your accounts are locked');
+    await check('lock');
+  }
+
+  /// Turns the notifications of the phone off, and checks what offers them.
+  Future<void> visitSilence(ZeniTester zeni, Check check) async {
+    zeni.pushes.current = PushStatus.off;
+    await zeni.relaunch();
+    await zeni.see('Never miss a thing');
+    await check('offer of the alerts');
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Alerts');
+    await zeni.see('Your phone does not show these alerts');
+    await check('alerts that do not show');
+  }
+
+  final visits = {
+    'screen': visitScreens,
+    'form': visitForms,
+    'offline page': visitOffline,
+    'locked page': visitLock,
+    'page of a silent phone': visitSilence,
+  };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {
       testWidgets('every $kind can be read and touched (${brightness.name})', (
@@ -188,15 +258,24 @@ void main() {
       });
     }
 
-    testWidgets('no $kind overflows with the largest texts', (tester) async {
+    testWidgets('every $kind fits a small phone with the largest texts', (
+      tester,
+    ) async {
       final zeni = await ZeniTester.start(
         tester,
         phone: Phone.small,
         textScale: 2,
+        // Three buttons take more room than a gesture does.
+        navigationBar: 48,
       );
+      final problems = <String>[];
       await visit(zeni, (screen) async {
         expect(tester.takeException(), isNull, reason: 'on the screen $screen');
+        for (final text in await outOfReach(tester)) {
+          problems.add('$screen: $text');
+        }
       });
+      expect(problems, isEmpty, reason: problems.join('\n'));
     });
   }
 }

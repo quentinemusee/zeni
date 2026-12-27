@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
+import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
@@ -52,9 +56,7 @@ class AppSync extends _$AppSync {
   @override
   SyncStatus build() {
     // Nothing is known yet about the data of the next user.
-    ref.listen(authUserIdProvider, (_, user) {
-      if (user case AsyncData(value: null)) state = const SyncStatus();
-    });
+    ref.watch(authUserIdProvider);
     return const SyncStatus();
   }
 
@@ -67,6 +69,9 @@ class AppSync extends _$AppSync {
     }
     return _next ??= _after(current);
   }
+
+  /// Waits for the run that is going on, or for a new one.
+  Future<void> join() => _current ?? refresh();
 
   Future<void> _after(Future<void> current) async {
     try {
@@ -96,18 +101,27 @@ class AppSync extends _$AppSync {
     // An app left open would live in the past.
     ref.invalidate(clockProvider);
     final startedAt = ref.read(clockProvider);
-    state = SyncStatus(
-      running: true,
-      lastSuccess: state.lastSuccess,
-      failure: state.failure,
-    );
+    _tellRunning(state.failure);
+    // It may take long to fail without a network, and the phone may be wrong
+    // about it: tell at once, and try all the same.
+    final connected = await ref.read(networkProvider).isConnected();
+    if (!ref.mounted) return;
+    if (!connected) _tellRunning(const NetworkFailure());
     final failure = await _fetch();
+    if (!ref.mounted) return;
+    if (failure == null) await ref.read(lastSyncStoreProvider).write(startedAt);
     if (!ref.mounted) return;
     state = SyncStatus(
       lastSuccess: failure == null ? startedAt : state.lastSuccess,
       failure: failure,
     );
   }
+
+  void _tellRunning(Failure? failure) => state = SyncStatus(
+    running: true,
+    lastSuccess: state.lastSuccess,
+    failure: failure,
+  );
 
   Future<Failure?> _fetch() async {
     // The profile and the spaces first: the rest depends on them.
@@ -128,6 +142,7 @@ class AppSync extends _$AppSync {
       Future.wait([
         ref.read(accountsRepositoryProvider).refresh(),
         ref.read(transactionsRepositoryProvider).refresh(),
+        ref.read(notificationsRepositoryProvider).refresh(),
         for (final id in shared) sharing.refresh(id),
         // Without any group left, it still forgets the expenses of the last
         // one.
@@ -142,3 +157,8 @@ class AppSync extends _$AppSync {
     return first ?? (ref.mounted ? await totals.others() : null);
   }
 }
+
+/// Whether the server cannot be reached, from a sync that tells it until the
+/// next one that works. The app then shows what it knows and changes nothing.
+@riverpod
+bool offline(Ref ref) => ref.watch(appSyncProvider).failure is NetworkFailure;

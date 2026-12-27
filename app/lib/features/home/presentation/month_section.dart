@@ -315,7 +315,7 @@ class _Pace extends ConsumerWidget {
           )
         else
           TextButton(
-            onPressed: () => unawaited(const BudgetRoute().push<void>(context)),
+            onPressed: () => unawaited(openForm(context, const BudgetRoute())),
             child: Text(l10n.ringNoBudgetAction),
           ),
         if (!turned)

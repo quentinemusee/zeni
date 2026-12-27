@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/app_shell.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
 import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
@@ -14,8 +15,11 @@ import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
+import 'package:zeni/features/notifications/presentation/activity_page.dart';
+import 'package:zeni/features/notifications/presentation/alerts_page.dart';
 import 'package:zeni/features/provisions/presentation/provision_page.dart';
 import 'package:zeni/features/provisions/presentation/provisions_page.dart';
+import 'package:zeni/features/settings/presentation/delete_account_page.dart';
 import 'package:zeni/features/settings/presentation/settings_page.dart';
 import 'package:zeni/features/shared_expenses/presentation/balance_page.dart';
 import 'package:zeni/features/sharing/presentation/join_page.dart';
@@ -48,7 +52,12 @@ class SignInRoute extends GoRouteData with $SignInRoute {
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: [
     TypedStatefulShellBranch<HomeBranch>(
-      routes: [TypedGoRoute<HomeRoute>(path: '/')],
+      routes: [
+        TypedGoRoute<HomeRoute>(
+          path: '/',
+          routes: [TypedGoRoute<ActivityRoute>(path: 'activity')],
+        ),
+      ],
     ),
     TypedStatefulShellBranch<AccountsBranch>(
       routes: [
@@ -120,6 +129,18 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   Widget build(BuildContext context, GoRouterState state) => const HomePage();
 }
 
+/// What happened lately.
+class ActivityRoute extends GoRouteData with $ActivityRoute {
+  const new({this.open});
+
+  /// The notification to open at once, as if the user had tapped its line.
+  final String? open;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ActivityPage(open: open);
+}
+
 class AccountsRoute extends GoRouteData with $AccountsRoute {
   const new();
 
@@ -159,6 +180,11 @@ Future<void> openAccount(BuildContext context, String accountId) {
   return shown.matches.last is ShellRouteMatch
       ? AccountRoute(accountId: accountId).push<void>(context)
       : AccountAboveRoute(accountId: accountId).push<void>(context);
+}
+
+/// Opens the form that [route] shows, unless nothing can be changed for now.
+Future<void> openForm(BuildContext context, GoRouteData route) async {
+  if (!ReadOnly.refuses(context)) await route.push<void>(context);
 }
 
 class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {
@@ -268,13 +294,36 @@ class BudgetDetailRoute extends GoRouteData with $BudgetDetailRoute {
       BudgetDetailPage(budgetId: budgetId);
 }
 
-@TypedGoRoute<SettingsRoute>(path: '/settings')
+@TypedGoRoute<SettingsRoute>(
+  path: '/settings',
+  routes: [
+    TypedGoRoute<AlertsRoute>(path: 'alerts'),
+    TypedGoRoute<DeleteAccountRoute>(path: 'delete-account'),
+  ],
+)
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const new();
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsPage();
+}
+
+/// What the user wants to be told.
+class AlertsRoute extends GoRouteData with $AlertsRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const AlertsPage();
+}
+
+/// What deleting the account takes away, before doing it.
+class DeleteAccountRoute extends GoRouteData with $DeleteAccountRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const DeleteAccountPage();
 }
 
 @TypedGoRoute<BudgetRoute>(path: '/budget')

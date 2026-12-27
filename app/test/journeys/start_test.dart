@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/demo_household.dart';
@@ -16,6 +17,55 @@ void main() {
     await zeni.see('Hello Camille');
     await zeni.see('€1,438 spent of €1,900');
     await zeni.see('All transactions');
+  });
+
+  testWidgets('the icons of the phone show around every page, by day and by '
+      'night', (tester) async {
+    for (final brightness in Brightness.values) {
+      final zeni = await ZeniTester.start(tester, brightness: brightness);
+      final icons = brightness == Brightness.light
+          ? Brightness.dark
+          : Brightness.light;
+      void check(
+        String page, {
+        required bool scrollsBehind,
+        Brightness? buttons,
+      }) {
+        final bars = SystemChrome.latestStyle!;
+        final reason = 'on the $page (${brightness.name})';
+        expect(
+          bars.systemNavigationBarContrastEnforced,
+          scrollsBehind,
+          reason: reason,
+        );
+        for (final color in [
+          bars.statusBarColor,
+          bars.systemNavigationBarColor,
+        ]) {
+          expect(color?.a, 0, reason: reason);
+        }
+        expect(bars.statusBarIconBrightness, icons, reason: reason);
+        expect(
+          bars.systemNavigationBarIconBrightness,
+          buttons ?? icons,
+          reason: reason,
+        );
+      }
+
+      check('home page', scrollsBehind: false);
+      await zeni.tap('8 transactions to sort');
+      check('quick sort', scrollsBehind: true);
+      await zeni.tap('Restaurants');
+      // The bar that offers to undo has the colours of the other mode.
+      check('quick sort, undo', scrollsBehind: false, buttons: brightness);
+      await zeni.back();
+      await zeni.tapIcon('Profile and settings');
+      check('settings', scrollsBehind: true);
+      await zeni.loseNetwork();
+      check('settings without a network', scrollsBehind: false);
+      await zeni.tap('Sign out');
+      check('sign-in page', scrollsBehind: false);
+    }
   });
 
   testWidgets('signing out hides everything, and another sign-in brings it '
@@ -40,17 +90,25 @@ void main() {
   testWidgets('without a network, the first launch says so and tries again', (
     tester,
   ) async {
+    const offline = 'No connection. Check your network and try again.';
     final server = FakeSupabase()..offline = true;
     final zeni = await ZeniTester.start(tester, server: server);
-    await zeni.see('No connection. Check your network and try again.');
+    await zeni.see(offline);
+    // Nothing waits for ever for what cannot come.
+    await zeni.openTab('Budget');
+    await zeni.see(offline);
 
+    // One answer is enough for all.
     server.offline = false;
-    await zeni.tap('Retry');
+    await zeni.tapOn(find.text('Retry').first);
+    await zeni.see('Restaurants');
+    zeni.dontSee(offline);
+    await zeni.openTab('Home');
     await zeni.see('Hello Camille');
     await zeni.see('€1,438 spent of €1,900');
   });
 
-  testWidgets('signing in without a network waits nowhere for ever', (
+  testWidgets('without a network, signing out works and signing in says so', (
     tester,
   ) async {
     const offline = 'No connection. Check your network and try again.';
@@ -58,22 +116,33 @@ void main() {
     await zeni.tapIcon('Profile and settings');
     zeni.server.offline = true;
     await zeni.tap('Sign out');
+    await zeni.see('Continue with Google');
+    zeni.dontSee(offline);
+
     await zeni.tap('Continue with Google');
     await zeni.see(offline);
-    zeni.dontSee('Hello Camille');
-    await zeni.openTab('Budget');
-    await zeni.see(offline);
-    await zeni.tapIcon('Add a goal');
-    await zeni.tap('Save every month');
-    await zeni.see(offline);
-
-    // Any of them tries again, for all.
     zeni.server.offline = false;
-    await zeni.tap('Retry');
-    await zeni.see('Monthly savings');
-    await zeni.back();
-    await zeni.see('Restaurants');
-    zeni.dontSee(offline);
+    await zeni.tap('Continue with Google');
+    await zeni.see('Hello Camille');
+  });
+
+  testWidgets('a session the server ended asks to sign in again', (
+    tester,
+  ) async {
+    const ended = 'Your session has expired. Please sign in again.';
+    final zeni = await ZeniTester.start(tester);
+    zeni.server.knowsSession = false;
+    await zeni.server.client.auth.setInitialSession(
+      FakeSupabase.session(expired: true),
+    );
+    await zeni.leaveFor(const Duration(days: 40));
+    await zeni.see('Continue with Google');
+    await zeni.see(ended);
+    zeni.dontSee('Hello Camille');
+
+    await zeni.tap('Continue with Google');
+    await zeni.see('Hello Camille');
+    await zeni.see('All transactions');
   });
 
   testWidgets('without any account, the app starts by linking a bank', (
@@ -145,7 +214,7 @@ void main() {
     final zeni = await ZeniTester.start(tester);
     zeni.server.offline = true;
     await zeni.leaveFor(const Duration(hours: 1));
-    await zeni.see('No connection. Check your network and try again.');
+    await zeni.see('No connection');
     await zeni.see('€1,438 spent of €1,900');
 
     zeni.server
@@ -153,6 +222,6 @@ void main() {
       ..calls.clear();
     await zeni.tap('Retry');
     expect(zeni.server.calls, isNotEmpty);
-    zeni.dontSee('No connection. Check your network and try again.');
+    zeni.dontSee('No connection');
   });
 }

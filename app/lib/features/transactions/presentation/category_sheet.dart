@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
@@ -14,21 +15,22 @@ Future<void> createCategory(
   BuildContext context, {
   required String spaceId,
   Category? parent,
-}) => showSheet<void>(
-  context,
-  builder: (_) => _CategorySheet(spaceId: spaceId, parent: parent),
-);
+}) => _show(context, _CategorySheet(spaceId: spaceId, parent: parent));
 
 /// Changes the name, icon and color of [category], hides it or deletes it.
-Future<void> editCategory(BuildContext context, Category category) =>
-    showSheet<void>(
-      context,
-      builder: (_) => _CategorySheet(
-        spaceId: category.spaceId,
-        category: category,
-        name: categoryName(context.l10n, category),
-      ),
-    );
+Future<void> editCategory(BuildContext context, Category category) => _show(
+  context,
+  _CategorySheet(
+    spaceId: category.spaceId,
+    category: category,
+    name: categoryName(context.l10n, category),
+  ),
+);
+
+Future<void> _show(BuildContext context, _CategorySheet sheet) async {
+  if (ReadOnly.refuses(context)) return;
+  await showSheet<void>(context, builder: (_) => sheet);
+}
 
 class _CategorySheet extends ConsumerStatefulWidget {
   const new({required this.spaceId, this.category, this.parent, this.name});

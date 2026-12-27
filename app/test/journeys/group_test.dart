@@ -278,6 +278,8 @@ void main() {
       await zeni.tap('Copy the link');
       await zeni.see('Link copied');
       expect(copied, endsWith(invitation));
+      await zeni.tap('Share');
+      expect(zeni.links.shared.single, copied);
 
       await zeni.back();
       await zeni.tapIcon('Rename');

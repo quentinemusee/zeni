@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Firebase app of the dev flavor, as google-services.json would give it:
+     Firebase reads these names by itself, even while Zeni is closed. They
+     identify the app and protect nothing: every APK holds them. A flavor
+     without this file receives no notification. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:394584621362:android:749d31598d3723a2f1972b</string>
+    <string name="google_api_key" translatable="false">AIzaSyC771KIxtQ6ln00z52Wc6EAG8N6lh9Kbm0</string>
+    <string name="gcm_defaultSenderId" translatable="false">394584621362</string>
+    <string name="project_id" translatable="false">zeni-83bc3</string>
+</resources>

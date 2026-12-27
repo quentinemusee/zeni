@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Testers show what they see. -->
+    <bool name="secure_screens">false</bool>
+</resources>

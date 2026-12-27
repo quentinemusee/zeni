@@ -39,15 +39,25 @@ class DriftProfileRepository implements ProfileRepository {
   });
 
   @override
+  Future<Result<void, Failure>> updateName(String userId, String name) =>
+      guardRemote(() async {
+        await _remote.updateName(userId, name);
+        await _update(userId, ProfilesTableCompanion(displayName: Value(name)));
+      });
+
+  @override
   Future<Result<void, Failure>> updateLanguage(
     String userId,
     AppLanguage language,
   ) => guardRemote(() async {
     await _remote.updateLocale(userId, language.code);
-    await (_database.update(_database.profilesTable)
-          ..where((row) => row.id.equals(userId)))
-        .write(ProfilesTableCompanion(locale: Value(language.code)));
+    await _update(userId, ProfilesTableCompanion(locale: Value(language.code)));
   });
+
+  Future<void> _update(String userId, ProfilesTableCompanion changes) =>
+      (_database.update(
+        _database.profilesTable,
+      )..where((row) => row.id.equals(userId))).write(changes);
 }
 
 extension on ProfileRow {

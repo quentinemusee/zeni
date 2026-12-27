@@ -28,7 +28,8 @@ Failure failureFromError(Object error) {
     SocketException() ||
     TimeoutException() ||
     ClientException() => const NetworkFailure(),
-    AuthRetryableFetchException() => const NetworkFailure(),
+    AuthRetryableFetchException() ||
+    FunctionsFetchException() => const NetworkFailure(),
     AuthException() => const UnauthorizedFailure(),
     // No row returned by `.single()`.
     PostgrestException(code: 'PGRST116' || 'P0002') => const NotFoundFailure(),

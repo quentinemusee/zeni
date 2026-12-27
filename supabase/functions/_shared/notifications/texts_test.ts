@@ -65,13 +65,16 @@ const EXPECTED: Record<Locale, Record<NotificationKind, [PushText, PushText]>> =
   fr: {
     budget_threshold: [
       {
-        title: "Courses : 80 % du budget",
+        title: "Courses\u00a0: 80\u00a0% du budget",
         body: "Maison · 412,50\u00a0€ dépensés sur 500,00\u00a0€",
       },
-      { title: "Courses : 80 % du budget", body: "Maison · Seuil d'alerte atteint ce mois-ci" },
+      {
+        title: "Courses\u00a0: 80\u00a0% du budget",
+        body: "Maison · Seuil d'alerte atteint ce mois-ci",
+      },
     ],
     consent_expiring: same({
-      title: "BoursoBank : le lien expire dans 3 jours",
+      title: "BoursoBank\u00a0: le lien expire dans 3 jours",
       body: "Reconnectez cette banque pour continuer à recevoir ses opérations.",
     }),
     change_request: same({
@@ -161,18 +164,18 @@ Deno.test("a budget is named after its category, as the user calls it", () => {
 
 Deno.test("the budget of the whole month is named as in the app", () => {
   const whole = content("budget_threshold", { category_id: null }, { category_key: null });
-  assertEquals(pushText(whole, "fr").title, "Toutes les dépenses : 80 % du budget");
+  assertEquals(pushText(whole, "fr").title, "Toutes les dépenses\u00a0: 80\u00a0% du budget");
   assertEquals(pushText(whole, "en").title, "All spending: 80% of the budget");
 });
 
 Deno.test("a budget with nothing available gives no percentage", () => {
   const spent = { percent: 100, spent_cents: 1200, budgeted_cents: -3000 };
   assertEquals(pushText(content("budget_threshold", spent), "fr"), {
-    title: "Courses : budget dépassé",
+    title: "Courses\u00a0: budget dépassé",
     body: "12,00\u00a0€ dépensés, il ne restait rien",
   });
   assertEquals(pushText(content("budget_threshold", spent, { discreet: true }), "fr"), {
-    title: "Courses : budget dépassé",
+    title: "Courses\u00a0: budget dépassé",
     body: "Il ne restait rien ce mois-ci",
   });
   assertEquals(pushText(content("budget_threshold", spent), "en"), {
@@ -188,9 +191,9 @@ Deno.test("a budget with nothing available gives no percentage", () => {
 Deno.test("the days left are counted in words", () => {
   const title = (days_left: number, locale: Locale) =>
     pushText(content("consent_expiring", { days_left }), locale).title;
-  assertEquals(title(1, "fr"), "BoursoBank : le lien expire dans 1 jour");
+  assertEquals(title(1, "fr"), "BoursoBank\u00a0: le lien expire dans 1 jour");
   assertEquals(title(1, "en"), "BoursoBank: the link expires in 1 day");
-  assertEquals(title(0, "fr"), "BoursoBank : le lien expire aujourd'hui");
+  assertEquals(title(0, "fr"), "BoursoBank\u00a0: le lien expire aujourd'hui");
   assertEquals(title(0, "en"), "BoursoBank: the link expires today");
 });
 

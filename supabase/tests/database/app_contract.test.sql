@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(92);
+select plan(102);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -168,6 +168,10 @@ select is(pg_temp.table_problem('settlements', '{"id":"string","space_id":"strin
 select is(pg_temp.table_problem('space_requests', '{"id":"string","space_id":"string","kind":["budget","provision"],"payload":"object","previous":null,"status":["applied","pending"],"created_by":"string","decided_by":"string","created_at":"string"}'), null, 'table space_requests');
 select is(pg_temp.table_problem('account_visibilities', '{"account_id":"string","space_id":"string","level":["balance"]}'), null, 'table account_visibilities');
 select is(pg_temp.table_problem('account_sources', '{"account_id":"string","owner_id":"string"}'), null, 'table account_sources');
+select is(pg_temp.table_problem('notifications', '{"id":"string","space_id":"string","kind":["budget_threshold","change_request","consent_expiring","large_expense","new_subscription"],"payload":"object","created_at":"string","read_at":"string"}'), null, 'table notifications');
+select is(pg_temp.table_problem('notification_settings', '{"user_id":"string","discreet":"boolean","budget_alerts":"boolean","consent_reminders":"boolean","change_requests":"boolean","applied_changes":"boolean","new_subscriptions":"boolean","large_expense_cents":"number"}'), null, 'table notification_settings');
+select is(pg_temp.table_problem('alert_thresholds', '{"user_id":"string","budget_id":"string","percents":"array"}'), null, 'table alert_thresholds');
+select is(pg_temp.table_problem('space_alert_mutes', '{"user_id":"string","space_id":"string"}'), null, 'table space_alert_mutes');
 select is(pg_temp.table_problem('v_net_worth', '{"space_id":"string","kind":["checking","investment","savings"],"currency":"string","balance_cents":"number","account_count":"number","expected_balance_cents":"number"}'), null, 'table v_net_worth');
 select is(pg_temp.table_problem('transactions', '{"currency":"string"}'), null, 'table transactions');
 select is(pg_temp.table_problem('shared_expense_shares', '{"user_id":"string","amount_cents":"number"}'), null, 'table shared_expense_shares');
@@ -243,6 +247,12 @@ select is(pg_temp.function_problem('set_shared_expense_category', '{p_transactio
 select is(pg_temp.function_problem('unshare_expense', '{p_transaction_id}', '{}', null), null, 'function unshare_expense');
 select is(pg_temp.function_problem('record_settlement', '{p_space_id, p_from, p_to, p_amount_cents, p_currency}', '{}', null), null, 'function record_settlement');
 select is(pg_temp.function_problem('delete_settlement', '{p_settlement_id}', '{}', null), null, 'function delete_settlement');
+select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
+select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
+select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');
+select is(pg_temp.function_problem('set_alert_thresholds', '{p_budget_id, p_percents}', '{}', null), null, 'function set_alert_thresholds');
+select is(pg_temp.function_problem('reset_alert_thresholds', '{p_budget_id}', '{}', null), null, 'function reset_alert_thresholds');
+select is(pg_temp.function_problem('set_space_alerts', '{p_space_id, p_enabled}', '{}', null), null, 'function set_space_alerts');
 
 select * from finish();
 rollback;

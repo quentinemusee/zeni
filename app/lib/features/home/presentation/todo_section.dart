@@ -4,14 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/action_tile.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
-import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
+import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
+import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -43,7 +46,7 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
     final theme = Theme.of(context);
     final space = widget.space;
     final now = ref.watch(clockProvider);
-    final me = ref.watch(authUserIdProvider).value;
+    final me = ref.watch(authUserIdProvider);
     final sort = ref.watch(sortCountsProvider);
     final banks = [
       for (final connection
@@ -72,6 +75,7 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
       for (final transfer in transfers)
         if (transfer.fromUser != me) _DebtTile(debt: transfer),
       if (sort.thisMonth == 0 && sort.older > 0) _SortTile(counts: sort),
+      if (ref.watch(offersAlertsProvider)) const AlertsOfferTile(),
     ];
     final hidden = _all ? 0 : items.length - _shown;
 
@@ -128,7 +132,7 @@ class _SortTile extends StatelessWidget {
         thisMonth > 0 && older > 0 ? l10n.todoOlder(older) : l10n.todoSortHint,
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => unawaited(const QuickSortRoute().push<void>(context)),
+      onTap: () => unawaited(openForm(context, const QuickSortRoute())),
     );
   }
 }
@@ -173,11 +177,15 @@ class _RequestTile extends ConsumerWidget {
         ref.watch(spaceMembersProvider(request.spaceId)).value ?? const [];
     final names = {for (final m in members) m.userId: m.displayName};
     final busy = ref.watch(sharingControllerProvider).isLoading;
-    void respond({required bool accept}) => unawaited(
-      ref
-          .read(sharingControllerProvider.notifier)
-          .change((sharing) => sharing.respond(request.id, accept: accept)),
-    );
+    void respond({required bool accept}) {
+      if (ReadOnly.refuses(context)) return;
+      unawaited(
+        ref
+            .read(sharingControllerProvider.notifier)
+            .change((sharing) => sharing.respond(request.id, accept: accept)),
+      );
+    }
+
     return ActionTile(
       leading: Icon(
         Icons.how_to_vote_outlined,
@@ -216,7 +224,7 @@ class _DebtTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.zeniColors;
-    final mine = debt.fromUser == ref.watch(authUserIdProvider).value;
+    final mine = debt.fromUser == ref.watch(authUserIdProvider);
     return ActionTile(
       leading: Icon(
         Icons.balance_outlined,

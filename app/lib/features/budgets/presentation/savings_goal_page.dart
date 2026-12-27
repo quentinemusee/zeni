@@ -4,6 +4,7 @@ import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
@@ -103,7 +104,7 @@ class _SavingsGoalFormState extends ConsumerState<_SavingsGoalForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16).aboveNavigationBar(context),
           children: [
             AmountField(
               controller: _target,

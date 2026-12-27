@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
@@ -25,7 +26,10 @@ class TotalsRefresher extends _$TotalsRefresher {
   /// Why the last ones could not be fetched, `null` when they were.
   @override
   Failure? build() {
-    ref.onDispose(() => _timer?.cancel());
+    // Nothing is known yet about the figures of the next user.
+    ref
+      ..watch(authUserIdProvider)
+      ..onDispose(() => _timer?.cancel());
     return null;
   }
 

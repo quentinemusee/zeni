@@ -6,6 +6,8 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/pace_bar.dart';
+import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -41,7 +43,7 @@ class ProvisionsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.provisionsTitle)),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => unawaited(const ProvisionRoute().push<void>(context)),
+        onPressed: () => unawaited(openForm(context, const ProvisionRoute())),
         icon: const Icon(Icons.add),
         label: Text(l10n.provisionAdd),
       ),
@@ -49,7 +51,12 @@ class ProvisionsPage extends ConsumerWidget {
         onRefresh: () =>
             ref.read(provisionsControllerProvider.notifier).refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            96,
+          ).aboveNavigationBar(context),
           children: [
             SectionHeader(
               title: l10n.provisionsSection,
@@ -106,7 +113,7 @@ class _ProvisionCard extends ConsumerWidget {
     return Card(
       child: InkWell(
         onTap: () =>
-            unawaited(ProvisionRoute(id: provision.id).push<void>(context)),
+            unawaited(openForm(context, ProvisionRoute(id: provision.id))),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -164,7 +171,12 @@ class _ProvisionCard extends ConsumerWidget {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
-                      onPressed: busy ? null : () => _adjust(ref, paid),
+                      onPressed: busy
+                          ? null
+                          : () {
+                              if (ReadOnly.refuses(context)) return;
+                              unawaited(_adjust(ref, paid));
+                            },
                       child: Text(
                         l10n.provisionAdjust(context.money(paid.paid)),
                       ),

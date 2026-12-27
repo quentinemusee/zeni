@@ -2,9 +2,10 @@
 
 Zeni is an Android budget app (Flutter + Supabase), usable alone or shared.
 The full specification is `docs/SPECS.md` (in French): read the relevant
-section before working on a milestone. Everything written in the repository
-(code, comments, docs, commit messages) is in **English**; talk to the user
-in French.
+section before working on a milestone, and `docs/app.md` before adding or
+changing a screen: navigation, sync, offline mode, building blocks, tests of
+the whole app. Everything written in the repository (code, comments, docs,
+commit messages) is in **English**; talk to the user in French.
 
 ## Layout
 
@@ -12,16 +13,25 @@ in French.
 app/                 Flutter app (package `zeni`)
   config/            dart-define files per flavor (public values only)
   l10n/              ARB files (app_en.arb is the template, app_fr.arb)
-  lib/app/           bootstrap, router (typed go_router routes), theme
+  lib/app/           bootstrap, router (typed go_router routes), shell (tabs,
+                     sheets), sync, lock, theme
   lib/core/          cross-cutting: Money, Result/Failure, config, l10n,
-                     drift database, Supabase helpers
+                     encrypted drift cache, Supabase helpers, platform/ (what
+                     the phone offers), ui/ (shared widgets)
   lib/features/<f>/  domain/ data/ presentation/
+  test/journeys/     the whole app on a fake server and a fake phone, screens
+                     compared with images, accessibility, monkeys
+  test/contract/     checks the fake server against the real schema
   tool/              check_coverage.dart (domain coverage gate)
 packages/zeni_lints/ analyzer plugin (avoid_hardcoded_ui_strings)
 supabase/            config.jsonc, migrations/, functions/, tests/ (pgTAP)
-  functions/_shared/bank/  BankDataProvider + Enable Banking adapter (Deno)
-hosting/             Firebase Hosting: bank return App Link pages, assetlinks
+  functions/_shared/bank/           BankDataProvider + Enable Banking (Deno)
+  functions/_shared/notifications/  texts and sending of the pushes
+hosting/             Firebase Hosting: bank return App Link pages, assetlinks,
+                     legal pages
+docs/app.md          how the app works, and how to test all of it
 docs/banks.md        bank setup (secrets, Vault) and per-bank capabilities
+docs/notifications.md  alerts: how they work, set-up, how to test a push
 .github/workflows/   ci.yml (checks), distribute.yml (App Distribution)
 ```
 
@@ -40,7 +50,9 @@ docs/banks.md        bank setup (secrets, Vault) and per-bank capabilities
   Supabase, write to drift, and expose `Stream`s. Never display data straight
   from a network response.
 - **Calculations live in Postgres** (views/functions), not in Dart, so the app
-  and the server alerts always agree.
+  and the server alerts always agree. Only series that show and decide nothing
+  (month ring, balance curve, last months) are computed in the Dart domain,
+  anchored on the figures of the server.
 - **Money is integer minor units**: `Money` (`int cents` + `Currency`) in Dart,
   `bigint` `*_cents` columns in Postgres. Never `double` for amounts
   (`Money.majorUnits` is for display only). Format with
@@ -56,7 +68,14 @@ docs/banks.md        bank setup (secrets, Vault) and per-bank capabilities
 - **Riverpod 3 with code generation only** (`@riverpod`), no manual
   providers. Controllers expose `AsyncValue<void>` whose error is a `Failure`.
 - **Navigation**: typed routes in `lib/app/router/routes.dart`
-  (go_router_builder); navigate with `const XRoute().go(context)`.
+  (go_router_builder): `go` to a tab, `push` what is looked at,
+  `openForm(context, route)` for every form, `openAccount(context, id)` for an
+  account. Never `push` a route of the tabs from a full-screen page.
+- **Offline is read-only**: whatever starts a change first asks
+  `ReadOnly.refuses(context)` (`openForm` and `askText` do).
+- **What the phone offers goes through `lib/core/platform/`**, a class and a
+  provider for each: never call a plugin from a widget, the tests of the whole
+  app would break.
 - **Material**: Flutter 3.50 moved Material to the `material_ui` package:
   import `package:material_ui/material_ui.dart`, not
   `package:flutter/material.dart`.
@@ -89,7 +108,9 @@ flutter pub get
 dart run build_runner build          # or `watch`; generated files are not committed
 dart format lib test tool
 flutter analyze --fatal-infos        # zero issues required
-flutter test --coverage && dart run tool/check_coverage.dart
+flutter test --coverage && dart run tool/check_coverage.dart   # one run at a time
+flutter test --update-goldens test/journeys/screens_test.dart  # then look at each image
+flutter test --update-goldens test/contract                    # after a change of FakeSupabase
 flutter run --flavor dev --dart-define-from-file=config/dev.json
 flutter build apk --release --flavor dev --dart-define-from-file=config/dev.json
 ```
@@ -102,8 +123,9 @@ Deploy with `supabase functions deploy --project-ref <ref>`.
 
 Hosting (from `hosting/`): `npx firebase-tools deploy --only hosting`.
 
-Database (from the repo root, needs Docker; `npx supabase@3.6.0` works if the
-CLI is not installed):
+Database (from the repo root; `npx supabase@3.6.0` works if the CLI is not
+installed). Without Docker, `node supabase/tests/local/run.mjs` runs the pgTAP
+tests in seconds (`supabase/tests/local/README.md`):
 
 ```sh
 supabase start                       # local stack, applies migrations
@@ -158,8 +180,13 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
   users listed in Google Auth Platform (app in "Testing").
 - A debug build (PC debug key) and an App Distribution build (CI key) of the
   dev flavor cannot replace each other: uninstall first.
+- Test everything automatically, without waiting for the user to try: a
+  journey for each feature, its screens in `screens_test.dart` and in
+  `accessibility_test.dart`.
 - Before committing: format, analyze (zero issues), tests, coverage gate, and
   `supabase test db` when SQL changed.
+- Every push to `main` reaches the testers: the app must do without what the
+  server does not have yet (deploy the server first when it cannot).
 - Pinned toolchain: Flutter 3.50.3 (Dart 3.14.3), Supabase CLI 3.6.0. Update
   `FLUTTER_VERSION` in both workflows together with `pubspec.yaml`, and
   `NDK_VERSION` to the new `flutter.ndkVersion` (CI installs the NDK itself).

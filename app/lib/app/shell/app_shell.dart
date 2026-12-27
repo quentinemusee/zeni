@@ -3,16 +3,19 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
-import 'package:zeni/app/sync/sync_notice.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/network.dart';
+import 'package:zeni/core/platform/pushes.dart';
+import 'package:zeni/core/supabase/live_changes.dart';
+import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
-import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
@@ -34,19 +37,37 @@ class _AppShellState extends ConsumerState<AppShell>
   /// How long the figures stay good when the app comes back.
   static const _freshness = Duration(minutes: 5);
 
+  /// Changes come in bunches: one sync, once they are all there, is enough.
+  static const _bunch = Duration(seconds: 1);
+
+  late final StreamSubscription<bool> _network;
+  late final StreamSubscription<void> _live;
+  late final StreamSubscription<String> _taps;
+  Timer? _soon;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(sharingControllerProvider.notifier).listen();
-      _sync();
+    _network = ref
+        .read(networkProvider)
+        .changes()
+        .listen((connected) => _onNetwork(connected: connected));
+    _live = ref.read(liveChangesProvider).changes().listen((_) {
+      _soon?.cancel();
+      _soon = Timer(_bunch, _sync);
     });
+    _taps = ref.read(pushesProvider).opened().listen(_open);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _soon?.cancel();
+    unawaited(_taps.cancel());
+    unawaited(_live.cancel());
+    unawaited(_network.cancel());
     super.dispose();
   }
 
@@ -55,12 +76,31 @@ class _AppShellState extends ConsumerState<AppShell>
     if (state != AppLifecycleState.resumed) return;
     // The day may have changed.
     ref.invalidate(clockProvider);
-    final synced = ref.read(appSyncProvider).lastSuccess;
+    final sync = ref.read(appSyncProvider);
+    final synced = sync.lastSuccess;
     final now = ref.read(clockProvider);
-    if (synced == null || now.difference(synced) >= _freshness) _sync();
+    if (sync.failure != null ||
+        synced == null ||
+        now.difference(synced) >= _freshness) {
+      _sync();
+    }
+  }
+
+  /// Catches up when the network is back, and tells when it is gone.
+  void _onNetwork({required bool connected}) {
+    final sync = ref.read(appSyncProvider);
+    final missedNothing = sync.failure == null && !sync.running;
+    if (!connected || !missedNothing) _sync();
   }
 
   void _sync() => unawaited(ref.read(appSyncProvider.notifier).refresh());
+
+  /// Opens the notification [id], tapped outside the app.
+  void _open(String id) {
+    // A sheet or a dialog would stay above it.
+    rootNavigatorKey.currentState?.popUntil((route) => route.settings is Page);
+    ActivityRoute(open: id).go(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,41 +145,43 @@ class _AppShellState extends ConsumerState<AppShell>
       },
       child: ActionFailures(
         child: Scaffold(
-          body: Column(
-            children: [
-              Expanded(child: shell),
-              const SyncNotice(),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (index) => shell.goBranch(
-              index,
-              // Tapping the tab one is on goes back to its first page.
-              initialLocation: index == shell.currentIndex,
+          body: shell,
+          bottomNavigationBar: PhoneBars(
+            behindButtons: Theme.of(context).colorScheme.surfaceContainer,
+            // Larger letters would cut "Transactions" in two on a small phone.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: NavigationBar(
+                selectedIndex: shell.currentIndex,
+                onDestinationSelected: (index) => shell.goBranch(
+                  index,
+                  // Tapping the tab one is on goes back to its first page.
+                  initialLocation: index == shell.currentIndex,
+                ),
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home),
+                    label: l10n.tabHome,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: const Icon(Icons.account_balance_wallet),
+                    label: l10n.accountsTitle,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    selectedIcon: const Icon(Icons.receipt_long),
+                    label: l10n.transactionsTitle,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.donut_large_outlined),
+                    selectedIcon: const Icon(Icons.donut_large),
+                    label: l10n.budgetTitle,
+                  ),
+                ],
+              ),
             ),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home),
-                label: l10n.tabHome,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: const Icon(Icons.account_balance_wallet),
-                label: l10n.accountsTitle,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.receipt_long_outlined),
-                selectedIcon: const Icon(Icons.receipt_long),
-                label: l10n.transactionsTitle,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.donut_large_outlined),
-                selectedIcon: const Icon(Icons.donut_large),
-                label: l10n.budgetTitle,
-              ),
-            ],
           ),
         ),
       ),
