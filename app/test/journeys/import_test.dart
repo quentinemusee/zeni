@@ -172,6 +172,24 @@ void main() {
     await zeni.see('Add 1 transaction');
   });
 
+  testWidgets('another file comes in after a lost answer', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
+    await import(zeni, 'PEA');
+    zeni.server.lostAnswers.add('import_lines');
+    await zeni.tap('Add 4 transactions');
+    await zeni.see(RegExp('^No connection'));
+    zeni.server.lostAnswers.clear();
+    zeni.documents.put(
+      'avant.csv',
+      bankFileOf(const [], others: ['12/10/2025;PRLV SPOTIFY;-10,99']),
+    );
+    await zeni.tapIcon('Choose another file');
+    await zeni.tap('Add 1 transaction');
+    await zeni.see('1 transaction added');
+    expect(booked(zeni.server, DemoHousehold.pea), hasLength(5));
+  });
+
   testWidgets('the balance is the one the user prefers', (tester) async {
     final server = FakeSupabase();
     account(server, DemoHousehold.pea)['balance_at'] =

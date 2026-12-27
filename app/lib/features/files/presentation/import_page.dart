@@ -91,15 +91,15 @@ class _Ready extends _Step {
 }
 
 class _ImportPageState extends ConsumerState<ImportPage> {
-  /// Made once: the server never brings the same import in twice, even when
-  /// the app missed its answer.
-  final String _importId = const Uuid().v4();
-
   _Step _step = const _Nothing();
   String? _fileName;
 
   /// What the file says, once it is read.
   Statement? _statement;
+
+  /// Made once for a [_statement]: the server never brings the same import in
+  /// twice, even when the app missed its answer.
+  String _importId = '';
 
   @override
   void initState() {
@@ -168,6 +168,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   /// with the account.
   Future<void> _follow(Statement statement) async {
     _statement = statement;
+    _importId = const Uuid().v4();
     final missing = statement.layout.missing;
     if (missing != null && statement.table.of(missing).isNotEmpty) {
       return _show(_Unclear(missing));
@@ -292,11 +293,8 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(importsControllerProvider.notifier);
-    final count = await controller.importLines(
-      _importId,
-      widget.accountId,
-      draft,
-    );
+    final id = _importId;
+    final count = await controller.importLines(id, widget.accountId, draft);
     if (count == null) return;
     if (count == 0) {
       showMessageOn(messenger, l10n.importNothingNew);
@@ -306,7 +304,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         l10n.importDone(count),
         action: l10n.undo,
         onAction: () async {
-          if (await controller.undo(_importId)) {
+          if (await controller.undo(id)) {
             showMessageOn(messenger, l10n.importUndone);
           }
         },

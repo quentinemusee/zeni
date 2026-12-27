@@ -135,6 +135,9 @@ what Zeni knows in CSV files.
   asks (`StatementLayout.missing`). When the file of a bank is not understood,
   first add one like it to `test/support/bank_files.dart`: every sample goes
   through all the tests.
+- **Damaged files**: any app may send anything, up to 5 MB. `readCells` cuts
+  what is far longer than a statement, and no regular expression may go back
+  over a long text: it would freeze the page for minutes.
 - **Nothing twice**: Postgres compares the file with the account
   (`preview_import`): the same amount, four days apart at most, the most alike
   label first. A line only matches one transaction, so two coffees at the same
@@ -145,8 +148,8 @@ what Zeni knows in CSV files.
   `WhichAccountPage` asks which account it is for, and `MatchAccounts` puts the
   one that already has the most of its operations first: it follows the rule of
   the server, in the cache, and decides nothing.
-- **Lost answers**: the page chooses the id of its import. Asking twice for
-  the same one adds nothing.
+- **Lost answers**: the page chooses the id of the import, a new one for each
+  file. Asking twice for the same one adds nothing.
 - **Balance**: `ImportDraft` shows the one the account will have. The server
   moves it only by what is later than `counted_until`, the last day that the
   balance already counts.
