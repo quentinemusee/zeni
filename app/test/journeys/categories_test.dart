@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' show ListTile, Offset;
 
 import '../support/demo_household.dart';
 import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
 
 /// Making the categories one's own, and creating one on the way.
@@ -208,5 +209,145 @@ void main() {
       zeni.server.limitOf(DemoHousehold.meSpace, '${pottery['id']}'),
       isNotNull,
     );
+  });
+
+  group('in a shared space', () {
+    Future<ZeniTester> openShared(WidgetTester tester) async {
+      final zeni = await ZeniTester.start(tester);
+      await zeni.tap('Maison');
+      await zeni.openTab('Transactions');
+      await zeni.tapIcon('Show menu');
+      await zeni.tap('Categories');
+      return zeni;
+    }
+
+    /// What the user created or copied under [parent], or at the first level.
+    List<Object?> own(ZeniTester zeni, {Object? parent}) => [
+      for (final row in zeni.server.data.categories)
+        if (row['space_id'] == DemoHousehold.meSpace &&
+            row['name_key'] == null &&
+            row['parent_id'] == parent)
+          row['name'],
+    ];
+
+    testWidgets('a category tells who created it, and is copied in one tap', (
+      tester,
+    ) async {
+      final zeni = await openShared(tester);
+      await zeni.see('Created by Alex Martin · Plantes, Outils');
+      await zeni.tap('Jardin');
+      await zeni.tap('Edit');
+      await zeni.tap('Add to my categories');
+      await zeni.see('In your categories');
+      zeni.dontSee('Add to my categories');
+      expect(own(zeni), ['Jardin']);
+      final garden = saved(zeni, (row) => row['name'] == 'Jardin')!;
+      expect(garden, containsPair('color', '#43A047'));
+      expect(garden, containsPair('icon', 'park'));
+      expect(own(zeni, parent: garden['id']), ['Plantes', 'Outils']);
+
+      // A second tap has nothing left to do.
+      final calls = zeni.server.calls.length;
+      await zeni.tap('In your categories');
+      expect(zeni.server.calls, hasLength(calls));
+
+      // The copy lives its own life: Alex changes theirs, it stays.
+      zeni.server.data.categories
+        ..removeWhere(
+          (row) => row['id'] == DemoHousehold.category('space-home', 'Outils'),
+        )
+        ..firstWhere(
+          (row) => row['id'] == DemoHousehold.category('space-home', 'Jardin'),
+        )['name'] = 'Potager';
+      await zeni.back();
+      await zeni.back();
+      await zeni.openTab('Home');
+      await zeni.tap('Personal');
+      await zeni.openTab('Transactions');
+      await zeni.tapIcon('Show menu');
+      await zeni.tap('Categories');
+      await zeni.see('Jardin');
+      await zeni.see('Plantes, Outils');
+      zeni.dontSee(RegExp('Created by'));
+    });
+
+    testWidgets('a subcategory is copied in the same place', (tester) async {
+      final zeni = await openShared(tester);
+      await zeni.tap('Jardin');
+      await zeni.tap('Outils');
+      await zeni.tap('Add to my categories');
+      await zeni.see('In your categories');
+      final garden = saved(zeni, (row) => row['name'] == 'Jardin')!;
+      expect(own(zeni, parent: garden['id']), ['Outils']);
+
+      // The rest of the category is still to copy.
+      await zeni.back();
+      await zeni.tap('Edit');
+      await zeni.tap('Add to my categories');
+      await zeni.see('In your categories');
+      expect(own(zeni), ['Jardin']);
+      expect(own(zeni, parent: garden['id']), ['Outils', 'Plantes']);
+    });
+
+    testWidgets('a copy that is cut short ends the next time', (tester) async {
+      final zeni = await openShared(tester);
+      await zeni.tap('Jardin');
+      await zeni.tap('Edit');
+      final functions = zeni.server.functions;
+      final create = functions['create_category']!;
+      functions['create_category'] = FakeFunction(
+        create.parameters,
+        returns: create.returns,
+        (p) {
+          zeni.server.offline = true;
+          return create.run(p);
+        },
+      );
+      await zeni.tap('Add to my categories');
+      await zeni.see(offline);
+      expect(own(zeni), ['Jardin']);
+
+      functions['create_category'] = create;
+      zeni.server.offline = false;
+      await zeni.tap('Add to my categories');
+      await zeni.see('In your categories');
+      zeni.dontSee(offline);
+      final garden = saved(zeni, (row) => row['name'] == 'Jardin')!;
+      expect(own(zeni), ['Jardin']);
+      expect(own(zeni, parent: garden['id']), ['Plantes', 'Outils']);
+    });
+
+    testWidgets('only what the others created tells it', (tester) async {
+      final zeni = await openShared(tester);
+      await zeni.tap('New category');
+      await zeni.type('Name', 'Garage');
+      await zeni.tap('Save');
+      await zeni.tap('Garage');
+      expect(find.textContaining('Created by'), findsOneWidget);
+      // One's own, in the group, is not among the personal ones either.
+      await zeni.tap('Edit');
+      await zeni.see('Add to my categories');
+      await zeni.back();
+      // The default ones are everywhere.
+      await zeni.tap('Housing');
+      await zeni.tap('Energy');
+      await zeni.see('Hide');
+      zeni
+        ..dontSee('Add to my categories')
+        ..dontSee('In your categories');
+    });
+
+    testWidgets('sorting tells who created a category', (tester) async {
+      final zeni = await ZeniTester.start(tester);
+      await zeni.tap('Maison');
+      await zeni.openTab('Transactions');
+      await zeni.tap(RegExp('^Grand Frais'));
+      await zeni.tap('Category');
+      await zeni.see('Jardin');
+      await zeni.see('Created by Alex Martin');
+      await zeni.type('Find or create a category', 'plan');
+      await zeni.see('In Jardin · Created by Alex Martin');
+      await zeni.tap('Plantes');
+    });
   });
 }

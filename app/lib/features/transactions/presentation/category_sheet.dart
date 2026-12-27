@@ -9,6 +9,7 @@ import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// Creates a category of [spaceId], under [parent] if any.
 Future<void> createCategory(
@@ -120,6 +121,9 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     final busy = ref.watch(transactionsControllerProvider).isLoading;
     final category = widget.category;
     final parent = widget.parent;
+    final copy = category == null
+        ? null
+        : ref.watch(categoryCopyProvider(category.id));
     return SingleChildScrollView(
       padding: EdgeInsets.only(
         bottom: 16 + MediaQuery.viewInsetsOf(context).bottom,
@@ -178,6 +182,32 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
               child: Text(l10n.save),
             ),
           ),
+          if (category != null && copy != null)
+            // What the tile becomes is the answer to the tap.
+            Semantics(
+              liveRegion: true,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: copy.isEmpty
+                    ? Icon(
+                        Icons.check,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : const Icon(Icons.library_add_outlined),
+                title: Text(
+                  copy.isEmpty ? l10n.categoryCopied : l10n.categoryCopy,
+                ),
+                enabled: !busy || copy.isEmpty,
+                onTap: copy.isEmpty
+                    ? null
+                    : () => unawaited(
+                        _controller.copyCategory(
+                          category.id,
+                          spaceId: copy.spaceId,
+                        ),
+                      ),
+              ),
+            ),
           if (category != null)
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
