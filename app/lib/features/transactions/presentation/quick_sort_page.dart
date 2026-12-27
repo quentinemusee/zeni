@@ -70,7 +70,7 @@ class _SortCard extends ConsumerWidget {
 
   void _sort(WidgetRef ref, String categoryId) {
     unawaited(HapticFeedback.lightImpact());
-    ref.read(quickSortProvider.notifier).sort(categoryId);
+    ref.read(quickSortProvider.notifier).sort(group, categoryId);
   }
 
   @override
@@ -85,14 +85,19 @@ class _SortCard extends ConsumerWidget {
     final first = suggestions.firstOrNull;
     final still = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: still ? 1 : 0, end: 1),
-      duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
-      builder: (context, shown, child) => Opacity(
-        opacity: shown,
-        child: Transform.translate(
-          offset: Offset(0, 24 * (1 - shown)),
-          child: child,
+      builder: (context, shown, child) => IgnorePointer(
+        // Nobody has read this card yet: the tap is the second of two on the
+        // one before.
+        ignoring: shown < 1,
+        child: Opacity(
+          opacity: still ? 1 : shown,
+          child: Transform.translate(
+            offset: Offset(0, still ? 0 : 24 * (1 - shown)),
+            child: child,
+          ),
         ),
       ),
       child: ListView(
@@ -125,7 +130,7 @@ class _SortCard extends ConsumerWidget {
             onDismissed: (direction) =>
                 direction == DismissDirection.startToEnd && first != null
                 ? _sort(ref, first.id)
-                : notifier.later(),
+                : notifier.later(group),
             child: _GroupCard(group: group),
           ),
           const SizedBox(height: 24),
@@ -148,7 +153,10 @@ class _SortCard extends ConsumerWidget {
               if (id != null && context.mounted) _sort(ref, id);
             },
           ),
-          TextButton(onPressed: notifier.later, child: Text(l10n.sortLater)),
+          TextButton(
+            onPressed: () => notifier.later(group),
+            child: Text(l10n.sortLater),
+          ),
         ],
       ),
     );

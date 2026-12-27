@@ -117,6 +117,12 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
   Future<String?> _pick(String? selected) =>
       pickCategory(context, widget.transaction.spaceId, selectedId: selected);
 
+  void _remove(_Part part) {
+    // The second of two quick taps finds it gone.
+    if (!_parts.remove(part)) return;
+    setState(part.controller.dispose);
+  }
+
   Future<void> _save() async {
     final saved = await ref
         .read(transactionsControllerProvider.notifier)
@@ -168,7 +174,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
             },
           ),
         ),
-        for (final (index, part) in _parts.indexed)
+        for (final part in _parts)
           Padding(
             // Removing a part leaves the fields of the others alone.
             key: ObjectKey(part),
@@ -224,9 +230,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
                 if (_parts.length > 1)
                   IconButton(
                     tooltip: l10n.delete,
-                    onPressed: () => setState(
-                      () => _parts.removeAt(index).controller.dispose(),
-                    ),
+                    onPressed: () => _remove(part),
                     icon: const Icon(Icons.close),
                   ),
               ],

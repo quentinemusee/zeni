@@ -29,6 +29,10 @@ class SharingController extends _$SharingController {
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
+  /// Whether a change is under way. The second of two quick taps comes before
+  /// its button turns grey: what a button sends at once checks this first.
+  bool get _isBusy => state.isLoading;
+
   Future<Result<T, Failure>> _run<T>(
     Future<Result<T, Failure>> Function() action,
   ) async {
@@ -84,9 +88,13 @@ class SharingController extends _$SharingController {
 
   /// Makes a link that lets others join; returns its token, `null` when it
   /// failed.
-  Future<String?> invite(String spaceId) async => (await _run(
-    () => ref.read(sharingRepositoryProvider).createInvitation(spaceId),
-  )).valueOrNull;
+  Future<String?> invite(String spaceId) async {
+    if (_isBusy) return null;
+    final result = await _run(
+      () => ref.read(sharingRepositoryProvider).createInvitation(spaceId),
+    );
+    return result.valueOrNull;
+  }
 
   /// Leaves a shared space; the personal space shows again.
   Future<bool> leave(String spaceId) async {
@@ -111,7 +119,7 @@ class SharingController extends _$SharingController {
     Future<Result<void, Failure>> Function(SharingRepository sharing) change,
   ) async {
     final space = ref.read(currentSpaceProvider).value;
-    if (space == null) return false;
+    if (space == null || _isBusy) return false;
     final result = await _change(
       () => ref.read(sharingChangesProvider).inSpace(space.id, change),
     );
@@ -142,6 +150,7 @@ class SharingController extends _$SharingController {
   /// Marks a personal bank account as common in [spaceId]; returns the id of
   /// the common account, null when it failed.
   Future<String?> shareAccount(String accountId, String spaceId) async {
+    if (_isBusy) return null;
     final result = await _change(
       () =>
           ref.read(sharingRepositoryProvider).shareAccount(accountId, spaceId),
@@ -169,6 +178,7 @@ class SharingController extends _$SharingController {
 
   /// Moves a manual account to [spaceId], then fetches the accounts again.
   Future<bool> moveAccount(String accountId, String spaceId) async {
+    if (_isBusy) return false;
     final result = await _change(
       () => ref.read(sharingRepositoryProvider).moveAccount(accountId, spaceId),
     );

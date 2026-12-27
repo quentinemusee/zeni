@@ -62,9 +62,14 @@ class TransactionsController extends _$TransactionsController {
   }
 
   /// Copies a category into [spaceId].
-  Future<bool> copyCategory(String categoryId, {required String spaceId}) {
+  Future<bool> copyCategory(
+    String categoryId, {
+    required String spaceId,
+  }) async {
+    // The second of two quick taps would make a second copy.
+    if (state.isLoading) return false;
     final l10n = ref.read(translationsProvider);
-    return _run(
+    return await _run(
       () => ref.read(copyCategoryProvider)(
         categoryId,
         spaceId: spaceId,
