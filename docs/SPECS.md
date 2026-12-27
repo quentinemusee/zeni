@@ -244,7 +244,7 @@ Les alertes de budget sont des seuils en pourcentage, aussi nombreux que voulu ;
 | Demande d'accord | Un membre propose un changement de réglage partagé | Activée |
 | Changement appliqué | Un changement s'applique grâce à l'autorisation globale | Activée |
 | Contribution manquante | Le virement vers le compte commun n'est pas arrivé à la date prévue | Activée |
-| Récap mensuel | Premier jour du mois budgétaire | Activée |
+| Récap mensuel | Le premier matin du mois budgétaire suivant, si de l'argent est entré ou sorti | Activée |
 | Grosse dépense | Transaction au-dessus d'un montant choisi | Désactivée |
 | Nouvel abonnement détecté | Un prélèvement récurrent apparaît | Activée |
 
@@ -268,12 +268,25 @@ L'app répond d'abord à « combien puis-je encore dépenser ? », et chaque chi
 | Accueil | L'anneau du mois : le disponible au centre, les dépenses sur le trait, un repère à faire tourner pour revoir chaque jour ou voir la fin du mois. Puis « À faire » (accords, reconnexions, remboursements, opérations à trier), les comptes, les échéances à venir et les budgets à surveiller. |
 | Comptes | Le patrimoine, un bouton « Toutes les opérations », puis les comptes par type. Un compte s'ouvre sur ses opérations et la courbe de son solde ; on passe de l'un à l'autre sans revenir à la liste. |
 | Opérations | Celles de tous les comptes, mélangées. Une seule barre de recherche comprend un nom, un montant ou une date (« Lidl, > 50 €, novembre »), avec des filtres par compte et par sens. |
-| Budget | Les budgets, objectifs et provisions du mois. Un budget s'ouvre sur ses opérations et ses derniers mois. |
+| Budget | Les budgets, objectifs et provisions du mois. Un budget s'ouvre sur ses opérations et ses derniers mois. Un mois terminé commence par son bilan. |
 
 - Les espaces sont des pastilles en haut de l'accueil ; celle qui attend une réponse porte un point.
 - L'avatar ouvre les paramètres, la cloche l'activité (les notifications des 90 derniers jours).
 - Le **tri express** présente une par une les opérations sans catégorie, avec des suggestions tirées de l'historique ; celles du même libellé sont classées ensemble.
 - Les montants se masquent d'un geste, pour ouvrir l'app en public.
+
+### Le bilan d'un mois terminé
+
+Le récap mensuel n'est pas un écran à part : un mois passé de l'onglet Budget raconte comment il s'est terminé, et tous les mois passés le font.
+
+- **Ce qu'il en reste**, en une phrase : « Il vous est resté 821 € », ou de combien les dépenses ont dépassé les revenus. Puis l'écart avec d'habitude, et si les limites ont tenu.
+- **Ce qui a changé** : les catégories qui ont coûté plus ou moins que la moyenne des trois mois précédents, cinq au plus, à la même échelle. Chacune s'ouvre sur ses opérations et ses derniers mois, avec un bouton pour lui fixer une limite.
+- **Dépenses inhabituelles** : celles qui valent au moins le double de toutes les autres de leur catégorie sur ces trois mois, trois au plus.
+- **Ce qui reste à trier** ce mois-là, avec le tri express limité à ce mois : un bilan n'est juste qu'une fois les opérations triées.
+
+Un écart se tait sous 5 € ou 2 % d'un mois habituel, une dépense inhabituelle sous 20 € ou 5 %. Un mois n'est comparé qu'à des mois connus en entier : ni celui où l'historique de la banque commence, ni ceux d'avant l'ajout d'un compte utilisé depuis.
+
+La notification du premier matin l'ouvre. Sur l'accueil, « Décembre est terminé » le propose pendant sept jours, jusqu'à ce qu'il ait été vu.
 
 ## Autres fonctionnalités et feuille de route
 

@@ -230,6 +230,40 @@ void main() {
       );
     });
 
+    test('tells which categories the money went to', () {
+      Map<String, int> spent(int cents, {String id = 't', String? category}) =>
+          rules.spentByCategory(transaction(cents, id: id, category: category));
+      expect(spent(-1000, category: 'groceries'), {'groceries': 1000});
+      expect(spent(1000, category: 'groceries'), {'groceries': -1000});
+      // The parts of the space only.
+      expect(spent(-1000, id: 'split'), {'groceries': 700});
+      expect(spent(-900, id: 'whole', category: 'food'), {'food': 900});
+      expect(spent(-900, id: 'insurance', category: 'food'), isEmpty);
+      expect(spent(-1000, category: 'savings'), isEmpty);
+      expect(spent(-1000), isEmpty);
+    });
+
+    test('adds up the parts of a same category', () {
+      final rules = SpendingRules(
+        spaceId: 's',
+        categories: {'food': category('food')},
+        splits: {
+          'split': [
+            for (final cents in [-700, -200])
+              TransactionSplit(
+                id: '$cents',
+                transactionId: 'split',
+                categoryId: 'food',
+                amount: Money.eur(cents),
+              ),
+          ],
+        },
+      );
+      expect(rules.spentByCategory(transaction(-900, id: 'split')), {
+        'food': 900,
+      });
+    });
+
     test('narrows to a category and its subcategories', () {
       int spent(String wanted, String id) => rules.spentCents(
         transaction(-1000, category: id),

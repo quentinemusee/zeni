@@ -14,6 +14,9 @@ import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/presentation/month_recap.dart';
+import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/contributions/domain/entities/contributions.dart';
 import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
 import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
@@ -85,6 +88,8 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
         if (transfer.fromUser == me) _DebtTile(debt: transfer),
       if (ref.watch(unknownTransfersProvider).firstOrNull case final transfer?)
         _SenderTile(transfer: transfer),
+      if (ref.watch(endedMonthProvider) case final month?)
+        _EndedMonthTile(month: month),
       if (sort.thisMonth > 0) _SortTile(counts: sort),
       for (final connection in expiring) _ConsentTile(connection: connection),
       for (final transfer in transfers)
@@ -126,6 +131,25 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The month that ended: how it went waits among the budgets.
+class _EndedMonthTile extends ConsumerWidget {
+  const new({required this.month});
+
+  final BudgetMonth month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return ListTile(
+      leading: Icon(recapIcon, color: context.zeniColors.indigo),
+      title: Text(monthOverText(l10n, month)),
+      subtitle: Text(l10n.monthOverHint),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showBudgetMonth(context, ref, month),
     );
   }
 }

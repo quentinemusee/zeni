@@ -67,7 +67,11 @@ Future<List<String>> outOfKeyboardReach(WidgetTester tester) async {
   ];
   await tester.sendKeyEvent(LogicalKeyboardKey.tab);
   await tester.pumpAndSettle();
-  return [...missed, if (!keyboardFocusShows()) 'the focus of a keyboard'];
+  final isLost = !keyboardFocusShows();
+  // Back to fingers, beside the screen: the highlight goes.
+  await tester.tapAt(const Offset(-1, -1));
+  await tester.pumpAndSettle();
+  return [...missed, if (isLost) 'the focus of a keyboard'];
 }
 
 /// Whether what the keys of a keyboard act on shows, at least in part.

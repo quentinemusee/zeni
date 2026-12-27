@@ -23,24 +23,48 @@ typedef SpentCents = int Function(
   String? categoryId,
 });
 
+/// What a transaction adds to the spending of each category of the space, in
+/// cents.
+typedef SpentByCategory = Map<String, int> Function(
+  AccountTransaction transaction,
+);
+
 /// How each transaction counts as spending in the current space (see
-/// [SpendingRules]): those of current accounts, and the expenses shared
-/// with it.
+/// [SpendingRules]).
 @riverpod
 SpentCents spentCents(Ref ref) {
+  final (:counts, :rules) = ref.watch(_spendingProvider);
+  return (transaction, {categoryId}) => counts(transaction)
+      ? rules.spentCents(transaction, categoryId: categoryId)
+      : 0;
+}
+
+/// The same, one category at a time.
+@riverpod
+SpentByCategory spentByCategory(Ref ref) {
+  final (:counts, :rules) = ref.watch(_spendingProvider);
+  return (transaction) =>
+      counts(transaction) ? rules.spentByCategory(transaction) : const {};
+}
+
+/// The rules of the current space, and which transactions they are about:
+/// those of current accounts, and the expenses shared with it.
+@riverpod
+({bool Function(AccountTransaction transaction) counts, SpendingRules rules})
+_spending(Ref ref) {
   final spaceId = ref.watch(
     currentSpaceProvider.select((space) => space.value?.id),
   );
   final accounts = ref.watch(accountsByIdProvider);
-  final rules = SpendingRules(
-    spaceId: spaceId ?? '',
-    categories: ref.watch(categoriesByIdProvider),
-    splits: ref.watch(transactionPartsProvider).value ?? const {},
-    provisioned: {...?ref.watch(provisionLinksProvider).value?.keys},
+  return (
+    counts: (transaction) =>
+        accounts[transaction.accountId]?.kind == AccountKind.checking ||
+        transaction.sharedSpaceId == spaceId,
+    rules: SpendingRules(
+      spaceId: spaceId ?? '',
+      categories: ref.watch(categoriesByIdProvider),
+      splits: ref.watch(transactionPartsProvider).value ?? const {},
+      provisioned: {...?ref.watch(provisionLinksProvider).value?.keys},
+    ),
   );
-  return (transaction, {categoryId}) =>
-      accounts[transaction.accountId]?.kind == AccountKind.checking ||
-          transaction.sharedSpaceId == spaceId
-      ? rules.spentCents(transaction, categoryId: categoryId)
-      : 0;
 }

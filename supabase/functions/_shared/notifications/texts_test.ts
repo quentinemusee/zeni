@@ -49,6 +49,12 @@ const PAYLOADS: Payloads = {
     received_cents: 0,
     currency: "EUR",
   },
+  month_ended: {
+    month: "2026-08-01",
+    income_cents: 245000,
+    spent_cents: 184235,
+    currency: "EUR",
+  },
 };
 
 function content<K extends NotificationKind>(
@@ -111,6 +117,10 @@ const EXPECTED: Record<Locale, Record<NotificationKind, [PushText, PushText]>> =
         body: "Maison · Elle était attendue le 5 décembre",
       },
     ],
+    month_ended: [
+      { title: "Août est terminé", body: "Maison · 1\u202f842,35\u00a0€ dépensés" },
+      { title: "Août est terminé", body: "Maison · Voyez comment le mois s'est passé" },
+    ],
   },
   en: {
     budget_threshold: [
@@ -149,6 +159,10 @@ const EXPECTED: Record<Locale, Record<NotificationKind, [PushText, PushText]>> =
         title: "Your contribution has not arrived",
         body: "Maison · It was expected on December 5",
       },
+    ],
+    month_ended: [
+      { title: "August is over", body: "Maison · €1,842.35 spent" },
+      { title: "August is over", body: "Maison · See how the month went" },
     ],
   },
 };
@@ -234,6 +248,19 @@ Deno.test("a contribution paid in part tells what is missing", () => {
     pushText(partly, "en").body,
     "€150.00 missing out of €600.00 expected on December 5",
   );
+});
+
+Deno.test("a month of one's own compares what went out with what came in", () => {
+  const body = (payload: Partial<Payloads["month_ended"]>, locale: Locale) =>
+    pushText(content("month_ended", payload), locale).body;
+  assertEquals(
+    body({}, "fr"),
+    "1\u202f842,35\u00a0€ dépensés sur 2\u202f450,00\u00a0€ reçus",
+  );
+  assertEquals(body({}, "en"), "€1,842.35 spent out of €2,450.00 received");
+  assertEquals(body({ income_cents: 0 }, "en"), "€1,842.35 spent");
+  // Refunds only.
+  assertEquals(body({ spent_cents: -500, income_cents: 0 }, "en"), "€0.00 spent");
 });
 
 Deno.test("every kind of request has a name, whoever asked", () => {

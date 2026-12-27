@@ -51,6 +51,27 @@ final class SpendingRules {
     );
   }
 
+  /// What [transaction] adds to each category it is sorted in, in cents, by
+  /// the same rules; empty when it is no spending.
+  Map<String, int> spentByCategory(AccountTransaction transaction) {
+    if (provisioned.contains(transaction.id)) return const {};
+    final spent = <String, int>{};
+    void add(String? id, int cents) {
+      final counted = _spent(id, cents, null);
+      if (counted != 0) spent[id!] = (spent[id] ?? 0) + counted;
+    }
+
+    final parts = splits[transaction.id];
+    if (parts == null || parts.isEmpty) {
+      add(transaction.categoryId, transaction.amount.cents);
+    } else {
+      for (final part in parts) {
+        add(part.categoryId, part.amount.cents);
+      }
+    }
+    return spent;
+  }
+
   int _spent(String? id, int cents, String? wanted) {
     final category = categories[id];
     if (category == null || category.spaceId != spaceId) return 0;

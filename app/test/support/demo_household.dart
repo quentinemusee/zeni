@@ -109,6 +109,7 @@ class DemoHousehold {
       'new_subscriptions': true,
       'large_expense_cents': 50000,
       'contribution_reminders': true,
+      'monthly_summaries': true,
     },
   ];
 
@@ -193,6 +194,7 @@ class DemoHousehold {
       'new_subscriptions': true,
       'large_expense_cents': null,
       'contribution_reminders': true,
+      'monthly_summaries': true,
     });
     alertThresholds.add({
       'user_id': me,
@@ -1143,15 +1145,18 @@ class DemoHousehold {
       'request_kind': 'budget',
       'author_name': 'Alex Martin',
     }, space: homeSpace);
-    tell('budget_threshold', _ago(days: 2, hour: 5), {
-      'budget_id': 'budget-restaurants',
-      'category_id': category(meSpace, 'restaurants'),
-      'percent': 100,
-      'spent_cents': restaurants.reduce((sum, cents) => sum + cents),
-      'budgeted_cents': 6000,
-      'currency': 'EUR',
-      'month': day(DateTime(today.year, today.month)),
-    }, space: meSpace);
+    // A month that starts has nothing to tell yet.
+    if (restaurants.isNotEmpty) {
+      tell('budget_threshold', _ago(days: 2, hour: 5), {
+        'budget_id': 'budget-restaurants',
+        'category_id': category(meSpace, 'restaurants'),
+        'percent': 100,
+        'spent_cents': restaurants.reduce((sum, cents) => sum + cents),
+        'budgeted_cents': 6000,
+        'currency': 'EUR',
+        'month': day(DateTime(today.year, today.month)),
+      }, space: meSpace);
+    }
     tell(
       'large_expense',
       _ago(days: 10, hour: 5),
@@ -1189,6 +1194,18 @@ class DemoHousehold {
         'budgeted_cents': 12000,
         'currency': 'EUR',
         'month': day(lastMonth.key),
+      },
+      space: meSpace,
+      read: true,
+    );
+    tell(
+      'month_ended',
+      _ago(days: today.day - 1, hour: 7),
+      {
+        'month': day(lastMonth.key),
+        'currency': 'EUR',
+        'income_cents': 245000,
+        'spent_cents': 214730,
       },
       space: meSpace,
       read: true,

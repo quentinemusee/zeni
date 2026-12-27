@@ -32,6 +32,7 @@ void main() {
     appliedChanges: true,
     newSubscriptions: true,
     contributionReminders: true,
+    monthlySummaries: true,
     largeExpenseCents: 50000,
   );
 
@@ -173,6 +174,19 @@ void main() {
             .having((e) => e.expected, 'expected', const Money.eur(60000))
             .having((e) => e.received, 'received', const Money.eur(20000)),
       );
+      expect(
+        read('month_ended', {
+          'month': '2026-12-01',
+          'currency': 'EUR',
+          'income_cents': 245000,
+          'spent_cents': 184235,
+        }),
+        isA<MonthEnded>().having(
+          (e) => e.month,
+          'month',
+          BudgetMonth(2026, 12),
+        ),
+      );
     });
 
     test('of a later version of the server is skipped', () {
@@ -214,7 +228,9 @@ void main() {
         AlertKind.changes,
         AlertKind.subscriptions,
         AlertKind.contributions,
+        AlertKind.months,
       });
+      expect(settings.unsupported, isEmpty);
       expect(settings.thresholds, [80, 100]);
       expect(settings.ownThresholds, {
         'food': [50],
@@ -232,14 +248,21 @@ void main() {
     test('does without what an older server does not tell', () async {
       answer(
         settings: NotificationSettingsDto.fromJson(
-          settings.toJson()..remove('contribution_reminders'),
+          settings.toJson()..remove('monthly_summaries'),
         ),
       );
       await repository.refresh();
 
-      final kinds = (await cached()).kinds;
-      expect(kinds, contains(AlertKind.subscriptions));
-      expect(kinds, isNot(contains(AlertKind.contributions)));
+      final told = await cached();
+      expect(told.kinds, contains(AlertKind.contributions));
+      expect(told.kinds, isNot(contains(AlertKind.months)));
+      expect(told.unsupported, {AlertKind.months});
+
+      // The server is updated.
+      answer();
+      await repository.refresh();
+      expect((await cached()).unsupported, isEmpty);
+      expect((await cached()).kinds, contains(AlertKind.months));
     });
 
     test('has nothing to tell while the server knows no alert', () async {

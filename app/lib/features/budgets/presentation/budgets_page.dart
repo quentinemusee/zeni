@@ -15,12 +15,15 @@ import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_overview.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
+import 'package:zeni/features/budgets/domain/entities/month_recap.dart';
 import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
 import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart';
 import 'package:zeni/features/budgets/presentation/budget_labels.dart';
 import 'package:zeni/features/budgets/presentation/budget_tile.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_recap.dart';
+import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
@@ -28,16 +31,47 @@ import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// A month of budgets: what came in, went out and was saved, the limits
-/// that need attention first, then the goals and the yearly expenses.
-class BudgetsPage extends ConsumerWidget {
+/// that need attention first, then the goals and the yearly expenses. Once
+/// the month is over, how it went comes first.
+class BudgetsPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BudgetsPage> createState() => _BudgetsPageState();
+}
+
+class _BudgetsPageState extends ConsumerState<BudgetsPage> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Another month starts with what matters most.
+    ref.listen(shownBudgetMonthProvider, (_, _) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
     final overview = ref.watch(budgetOverviewProvider).value;
-    final provisions = ref.watch(provisionsProvider).value ?? const [];
+    final recap = ref.watch(monthRecapProvider);
+    // They tell what comes next, not how a month went.
+    final provisions = recap == null
+        ? ref.watch(provisionsProvider).value ?? const <Provision>[]
+        : const <Provision>[];
+    final noTargets =
+        overview != null && overview.hasNoTargets && provisions.isEmpty;
+    final invitation = EmptyState(
+      icon: Icons.explore_outlined,
+      title: l10n.budgetsEmptyTitle,
+      text: l10n.budgetsEmpty,
+      action: l10n.budgetAdd,
+      onAction: () => unawaited(showCreateBudget(context)),
+    );
     final controller = ref.read(budgetsControllerProvider.notifier);
     return Scaffold(
       appBar: AppBar(
@@ -54,6 +88,7 @@ class BudgetsPage extends ConsumerWidget {
         onRefresh: controller.refresh,
         child: ListView(
           key: const PageStorageKey('budgets'),
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             const BudgetMonthNavigator(),
@@ -61,20 +96,29 @@ class BudgetsPage extends ConsumerWidget {
             if (overview == null)
               const WaitingForSync()
             else ...[
-              for (final summary in overview.summaries)
-                _Summary(summary: summary, overview: overview),
+              for (final (index, summary) in overview.summaries.indexed)
+                _Summary(
+                  summary: summary,
+                  overview: overview,
+                  // It is about the first currency only.
+                  recap: index == 0 ? recap : null,
+                ),
               if (overview.totalBudget case final total?) ...[
                 const SizedBox(height: 12),
                 _Total(progress: total, overview: overview),
               ],
-              if (overview.hasNoTargets && provisions.isEmpty)
-                EmptyState(
-                  icon: Icons.explore_outlined,
-                  title: l10n.budgetsEmptyTitle,
-                  text: l10n.budgetsEmpty,
-                  action: l10n.budgetAdd,
-                  onAction: () => unawaited(showCreateBudget(context)),
+              if (recap == null && noTargets) invitation,
+              if (recap != null && recap.changes.isNotEmpty) ...[
+                SectionHeader(title: l10n.recapChanges),
+                MonthChanges(
+                  recap: recap,
+                  currency: overview.summaries.first.currency,
                 ),
+              ],
+              if (recap != null && recap.unusual.isNotEmpty) ...[
+                SectionHeader(title: l10n.recapUnusual),
+                UnusualExpenses(recap: recap),
+              ],
               if (overview.categoryBudgets.isNotEmpty) ...[
                 SectionHeader(title: l10n.budgetByCategory),
                 Card(
@@ -87,7 +131,7 @@ class BudgetsPage extends ConsumerWidget {
                           key: ValueKey(budget.budgetId),
                           progress: budget,
                           overview: overview,
-                          onTap: () => _open(context, budget.budgetId),
+                          onTap: () => _openBudget(context, budget.budgetId),
                         ),
                     ],
                   ),
@@ -107,6 +151,7 @@ class BudgetsPage extends ConsumerWidget {
                   ),
                 ),
               ],
+              if (recap != null && noTargets) invitation,
             ],
             if (provisions.isNotEmpty) ...[
               SectionHeader(
@@ -129,10 +174,11 @@ class BudgetsPage extends ConsumerWidget {
       ),
     );
   }
-
-  static void _open(BuildContext context, String budgetId) =>
-      unawaited(openInTab(context, BudgetDetailRoute(budgetId: budgetId)));
 }
+
+/// Shows what a budget is made of.
+void _openBudget(BuildContext context, String budgetId) =>
+    unawaited(openInTab(context, BudgetDetailRoute(budgetId: budgetId)));
 
 /// The month shown, and the ones around it.
 class BudgetMonthNavigator extends ConsumerWidget {
@@ -194,13 +240,14 @@ class BudgetMonthNavigator extends ConsumerWidget {
   }
 }
 
-/// What came in, went out and was saved. Each figure leads to what it is
-/// made of.
+/// What came in, went out and was saved, under how the month went once it is
+/// over. Each figure leads to what it is made of.
 class _Summary extends ConsumerWidget {
-  const new({required this.summary, required this.overview});
+  const new({required this.summary, required this.overview, this.recap});
 
   final MonthSummary summary;
   final BudgetOverview overview;
+  final MonthRecap? recap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -213,24 +260,48 @@ class _Summary extends ConsumerWidget {
       const TransactionsRoute().go(context);
     }
 
+    final figures = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Figure(
+            label: l10n.monthSpent,
+            amount: summary.spent,
+            onTap: () => show(TransactionChoice.spending),
+          ),
+          _Figure(
+            label: l10n.monthIncome,
+            amount: summary.income,
+            onTap: () => show(TransactionChoice.income),
+          ),
+          _Figure(label: l10n.monthSaved, amount: summary.saved),
+        ],
+      ),
+    );
+    final recap = this.recap;
+    if (recap == null) return Card(child: figures);
+    final month = overview.month;
+    final toSort = ref.watch(toSortInMonthProvider(month));
     return Card(
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Figure(
-              label: l10n.monthSpent,
-              amount: summary.spent,
-              onTap: () => show(TransactionChoice.spending),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MonthStory(recap: recap, summary: summary, overview: overview),
+          figures,
+          if (toSort > 0)
+            ListTile(
+              leading: Icon(
+                Icons.style_outlined,
+                color: context.zeniColors.jade,
+              ),
+              title: Text(l10n.transactionsToSort(toSort)),
+              subtitle: Text(l10n.recapSortHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(
+                openForm(context, QuickSortRoute(month: month.key)),
+              ),
             ),
-            _Figure(
-              label: l10n.monthIncome,
-              amount: summary.income,
-              onTap: () => show(TransactionChoice.income),
-            ),
-            _Figure(label: l10n.monthSaved, amount: summary.saved),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -286,7 +357,7 @@ class _Total extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
     child: InkWell(
-      onTap: () => BudgetsPage._open(context, progress.budgetId),
+      onTap: () => _openBudget(context, progress.budgetId),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: BudgetHero(

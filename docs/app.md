@@ -85,6 +85,25 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   computes them from the transactions, anchored on the figures of the server.
   They follow the rules of the server (`SpendingRules`).
 
+### A month that is over
+
+The budgets page tells how it went; `month_ended` and the tile of the home page
+only lead there (`showBudgetMonth`).
+
+- Its totals and its limits are those of the server. What a category usually
+  costs and what changed only show and decide nothing: `MonthRecap` compares
+  the month with up to three whole ones before it. A category of
+  `MonthChanges` and the page it opens read the same `MonthRecap`, so they
+  always agree; `SpendingMonth.usual`, that suggests a limit, counts
+  differently.
+- `CategorySpendingRoute` is the page of any category, with or without a
+  limit; `BudgetRoute(categoryId:)` starts its limit, and
+  `QuickSortRoute(month:)` sorts what is left of one month.
+- `MonthSeen` remembers, on the phone, that the story has been on the screen.
+  The tabs behind the one shown are built too: `TickerMode` tells them apart.
+- `AlertSettings.unsupported` holds what the server does not know yet: its
+  alert does not show in the settings, and counts as wanted.
+
 ### What the members of a group pay each month
 
 `features/contributions/` tells who pays what into the joint account.

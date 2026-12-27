@@ -34,6 +34,7 @@ void main() {
     for (final (sentence, column) in [
       ('A budget runs out', 'budget_alerts'),
       ('A subscription starts', 'new_subscriptions'),
+      ('A month is over', 'monthly_summaries'),
       ('The link with a bank expires', 'consent_reminders'),
       ('A change needs my approval', 'change_requests'),
       ('Another member makes a change', 'applied_changes'),

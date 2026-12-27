@@ -73,6 +73,24 @@ void main() {
     expect(settings.kinds, {AlertKind.budgets, AlertKind.banks});
   });
 
+  test('what the server does not know is not turned off', () {
+    const older = AlertSettings(
+      kinds: {AlertKind.budgets},
+      thresholds: [80, 100],
+      unsupported: {AlertKind.months},
+    );
+    expect(older.tells(AlertKind.budgets), isTrue);
+    expect(older.tells(AlertKind.months), isTrue);
+    expect(older.tells(AlertKind.banks), isFalse);
+    // Nothing the user changes teaches it.
+    final changed = older
+        .withKind(AlertKind.banks, on: true)
+        .withDiscretion(on: true)
+        .withLargeExpense(null);
+    expect(changed.unsupported, {AlertKind.months});
+    expect(settings.unsupported, isEmpty);
+  });
+
   test('a budget is over once more is spent than planned', () {
     BudgetReached reached(int spent, int budgeted) => BudgetReached(
       budgetId: 'food',
@@ -108,6 +126,7 @@ void main() {
         label: 'Films',
         amount: Money.eur(-13_49),
       ),
+      MonthEnded(month: BudgetMonth(2026, 11)),
     ];
     for (final event in events) {
       final notification = AppNotification(

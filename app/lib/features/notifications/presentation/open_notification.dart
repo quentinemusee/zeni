@@ -10,6 +10,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
@@ -88,6 +89,8 @@ Future<void> openNotification(
       await const SpaceRoute().push<void>(context);
     case ContributionMissing():
       await const ContributionsRoute().push<void>(context);
+    case MonthEnded(:final month):
+      showBudgetMonth(context, ref, month);
     case LargeExpense(:final transactionId):
     case NewSubscription(:final transactionId):
       await showTransactionSheet(context, ref, transactionId);

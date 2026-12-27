@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/label_group.dart';
 import 'package:zeni/features/transactions/domain/usecases/suggest_categories.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
@@ -68,8 +69,8 @@ final class QuickSortState {
 }
 
 /// Deals the transactions to sort as cards, one for all those that read
-/// alike. A decision is only sent a moment later, so that undoing it leaves
-/// no trace.
+/// alike; with a month, only what this month has. A decision is only sent a
+/// moment later, so that undoing it leaves no trace.
 @riverpod
 class QuickSort extends _$QuickSort {
   /// How long a decision can be undone.
@@ -79,28 +80,31 @@ class QuickSort extends _$QuickSort {
   late SuggestCategories _suggest;
 
   @override
-  QuickSortState build() {
-    final month = ref.watch(currentBudgetMonthProvider);
+  QuickSortState build({BudgetMonth? month}) {
+    final current = ref.watch(currentBudgetMonthProvider);
     final ready =
-        month != null &&
+        current != null &&
         ref.watch(transactionsProvider.select((value) => value.hasValue)) &&
         ref.watch(categoriesProvider.select((value) => value.hasValue));
     if (!ready) return const QuickSortState(ready: false);
 
     // The cards are dealt once: what is sorted must not shuffle them, nor
     // the suggestions under the finger.
-    final startDay = ref.read(currentSpaceProvider).value?.budgetMonthStartDay;
+    final startDay =
+        ref.read(currentSpaceProvider).value?.budgetMonthStartDay ?? 1;
+    BudgetMonth monthOf(AccountTransaction transaction) =>
+        BudgetMonth.containing(transaction.bookedAt, startDay: startDay);
     _suggest = SuggestCategories(
       history: ref.read(transactionsProvider).value ?? const [],
       categories: ref.read(categoriesProvider).value ?? const [],
     );
-    final groups = LabelGroup.of(ref.read(transactionsToSortProvider));
+    final groups = [
+      for (final group in LabelGroup.of(ref.read(transactionsToSortProvider)))
+        if (month == null || group.transactions.any((t) => monthOf(t) == month))
+          group,
+    ];
     bool isRecent(LabelGroup group) =>
-        BudgetMonth.containing(
-          group.latest.bookedAt,
-          startDay: startDay ?? 1,
-        ).compareTo(month) >=
-        0;
+        monthOf(group.latest).compareTo(current) >= 0;
 
     final controller = ref.read(transactionsControllerProvider.notifier);
     // The system may close an app that is left, with what it still waits for.

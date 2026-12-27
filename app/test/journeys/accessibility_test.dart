@@ -278,6 +278,44 @@ void main() {
     await check('first contributions');
   }
 
+  /// Goes back to a month that is over, and checks how it went.
+  Future<void> visitMonthOver(ZeniTester zeni, Check check) async {
+    zeni.server.data
+      ..addTransaction(
+        'washing-machine',
+        DemoHousehold.checking,
+        DateTime(2026, 11, 19),
+        'CB DARTY LYON',
+        -64900,
+        'electronics',
+      )
+      ..addTransaction(
+        'market',
+        DemoHousehold.checking,
+        DateTime(2026, 11, 20),
+        'CB SUMUP MARCHE ST ANTOINE',
+        -1250,
+        'uncategorized',
+      );
+    await zeni.relaunch();
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Previous month');
+    await zeni.see(RegExp('^You kept'));
+    await check('month over');
+    await zeni.see('Average of the 3 months before');
+    await check('what changed');
+    await zeni.see('Unusual expenses');
+    await check('unusual expenses');
+    await zeni.tap('Holidays');
+    await check('category without a limit');
+    await zeni.tap('Set a limit');
+    await check('limit of this category');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('Sort them for a truer picture');
+    await check('quick sort of a month');
+  }
+
   /// Loses the network, and checks what tells it.
   Future<void> visitOffline(ZeniTester zeni, Check check) async {
     await zeni.loseNetwork();
@@ -323,6 +361,7 @@ void main() {
     'screen': visitScreens,
     'form': visitForms,
     'page of the contributions': visitContributions,
+    'page of a month that is over': visitMonthOver,
     'offline page': visitOffline,
     'locked page': visitLock,
     'page of a silent phone': visitSilence,

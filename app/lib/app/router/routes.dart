@@ -9,6 +9,7 @@ import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
+import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budget_detail_page.dart';
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
@@ -91,7 +92,10 @@ class SignInRoute extends GoRouteData with $SignInRoute {
       routes: [
         TypedGoRoute<BudgetsRoute>(
           path: '/budgets',
-          routes: [TypedGoRoute<BudgetDetailRoute>(path: ':budgetId')],
+          routes: [
+            TypedGoRoute<CategorySpendingRoute>(path: 'category/:categoryId'),
+            TypedGoRoute<BudgetDetailRoute>(path: ':budgetId'),
+          ],
         ),
       ],
     ),
@@ -246,13 +250,21 @@ class TransactionsRoute extends GoRouteData with $TransactionsRoute {
 }
 
 class QuickSortRoute extends GoRouteData with $QuickSortRoute {
-  const new();
+  const new({this.month});
+
+  /// A day of the calendar month that names the budget month to sort; `null`
+  /// for everything.
+  final DateTime? month;
 
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const QuickSortPage();
+  Widget build(BuildContext context, GoRouterState state) => QuickSortPage(
+    month: switch (month) {
+      DateTime(:final year, :final month) => BudgetMonth(year, month),
+      null => null,
+    },
+  );
 }
 
 class CategoriesRoute extends GoRouteData with $CategoriesRoute {
@@ -305,6 +317,17 @@ class BudgetDetailRoute extends GoRouteData with $BudgetDetailRoute {
       BudgetDetailPage(budgetId: budgetId);
 }
 
+/// What is spent in a category, whether a budget limits it or not.
+class CategorySpendingRoute extends GoRouteData with $CategorySpendingRoute {
+  const new({required this.categoryId});
+
+  final String categoryId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      BudgetDetailPage.ofCategory(categoryId: categoryId);
+}
+
 @TypedGoRoute<SettingsRoute>(
   path: '/settings',
   routes: [
@@ -339,14 +362,17 @@ class DeleteAccountRoute extends GoRouteData with $DeleteAccountRoute {
 
 @TypedGoRoute<BudgetRoute>(path: '/budget')
 class BudgetRoute extends GoRouteData with $BudgetRoute {
-  const new({this.id});
+  const new({this.id, this.categoryId});
 
   /// The budget to edit; `null` to create one.
   final String? id;
 
+  /// The category a new budget limits; `null` to choose it in the form.
+  final String? categoryId;
+
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      BudgetPage(budgetId: id);
+      BudgetPage(budgetId: id, categoryId: categoryId);
 }
 
 @TypedGoRoute<SavingsGoalRoute>(path: '/savings-goal')
