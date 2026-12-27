@@ -54,18 +54,9 @@ class BalancePage extends ConsumerWidget {
               const <AccountTransaction>[])
         if (t.sharedSpaceId == space.id) t,
     ];
-    final busy = ref.watch(sharedExpensesControllerProvider).isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.balanceTitle),
-        bottom: busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
-      ),
+      appBar: AppBar(title: Text(l10n.balanceTitle)),
       body: RefreshIndicator(
         onRefresh: ref.read(sharingControllerProvider.notifier).refresh,
         child: ListView(

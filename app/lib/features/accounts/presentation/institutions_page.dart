@@ -49,23 +49,17 @@ class _InstitutionsPageState extends ConsumerState<InstitutionsPage> {
             if (matches.isEmpty) {
               return Center(child: Text(l10n.institutionsEmpty));
             }
-            return Stack(
-              children: [
-                ListView.builder(
-                  itemCount: matches.length,
-                  itemBuilder: (context, index) {
-                    final institution = matches[index];
-                    return ListTile(
-                      leading: _Logo(url: institution.logoUrl),
-                      title: Text(institution.name),
-                      enabled: !busy,
-                      onTap: () =>
-                          openConsent(context, controller, institution),
-                    );
-                  },
-                ),
-                if (busy) const LinearProgressIndicator(),
-              ],
+            return ListView.builder(
+              itemCount: matches.length,
+              itemBuilder: (context, index) {
+                final institution = matches[index];
+                return ListTile(
+                  leading: _Logo(url: institution.logoUrl),
+                  title: Text(institution.name),
+                  enabled: !busy,
+                  onTap: () => openConsent(context, controller, institution),
+                );
+              },
             );
           },
         ),

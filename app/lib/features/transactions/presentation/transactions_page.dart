@@ -17,7 +17,6 @@ import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/presentation/transaction_filters.dart';
-import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_sliver.dart';
 
@@ -58,7 +57,6 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     final none = ref.watch(transactionsProvider).value?.isEmpty ?? true;
     final shown = ref.watch(transactionsInViewProvider);
     final filter = ref.watch(transactionFilterStateProvider);
-    final busy = ref.watch(transactionsControllerProvider).isLoading;
     final toSort = ref.watch(transactionsToSortProvider).length;
 
     return Scaffold(
@@ -72,17 +70,11 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverAppBar(
+              const SliverAppBar(
                 pinned: true,
                 toolbarHeight: 72,
                 titleSpacing: 16,
-                title: const _SearchField(),
-                bottom: busy
-                    ? const PreferredSize(
-                        preferredSize: Size.fromHeight(4),
-                        child: LinearProgressIndicator(),
-                      )
-                    : null,
+                title: _SearchField(),
               ),
               if (!loaded)
                 const SliverFillRemaining(

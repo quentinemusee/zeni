@@ -161,6 +161,8 @@
   "@fieldInvalidAmount": {"description": "Validation: not an amount."},
   "save": "Save",
   "@save": {"description": "Save button."},
+  "working": "One moment…",
+  "@working": {"description": "Read aloud when the server takes more than a moment to do what the user asked for."},
   "saving": "Saving…",
   "@saving": {"description": "Save button of a form while the server works on it."},
   "delete": "Delete",

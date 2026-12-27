@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/lock/lock_gate.dart';
 import 'package:zeni/app/router/app_router.dart';
+import 'package:zeni/app/shell/action_progress.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/sync_notice.dart';
 import 'package:zeni/app/theme/app_theme.dart';
@@ -38,7 +39,7 @@ class ZeniApp extends ConsumerWidget {
       routerConfig: ref.watch(appRouterProvider),
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
-        final pages = SyncNotice(child: child!);
+        final pages = SyncNotice(child: ActionProgress(child: child!));
         return PhoneBars(
           child: LockGate(
             child: AmountPrivacy(

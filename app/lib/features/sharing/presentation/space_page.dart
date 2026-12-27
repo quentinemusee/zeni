@@ -26,7 +26,6 @@ import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
-import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
 import 'package:zeni/features/sharing/domain/entities/invitation.dart';
 import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
@@ -183,12 +182,6 @@ class SpacePage extends ConsumerWidget {
             },
           ),
         ],
-        bottom: busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
       ),
       body: RefreshIndicator(
         onRefresh: controller.refresh,
@@ -390,20 +383,12 @@ class SpacePage extends ConsumerWidget {
 
   Future<void> _invite(BuildContext context, WidgetRef ref, Space space) async {
     if (ReadOnly.refuses(context)) return;
-    final result = await ref
-        .read(sharingRepositoryProvider)
-        .createInvitation(space.id);
-    if (!context.mounted) return;
-    switch (result) {
-      case Err(:final failure):
-        showFailure(context, failure);
-      case Ok(:final value):
-        final link = invitationLink(value, dev: AppConfig.isDev).toString();
-        await showSheet<void>(
-          context,
-          builder: (_) => _InviteSheet(link: link),
-        );
-    }
+    final token = await ref
+        .read(sharingControllerProvider.notifier)
+        .invite(space.id);
+    if (token == null || !context.mounted) return;
+    final link = invitationLink(token, dev: AppConfig.isDev).toString();
+    await showSheet<void>(context, builder: (_) => _InviteSheet(link: link));
   }
 }
 

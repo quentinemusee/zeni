@@ -82,6 +82,12 @@ class SharingController extends _$SharingController {
     then: ref.read(selectedSpaceIdProvider.notifier).select,
   )).isOk;
 
+  /// Makes a link that lets others join; returns its token, `null` when it
+  /// failed.
+  Future<String?> invite(String spaceId) async => (await _run(
+    () => ref.read(sharingRepositoryProvider).createInvitation(spaceId),
+  )).valueOrNull;
+
   /// Leaves a shared space; the personal space shows again.
   Future<bool> leave(String spaceId) async {
     final selected = ref.read(selectedSpaceIdProvider.notifier);
