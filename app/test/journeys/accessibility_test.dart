@@ -262,7 +262,10 @@ void main() {
             final result = await guideline.evaluate(tester);
             if (!result.passed) problems.add('$screen: ${result.reason}');
           }
-          for (final text in await hardToRead(tester)) {
+          for (final text in [
+            ...await hardToRead(tester),
+            ...await outOfKeyboardReach(tester),
+          ]) {
             problems.add('$screen: $text');
           }
         });
