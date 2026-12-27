@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/app/app.dart';
+import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
@@ -46,6 +48,7 @@ class ZeniTester {
   final realtime = FakeRealtime();
   final links = FakeLinks();
   final network = FakeNetwork();
+  final deviceAuth = FakeDeviceAuth();
   final _cache = MemoryCache();
   final _spaces = MemorySpaceStore();
   final _flags = MemoryFlags();
@@ -55,11 +58,13 @@ class ZeniTester {
   DateTime get now => _now;
   DateTime _now;
 
-  /// Starts the app and waits for its first sync.
+  /// Starts the app and waits for its first sync; [locks] when its lock was
+  /// turned on before.
   static Future<ZeniTester> start(
     WidgetTester tester, {
     FakeSupabase? server,
     bool signedIn = true,
+    bool locks = false,
     Phone phone = Phone.pixel,
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
@@ -79,6 +84,7 @@ class ZeniTester {
       ..localesTestValue = [locale]
       ..platformBrightnessTestValue = brightness
       ..textScaleFactorTestValue = textScale;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
@@ -87,6 +93,7 @@ class ZeniTester {
       fake,
       fake.data.today.add(const Duration(hours: 10)),
     );
+    zeni._flags.values[AppLock.flag] = locks;
     await zeni._open();
     addTearDown(() async {
       await zeni._close();
@@ -107,6 +114,7 @@ class ZeniTester {
         localFlagsProvider.overrideWithValue(_flags),
         externalLinksProvider.overrideWithValue(links),
         networkProvider.overrideWithValue(network),
+        deviceAuthProvider.overrideWithValue(deviceAuth),
       ],
     );
     await tester.pumpWidget(
@@ -273,10 +281,12 @@ class ZeniTester {
     await settle();
   }
 
-  /// Closes the app and opens it again [after] some time, on the same phone.
-  Future<void> relaunch({Duration after = Duration.zero}) async {
+  /// Closes the app and opens it again [after] some time, on the same phone;
+  /// [locks] turns the lock of the app on or off meanwhile.
+  Future<void> relaunch({Duration after = Duration.zero, bool? locks}) async {
     await _close();
     _now = _now.add(after);
+    if (locks != null) _flags.values[AppLock.flag] = locks;
     await _open();
   }
 

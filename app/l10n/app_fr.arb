@@ -510,5 +510,15 @@
   "offlineTitle": "Pas de connexion",
   "offlineReadOnly": "Vous pouvez tout consulter, mais rien modifier tant que la connexion n'est pas revenue.",
   "syncFailedTitle": "Vos données n'ont pas pu être actualisées",
-  "syncDataDate": "{day, select, today{Données d'aujourd'hui à {time}} yesterday{Données d'hier à {time}} other{Données du {date} à {time}}} : elles peuvent ne pas refléter l'état actuel de vos finances."
+  "syncDataDate": "{day, select, today{Données d'aujourd'hui à {time}} yesterday{Données d'hier à {time}} other{Données du {date} à {time}}} : elles peuvent ne pas refléter l'état actuel de vos finances.",
+  "settingsSecurity": "Sécurité",
+  "lockSetting": "Verrouiller l'application",
+  "lockSettingHint": "Par empreinte ou code du téléphone, à l'ouverture et après 5 minutes d'absence",
+  "lockUnavailable": "Configurez d'abord un verrouillage de l'écran dans les réglages de votre téléphone : code, schéma ou empreinte.",
+  "lockText": "Vos comptes sont verrouillés",
+  "lockUnlock": "Déverrouiller",
+  "lockUnlockTitle": "Déverrouiller Zeni",
+  "lockUnlockReason": "Pour consulter vos comptes",
+  "lockChangeTitle": "Confirmez votre identité",
+  "lockChangeReason": "Pour modifier le verrouillage de Zeni"
 }

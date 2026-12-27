@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/lock/lock_gate.dart';
 import 'package:zeni/app/router/app_router.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/sync_notice.dart';
@@ -33,19 +34,21 @@ class ZeniApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
         final pages = SyncNotice(child: child!);
-        return AmountPrivacy(
-          hidden: amountsHidden,
-          child: ReadOnly(
-            active: offline,
-            onRetry: () =>
-                unawaited(ref.read(appSyncProvider.notifier).refresh()),
-            child: AppConfig.isDev
-                ? Banner(
-                    message: context.l10n.devBanner,
-                    location: BannerLocation.topEnd,
-                    child: pages,
-                  )
-                : pages,
+        return LockGate(
+          child: AmountPrivacy(
+            hidden: amountsHidden,
+            child: ReadOnly(
+              active: offline,
+              onRetry: () =>
+                  unawaited(ref.read(appSyncProvider.notifier).refresh()),
+              child: AppConfig.isDev
+                  ? Banner(
+                      message: context.l10n.devBanner,
+                      location: BannerLocation.topEnd,
+                      child: pages,
+                    )
+                  : pages,
+            ),
           ),
         );
       },

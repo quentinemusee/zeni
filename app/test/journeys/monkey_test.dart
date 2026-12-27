@@ -9,6 +9,6 @@ void main() {
 
   monkey(1);
   monkey(2, locale: const Locale('fr'));
-  monkey(3, phone: Phone.small, brightness: Brightness.dark);
+  monkey(3, locks: true, phone: Phone.small, brightness: Brightness.dark);
   monkey(4, phone: Phone.small, locale: const Locale('fr'), textScale: 1.5);
 }

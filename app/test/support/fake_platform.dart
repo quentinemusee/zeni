@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/storage/local_flags.dart';
@@ -60,6 +61,28 @@ class FakeNetwork implements Network {
   void change({required bool connected}) {
     _connected = connected;
     _changes.add(connected);
+  }
+}
+
+/// The screen lock of the phone, whose owner answers what the test says.
+class FakeDeviceAuth implements DeviceAuth {
+  /// What comes out of the next questions; null when nobody answers.
+  DeviceAuthResult? answer = DeviceAuthResult.granted;
+
+  /// The titles of the questions asked.
+  final asked = <String>[];
+
+  @override
+  Future<DeviceAuthResult> ask({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) {
+    asked.add(title);
+    final answer = this.answer;
+    return answer == null
+        ? Completer<DeviceAuthResult>().future
+        : Future.syncValue(answer);
   }
 }
 

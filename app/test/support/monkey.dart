@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/ui/brand_layout.dart';
 
 import 'demo_household.dart';
 import 'fake_postgrest.dart';
@@ -9,11 +11,13 @@ import 'fake_supabase.dart';
 import 'zeni_tester.dart';
 
 /// Someone who taps, types, scrolls and goes back at random, with a network
-/// that comes and goes. The app must neither crash, nor overflow, nor spin
-/// for ever, nor ask the server for something it does not know.
+/// that comes and goes, and a phone that locks the app when it [locks]. The
+/// app must neither crash, nor overflow, nor spin for ever, nor ask the server
+/// for something it does not know.
 void monkey(
   int seed, {
   int steps = 160,
+  bool locks = false,
   Phone phone = Phone.pixel,
   Locale locale = const Locale('en'),
   Brightness brightness = Brightness.light,
@@ -22,6 +26,7 @@ void monkey(
   final random = Random(seed);
   final zeni = await ZeniTester.start(
     tester,
+    locks: locks,
     phone: phone,
     locale: locale,
     brightness: brightness,
@@ -33,17 +38,27 @@ void monkey(
       await _play(zeni, random, story);
       final error = tester.takeException();
       if (error != null) fail('$error');
-      expect(find.byType(Scaffold), findsWidgets);
+      expect(_page, findsWidgets);
     }
     // The network is back: the app works as if nothing had happened.
+    zeni.deviceAuth.answer = DeviceAuthResult.granted;
     zeni.server.failures.clear();
     await zeni.findNetwork();
     await zeni.leaveFor(const Duration(hours: 1));
     expect(tester.takeException(), isNull);
+    expect(_lock, findsNothing);
   } on TestFailure catch (failure) {
     fail('${failure.message}\nAfter:\n${story.join('\n')}');
   }
 });
+
+/// What hides the pages while the app is locked.
+final Finder _lock = find.byIcon(Icons.lock_open);
+
+/// What any page is made of.
+final Finder _page = find.byWidgetPredicate(
+  (widget) => widget is Scaffold || widget is BrandLayout,
+);
 
 const _texts = ['', '12', '-3,5', '> 50 €', 'lidl novembre', 'Été 2027', '0'];
 
@@ -116,6 +131,14 @@ Future<void> _play(ZeniTester zeni, Random random, List<String> story) async {
       } else {
         story.add('nothing fails');
       }
+      final answer = oneOf(const [
+        DeviceAuthResult.granted,
+        DeviceAuthResult.granted,
+        DeviceAuthResult.refused,
+        DeviceAuthResult.interrupted,
+      ]);
+      zeni.deviceAuth.answer = answer;
+      story.add('leave, then $answer');
       await zeni.leaveFor(Duration(minutes: random.nextInt(600)));
   }
   await zeni.settle();

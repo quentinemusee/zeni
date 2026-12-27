@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/lock/lock_tile.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/read_only.dart';
@@ -70,6 +71,17 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const BudgetMonthStartTile(),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              l10n.settingsSecurity,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          const LockTile(),
           const Divider(height: 32),
           ListTile(
             leading: const Icon(Icons.logout),

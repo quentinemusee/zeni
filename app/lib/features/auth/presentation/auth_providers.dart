@@ -29,7 +29,7 @@ Stream<bool> sessionLost(Ref ref) =>
     ref.watch(authRepositoryProvider).watchSessionLost();
 
 /// The signed-in user's cached profile, or `null`.
-@riverpod
+@Riverpod(keepAlive: true)
 Stream<UserProfile?> currentProfile(Ref ref) {
   final userId = ref.watch(authUserIdProvider);
   if (userId == null) return Stream.value(null);
@@ -37,14 +37,14 @@ Stream<UserProfile?> currentProfile(Ref ref) {
 }
 
 /// The locale forced by the user, or `null` to follow the device.
-@riverpod
+@Riverpod(keepAlive: true)
 Locale? appLocale(Ref ref) {
   final code = ref.watch(currentProfileProvider).value?.language.code;
   return code == null ? null : Locale(code);
 }
 
 /// The translations, for what is worked out above the widgets.
-@riverpod
+@Riverpod(keepAlive: true)
 AppLocalizations translations(Ref ref) => lookupAppLocalizations(
   ref.watch(appLocaleProvider) ??
       basicLocaleListResolution(

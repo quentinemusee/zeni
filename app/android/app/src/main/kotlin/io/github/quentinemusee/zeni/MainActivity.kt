@@ -5,12 +5,33 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
-import io.flutter.embedding.android.FlutterActivity
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// A fragment activity: what the prompt of local_auth needs.
+class MainActivity : FlutterFragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        hideFromRecentApps()
+        super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Keeps the bank data out of the list of recent apps. `FLAG_SECURE` forbids
+     * screenshots too, which the testers of the dev flavor need: there, only
+     * Android 13 and later hide the screens.
+     */
+    private fun hideFromRecentApps() {
+        if (resources.getBoolean(R.bool.secure_screens)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Links leaving the consent web view (lib/core/platform/external_links.dart).

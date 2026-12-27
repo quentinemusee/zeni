@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
@@ -173,10 +174,19 @@ void main() {
     await check('settings without a network');
   }
 
+  /// Locks the app, and checks what hides it.
+  Future<void> visitLock(ZeniTester zeni, Check check) async {
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    await zeni.relaunch(locks: true);
+    await zeni.see('Your accounts are locked');
+    await check('lock');
+  }
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'offline page': visitOffline,
+    'locked page': visitLock,
   };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/platform/device_auth.dart';
 
 import '../support/demo_household.dart';
 import '../support/tolerant_goldens.dart';
@@ -43,6 +44,12 @@ void main() {
   });
 
   screens('sign in', signedIn: false, (zeni) => zeni.screenshot('sign_in'));
+
+  screens('locked', (zeni) async {
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    await zeni.relaunch(locks: true);
+    await zeni.screenshot('locked');
+  });
 
   screens('home', (zeni) async {
     await zeni.screenshot('home');
