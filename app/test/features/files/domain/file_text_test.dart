@@ -62,6 +62,23 @@ void main() {
         ['"a" b', '1'],
       ]);
     });
+
+    test('are cut in a damaged file', () {
+      const much = 5000000;
+      final rows = readCells(
+        '${'a' * much};"${'b' * much}";${' ' * much}c;d\n${';e' * much}',
+        ';',
+      );
+      expect(rows.first, ['a' * 1000, 'b' * 1000, '', 'd']);
+      expect(rows.last, ['', for (var i = 1; i < 100; i++) 'e']);
+    });
+
+    test('may be those of the first rows', () {
+      expect(readCells('a\n\nb\nc\n', ';', mostRows: 2), [
+        ['a'],
+        ['b'],
+      ]);
+    });
   });
 
   test('written cells are read back as they were', () {

@@ -72,10 +72,13 @@ final class ReadStatement {
   /// The most operations of an import.
   static const maxLines = 10000;
 
+  /// The most rows of a file, that may hold several accounts.
+  static const _mostRows = 5 * maxLines;
+
   /// The start of the text files that are something else: a web page, a PDF,
   /// or what accounting programs exchange.
   static final _otherFormats = RegExp(
-    r'^\s*(?:%PDF|<|OFXHEADER|!Type)',
+    '^(?:%PDF|<|OFXHEADER|!Type)',
     caseSensitive: false,
   );
 
@@ -85,14 +88,14 @@ final class ReadStatement {
   /// Reads the [bytes] of a file.
   StatementReading call(Uint8List bytes) {
     final text = decodeText(bytes);
-    if (text == null || _otherFormats.hasMatch(text)) {
+    if (text == null || _otherFormats.hasMatch(text.trimLeft())) {
       return const StatementUnreadable(FileProblem.notCsv);
     }
-    final found = findLayout(
-      readCells(text, _separatorOf(text)),
-      today: today,
-      currency: currency.code,
-    );
+    final rows = readCells(text, _separatorOf(text), mostRows: _mostRows + 1);
+    if (rows.length > _mostRows) {
+      return const StatementUnreadable(FileProblem.tooLong);
+    }
+    final found = findLayout(rows, today: today, currency: currency.code);
     if (found == null) {
       return const StatementUnreadable(FileProblem.noOperation);
     }
@@ -309,8 +312,9 @@ final class ReadStatement {
   static final _balanceWord = RegExp('solde|balance');
   static final _otherBalance = RegExp('franc|initial|precedent|debut|opening');
   static final _dayInText = RegExp(r'\d{1,4}[/.\-]\d{1,2}[/.\-]\d{2,4}');
+  // Each number is tried once: a long one would take minutes.
   static final _amountInText = RegExp(
-    r"[-+−]?\d{1,3}(?:[ .,']?\d{3})*[.,]\d\d(?!\d)",
+    r"[-+−]?(?<!\d)\d{1,3}(?:[ .,']?\d{3}){0,4}[.,]\d\d(?!\d)",
   );
 
   /// The balance written above or below the operations, `Solde au 12/03/2026

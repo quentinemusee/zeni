@@ -397,6 +397,13 @@ void main() {
       );
     });
 
+    test('is not looked for in endless numbers', () {
+      const row = '14/12/2026;CARREFOUR;-45,67\n';
+      for (final number in ['1' * 999, '111.' * 249]) {
+        expect(balanceOf('${row}Solde${';$number' * 99}\n' * 10), isNull);
+      }
+    });
+
     test('is unknown when its column holds nothing for them', () {
       expect(
         balanceOf(
@@ -459,6 +466,7 @@ void main() {
         read(fileOf(ReadStatement.maxLines)).lines,
         hasLength(ReadStatement.maxLines),
       );
+      expect(problemOf(utf8.encode('1\n' * 2500000)), FileProblem.tooLong);
     });
 
     test('puts the parts of an operation together', () {

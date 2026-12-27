@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 /// The text of a file, whatever the program that wrote it: UTF-8, UTF-16 or
@@ -35,19 +36,25 @@ String _utf16(Uint8List bytes, Endian endian) {
   ]);
 }
 
-/// The cells of a [text] whose cells stand between [separator]s, row by row.
-/// The empty rows are left out.
+/// Far more than what a bank writes in a row, and in a cell. A damaged file may
+/// have millions of them, that would keep the phone busy for minutes: what is
+/// beyond is left out.
+const _mostCells = 100;
+const _longestCell = 1000;
+
+/// The cells of a [text] whose cells stand between [separator]s, row by row,
+/// up to [mostRows]. The empty rows are left out.
 ///
 /// A cell between quotes may hold separators and line breaks. A quote that
 /// closes nowhere is a character like another: the rows below it stay rows.
-List<List<String>> readCells(String text, String separator) {
+List<List<String>> readCells(String text, String separator, {int? mostRows}) {
   final rows = <List<String>>[];
   final split = separator.codeUnitAt(0);
   var row = <String>[];
   var at = 0;
-  while (at <= text.length) {
+  while (at <= text.length && rows.length != mostRows) {
     final (:cell, :end) = _cellAt(text, at, split);
-    row.add(cell);
+    if (row.length < _mostCells) row.add(cell);
     at = end + 1;
     if (end < text.length && text.codeUnitAt(end) == split) continue;
     if (row.any((cell) => cell.isNotEmpty)) rows.add(row);
@@ -72,14 +79,17 @@ const _carriageReturn = 0x0D;
     if (close != null) {
       final end = _endOfCell(text, close + 1, separator);
       if (text.substring(close + 1, end).trim().isEmpty) {
-        final cell = text.substring(open + 1, close).replaceAll('""', '"');
+        final cell = _cut(text, open + 1, close).replaceAll('""', '"');
         return (cell: _clean(cell), end: end);
       }
     }
   }
   final end = _endOfCell(text, start, separator);
-  return (cell: _clean(text.substring(start, end)), end: end);
+  return (cell: _clean(_cut(text, start, end)), end: end);
 }
+
+String _cut(String text, int start, int end) =>
+    text.substring(start, min(end, start + _longestCell));
 
 int? _closingQuote(String text, int open) {
   var at = text.indexOf('"', open + 1);
