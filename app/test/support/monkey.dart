@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
@@ -15,11 +16,11 @@ import 'zeni_tester.dart';
 /// `flutter test --dart-define=MONKEY=100 test/journeys/monkey`.
 const _more = int.fromEnvironment('MONKEY');
 
-/// Someone who taps, types, scrolls and goes back at random, with a network
-/// that comes and goes, notifications to tap or to turn off, and a phone that
-/// locks the app when it [locks]. The app must neither crash, nor overflow,
-/// nor spin for ever, nor leave a sheet without its page, nor ask the server
-/// for something it does not know.
+/// Someone who taps, types, scrolls, goes back and presses the keys of a
+/// keyboard at random, with a network that comes and goes, notifications to tap
+/// or to turn off, and a phone that locks the app when it [locks]. The app must
+/// neither crash, nor overflow, nor spin for ever, nor leave a sheet without
+/// its page, nor ask the server for something it does not know.
 ///
 /// One in a [hurry] waits neither for what moves nor for the server, that
 /// takes its time, and often taps twice.
@@ -113,6 +114,17 @@ final _links = [
   '/bank/return?error=access_denied&state=state',
 ];
 
+const List<LogicalKeyboardKey> _keys = [
+  LogicalKeyboardKey.tab,
+  LogicalKeyboardKey.arrowDown,
+  LogicalKeyboardKey.arrowUp,
+  LogicalKeyboardKey.arrowLeft,
+  LogicalKeyboardKey.arrowRight,
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.space,
+  LogicalKeyboardKey.escape,
+];
+
 class _Monkey {
   new(this._zeni, this._random, {required this._inHurry});
 
@@ -133,7 +145,7 @@ class _Monkey {
 
   Future<void> _act() async {
     final tester = _zeni.tester;
-    switch (_random.nextInt(22)) {
+    switch (_random.nextInt(25)) {
       case < 12:
         final targets = _touchable().hitTestable().evaluate().toList();
         if (targets.isEmpty) return await _goBack();
@@ -186,8 +198,12 @@ class _Monkey {
         final pushed = 'notification-${_random.nextInt(7)}';
         story.add('tap $pushed in the status bar');
         _zeni.pushes.tap(pushed);
-      default:
+      case 21:
         await _leave();
+      default:
+        final key = _oneOf(_keys);
+        story.add('press ${key.debugName}');
+        await tester.sendKeyEvent(key);
     }
   }
 
