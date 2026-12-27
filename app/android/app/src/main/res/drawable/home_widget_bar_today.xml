@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notch, at the end of what is over of the month. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="6dp"
+        android:gravity="end|fill_vertical">
+        <shape>
+            <solid android:color="@color/surface_container_low" />
+            <corners android:radius="3dp" />
+        </shape>
+    </item>
+    <item
+        android:width="3dp"
+        android:end="1.5dp"
+        android:gravity="end|fill_vertical">
+        <shape>
+            <solid android:color="@color/on_surface" />
+            <corners android:radius="1.5dp" />
+        </shape>
+    </item>
+</layer-list>

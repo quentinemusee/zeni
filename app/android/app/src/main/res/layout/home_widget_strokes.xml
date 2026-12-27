@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The month as a ring (BrushRing.kt). -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ImageView
+        style="@style/HomeWidget.Stroke"
+        android:importantForAccessibility="no"
+        android:src="@drawable/home_widget_track"
+        android:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/on_track"
+        style="@style/HomeWidget.Stroke"
+        android:tint="@color/brand" />
+
+    <ImageView
+        android:id="@+id/ahead"
+        style="@style/HomeWidget.Stroke"
+        android:tint="@color/amber" />
+
+    <ImageView
+        android:id="@+id/over"
+        style="@style/HomeWidget.Stroke"
+        android:tint="@color/vermilion" />
+
+    <ImageView
+        android:id="@+id/today"
+        style="@style/HomeWidget.Stroke"
+        android:importantForAccessibility="no"
+        android:tint="@color/on_surface"
+        android:visibility="visible" />
+</merge>

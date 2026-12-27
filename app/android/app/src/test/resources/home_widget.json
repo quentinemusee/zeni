@@ -1,0 +1,757 @@
+{
+  "shown": "space-me",
+  "ended": "Un nouveau mois a commencé. Touchez pour mettre à jour.",
+  "spaces": [
+    {
+      "id": "space-me",
+      "name": "Personnel",
+      "show": "Montrer Personnel",
+      "days": [
+        {
+          "date": "2026-12-16",
+          "label": "Disponible",
+          "asOf": null,
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 29 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.516,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-17",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 31 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.548,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-18",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 33 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.581,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-19",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 36 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.613,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-20",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 38 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.645,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-21",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 42 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.677,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-22",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 46 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.71,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            },
+            {
+              "id": "budget-transport",
+              "name": "Transport",
+              "left": "Reste 50 €",
+              "share": 0.724,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-23",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 51 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.742,
+          "status": "ahead",
+          "statusLabel": "Plus vite que le mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-24",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 58 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.774,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-25",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 66 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.806,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-26",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 77 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.839,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-27",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 92 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.871,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-28",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 115 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.903,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-29",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 154 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.935,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-30",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "≈ 231 € par jour pour tenir le budget",
+          "share": 0.757,
+          "elapsed": 0.968,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-31",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "1 397 €",
+          "negative": false,
+          "pace": "Dernier jour du mois",
+          "share": 0.757,
+          "elapsed": 1.0,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-restaurants",
+              "name": "Restaurants",
+              "left": "Dépassé de 5 €",
+              "share": 1.0,
+              "status": "over"
+            }
+          ],
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "space-home",
+      "name": "Maison",
+      "show": "Montrer Maison",
+      "days": [
+        {
+          "date": "2026-12-16",
+          "label": "Disponible",
+          "asOf": null,
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 61 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.516,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-17",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 65 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.548,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-18",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 70 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.581,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-19",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 75 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.613,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-20",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 81 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.645,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-21",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 89 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.677,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-22",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 97 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.71,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-23",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 108 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.742,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-24",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 122 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.774,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-25",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 139 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.806,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-26",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 162 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.839,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-27",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 195 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.871,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-28",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 244 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.903,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-29",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 325 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.935,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [
+            {
+              "id": "budget-home-groceries",
+              "name": "Courses",
+              "left": "Reste 13 €",
+              "share": 0.956,
+              "status": "ahead"
+            }
+          ],
+          "note": null
+        },
+        {
+          "date": "2026-12-30",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "≈ 487 € par jour jusqu'au 31 déc.",
+          "share": 0.317,
+          "elapsed": 0.968,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [],
+          "note": "Tous vos budgets tiennent le rythme"
+        },
+        {
+          "date": "2026-12-31",
+          "label": "Disponible au 16 déc.",
+          "asOf": "Au 16 déc.",
+          "amount": "974 €",
+          "negative": false,
+          "pace": "Dernier jour du mois",
+          "share": 0.317,
+          "elapsed": 1.0,
+          "status": "onTrack",
+          "statusLabel": "Dans le rythme du mois",
+          "budgets": [],
+          "note": "Tous vos budgets tiennent le rythme"
+        }
+      ]
+    }
+  ]
+}

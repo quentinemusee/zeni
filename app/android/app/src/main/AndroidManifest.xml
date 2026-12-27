@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- To only look for news of the widget when there is a network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="${appName}"
         android:name=".ZeniApplication"
@@ -48,6 +50,25 @@
                     android:path="${invitePath}"/>
             </intent-filter>
         </activity>
+        <!-- The widget of the home screen (HomeWidget.kt). -->
+        <receiver
+            android:name=".widget.HomeWidgetProvider"
+            android:exported="false"
+            android:label="@string/home_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <!-- It has a page for each day. -->
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_info"/>
+        </receiver>
+        <service
+            android:name=".widget.WidgetRefresh"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- Firebase only knows the phone from the moment its user signs in and
              lets the notifications show, until one or the other ends
              (Pushes.kt). -->

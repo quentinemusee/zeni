@@ -11,24 +11,33 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.github.quentinemusee.zeni.widget.ClosedApp
 
 // A fragment activity: what the prompt of local_auth needs.
 class MainActivity : FlutterFragmentActivity() {
     private val pushes = Pushes(this)
     private val crashReports = CrashReports(this)
+    private val homeWidget = HomeWidget(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         hideFromRecentApps()
+        ClosedApp.stop()
         super.onCreate(savedInstanceState)
         // Android gives the same intent again when the app comes back from the
         // recent ones, long after the notification was opened.
         val fromRecentApps = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromRecentApps) pushes.open(intent)
+        if (savedInstanceState == null && !fromRecentApps) open(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        open(intent)
+    }
+
+    /** Leads to the notification or to the part of the widget that was touched. */
+    private fun open(intent: Intent) {
         pushes.open(intent)
+        homeWidget.open(intent)
     }
 
     /**
@@ -49,6 +58,8 @@ class MainActivity : FlutterFragmentActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         pushes.connect(messenger)
         crashReports.connect(messenger)
+        homeWidget.connect(messenger)
+        HomeWidget.app = homeWidget
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
         MethodChannel(messenger, "zeni/external_links")
             .setMethodCallHandler { call, result ->
@@ -63,6 +74,11 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (HomeWidget.app === homeWidget) HomeWidget.app = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /**

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is available: in red when there is less than nothing. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <TextView
+        android:id="@+id/amount"
+        style="@style/HomeWidget.Amount" />
+
+    <TextView
+        android:id="@+id/amount_negative"
+        style="@style/HomeWidget.Amount.Negative" />
+</merge>

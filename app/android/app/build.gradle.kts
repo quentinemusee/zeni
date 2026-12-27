@@ -66,6 +66,9 @@ android {
         }
     }
 
+    // The layouts of the widget are tried without a phone.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
@@ -87,6 +90,7 @@ dependencies {
     // Pushes.kt
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
 
 flutter {
