@@ -67,8 +67,35 @@ class AppDatabase extends _$AppDatabase {
   /// thrown away, and the next sync fills a new one.
   static const version = 15;
 
+  bool _isClosed = false;
+
   @override
   int get schemaVersion => version;
+
+  @override
+  Future<void> close() {
+    _isClosed = true;
+    return super.close();
+  }
+
+  /// Every statement comes through here. What drift says of a closed database
+  /// depends on how far the statement went.
+  @override
+  Future<T> doWhenOpened<T>(FutureOr<T> Function(QueryExecutor e) fn) async {
+    try {
+      return await super.doWhenOpened(fn);
+    } on Object {
+      if (_isClosed) throw const SessionIsOver();
+      rethrow;
+    }
+  }
+}
+
+/// What an answer finds when it comes after the sign-out: the cache it was for
+/// is gone, as it should be.
+final class SessionIsOver implements Exception {
+  /// Creates the exception.
+  const new();
 }
 
 /// The cache of the signed-in user. Nothing is left on the phone once their

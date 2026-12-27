@@ -7,11 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zeni/app/app.dart';
 import 'package:zeni/core/config/app_config.dart';
+import 'package:zeni/core/mistakes.dart';
+import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/supabase/secure_local_storage.dart';
 
 /// Initializes the services, then starts the app.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const CrashReports().watch();
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
@@ -31,5 +34,11 @@ Future<void> bootstrap() async {
 void runZeni({List<Override> overrides = const []}) {
   // From Android 15 on, the phone does it by itself.
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  runApp(ProviderScope(overrides: overrides, child: const ZeniApp()));
+  runApp(
+    ProviderScope(
+      overrides: overrides,
+      observers: const [MistakeObserver()],
+      child: const ZeniApp(),
+    ),
+  );
 }
