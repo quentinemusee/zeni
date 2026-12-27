@@ -68,9 +68,10 @@ docs/notifications.md  alerts: how they work, set-up, how to test a push
 - **Riverpod 3 with code generation only** (`@riverpod`), no manual
   providers. Controllers expose `AsyncValue<void>` whose error is a `Failure`.
 - **Navigation**: typed routes in `lib/app/router/routes.dart`
-  (go_router_builder): `go` to a tab, `push` what is looked at,
-  `openForm(context, route)` for every form, `openAccount(context, id)` for an
-  account. Never `push` a route of the tabs from a full-screen page.
+  (go_router_builder): `go` to a tab, `openInTab(context, route)` for a page
+  of a tab, `push` one that covers the tabs, `openForm(context, route)` for
+  every form, `openAccount(context, id)` for an account. Never `push` a route
+  of the tabs from a full-screen page.
 - **Offline is read-only**: whatever starts a change first asks
   `ReadOnly.refuses(context)` (`openForm` and `askText` do).
 - **What the phone offers goes through `lib/core/platform/`**, a class and a

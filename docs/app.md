@@ -23,7 +23,8 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 | To open | Use | Why |
 | --- | --- | --- |
 | a tab | `const XRoute().go(context)` | |
-| something to look at | `XRoute(...).push(context)` | Back returns to where the user was, whichever tab it was; the tabs stay |
+| a page of a tab | `openInTab(context, XRoute(...))` | Back returns to where the user was, whichever tab it was; the tabs stay |
+| a page that covers the tabs | `XRoute(...).push(context)` | |
 | a form | `openForm(context, XRoute(...))` | refuses, and tells why, without a connection |
 | an account | `openAccount(context, id)` | works from every page |
 
@@ -31,22 +32,32 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   rootNavigatorKey`, or stands at the top level.
 - Never `push` a route of the tabs from a page that covers them: the tabs
   would exist twice and the app crashes. `go` there, or give it a second
-  route above the tabs, as `openAccount` does.
+  route above the tabs, as `openAccount` does. It also happens to two fingers
+  that open two pages at once: the reason of `openInTab`, where the first one
+  wins.
 - Sheets go through `showSheet` (above the tabs, tells what failed inside the
   sheet). Its content must scroll, and leave room for the keyboard when it has
   a field. A sheet that starts something else closes first and returns a
   `PageAction`, that the page runs: its own context is gone.
-- A sheet or a dialog that no gesture opens waits for `leavingRoutesProvider`
-  first: above a page that is leaving, it would stay for ever.
+- A sheet or a dialog goes away with the page it was opened on.
+  `OrphanSheets` sees to it when another page was still leaving above: Flutter
+  ties the sheet to that one, and would keep it for ever.
 - The app draws behind the bars of the phone. A page that scrolls above the
   tabs ends its margin with `aboveNavigationBar(context)`, or its last button
   stays under those of the phone.
 - App Links (`_LinkPage`) have no transition: they go to the tabs as soon as
   they are done. A link that opens the app before the sign-in is followed
   after it (`SignInRoute.from`).
-- After an `await`, a page may be gone. What must happen anyway takes the
-  router, the messenger or the `ProviderContainer` before the `await`.
-  `isInFront(context)` tells whether something covers the page.
+- After an `await`, a page may be gone: a link replaces them all. What must
+  happen anyway takes the router, the messenger or the `ProviderContainer`
+  before the `await`; a controller takes the notifiers it needs, and checks
+  `ref.mounted` before it tells how it went. What opens without a gesture asks
+  `isInFront(context)` first: the user may be elsewhere by then.
+- What closes once the server has answered uses `closePage(context)`, never the
+  navigator: after an impatient Back, that one would close the page below, or
+  end up on the first tab.
+- `GoRouterState.of(context)` belongs in a `build`. For a page that is leaving
+  its tab it never returns, and the app freezes.
 
 ## Where the data comes from
 
@@ -61,10 +72,11 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 - `WaitingForSync` shows until the first figures are there. `EditedItem` keeps
   what a form edits while a sync goes on. `ClosesWhenGone` leaves the page of
   something that no longer exists.
-- Controllers expose the failure of an action, and `ActionFailures` tells it,
-  unless a sheet is open and tells it itself: a page never handles it. Add a
-  new controller to the list of `listenToActions`
-  (`lib/app/shell/action_failures.dart`).
+- Controllers expose where an action stands. `ActionProgress` shows a line at
+  the top of the screen when it takes more than a moment, and `ActionFailures`
+  tells that it failed, unless a sheet is open and tells it itself: a page
+  handles neither. Add a new controller to the list of
+  `lib/app/shell/action_failures.dart`.
 - Totals are computed by Postgres. The exceptions are series that only show
   (month of the ring, curve of a balance, bars of the last months): the domain
   computes them from the transactions, anchored on the figures of the server.
@@ -119,6 +131,8 @@ tests of the whole app.
 | a list line that ends with a button or an amount | `ActionTile`: it stacks when the letters are large |
 | the title of a section, an empty page | `SectionHeader`, `EmptyState` |
 | a text, a number, one choice among a few | `askText`, `chooseOne` |
+| the end of a form | `SaveButton`: it tells that it is saving, and sends it once |
+| a button that sends at once | an action that does nothing while `state.isLoading`: the second of two quick taps comes before the button turns grey |
 | a category to choose, search or create | `pickCategory`, `showCategories` |
 | the icon of a category | `CategoryAvatar`: `visibleOn` makes it show in any colour |
 | an amount | `context.money`, `context.roundMoney`: the user can hide them |
@@ -152,7 +166,8 @@ testWidgets('a budget opens its transactions', (tester) async {
 - `ZeniTester` (`test/support/`) also loses the network (`loseNetwork`),
   leaves the app for a while (`leaveFor`), closes and opens it again
   (`relaunch`), follows a link (`openLink`). Use its `settle()`, not
-  `pumpAndSettle()`: drift needs real turns of the event loop.
+  `pumpAndSettle()`, and its `turn()` for a single frame: drift needs real
+  turns of the event loop.
 - `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
   Auth, from the data of `DemoHousehold`. It can fail (`failures`), be slow
   (`latency`), or be older than the app (`missing`). It refuses what it does
@@ -172,7 +187,13 @@ testWidgets('a budget opens its transactions', (tester) async {
   page. Add a new screen to a visit.
 - **Monkeys**: `test/journeys/monkey/` taps, types and goes back at random,
   with a network that comes and goes, one file for each kind of phone: they
-  run together. A failure tells its story; keep the bug it found as a journey.
+  run together. Those in a `hurry` tap twice, and wait neither for a page nor
+  for the server. A failure tells its story; keep the bug it found as a
+  journey (`hurry_test.dart` has those of the hurried ones). To send them
+  where they have never been: `flutter test --dart-define=MONKEY=100
+  test/journeys/monkey`, with any number. `monkey.dart` tells which two
+  failures come from Flutter itself, and only for a hurried one: try without
+  them after an update of Flutter.
 
 Run one `flutter test` at a time: two of them fight over the SQLite library.
 
