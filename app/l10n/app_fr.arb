@@ -821,5 +821,6 @@
   "importNewAccount": "Un nouveau compte",
   "importNewAccountHint": "Si Zeni ne le connaît pas encore",
   "importNotYet": "L'import de fichiers arrive bientôt",
-  "importNotYetHelp": "Le serveur de Zeni n'est pas encore à jour. Gardez le fichier et réessayez dans quelques jours."
+  "importNotYetHelp": "Le serveur de Zeni n'est pas encore à jour. Gardez le fichier et réessayez dans quelques jours.",
+  "transactionsToSortCount": "À trier ({count})"
 }

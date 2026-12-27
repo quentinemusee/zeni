@@ -303,7 +303,7 @@ class _FilterChips extends ConsumerWidget {
           if (toSort > 0 || filter.choice == TransactionChoice.toSort)
             choice(
               TransactionChoice.toSort,
-              '${l10n.transactionsToSortFilter} ($toSort)',
+              l10n.transactionsToSortCount(toSort),
             ),
           choice(TransactionChoice.spending, l10n.flowSpending),
           choice(TransactionChoice.income, l10n.flowIncome),

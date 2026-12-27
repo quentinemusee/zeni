@@ -147,7 +147,8 @@ what Zeni knows in CSV files.
   Zeni, or shares with it, comes to `AppShell` through `Documents.opened()`.
   `WhichAccountPage` asks which account it is for, and `MatchAccounts` puts the
   one that already has the most of its operations first: it follows the rule of
-  the server, in the cache, and decides nothing.
+  the server, in the cache, and decides nothing. The import opens above the
+  question, so that Back asks again.
 - **Lost answers**: the page chooses the id of the import, a new one for each
   file. Asking twice for the same one adds nothing.
 - **Balance**: `ImportDraft` shows the one the account will have. The server
@@ -302,7 +303,8 @@ writes what it says (`lib/features/home_widget/`).
   from `base.typography.englishLike.merge(base.textTheme)`: those of
   `base.textTheme` alone have no size.
 - French punctuation keeps a non-breaking space before `: ; ? ! % »` and after
-  `«`; a test checks it.
+  `«`, and every number of a text has a `format`, which keeps its thousands
+  apart; a test checks both.
 - The mark of the app is the path of `values/mark.xml`, shared by the launcher
   icon, the splash screen and the notifications; `BrushRing` draws it in the
   app.
