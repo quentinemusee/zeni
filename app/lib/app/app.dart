@@ -11,6 +11,7 @@ import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
@@ -38,20 +39,22 @@ class ZeniApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
         final pages = SyncNotice(child: child!);
-        return LockGate(
-          child: AmountPrivacy(
-            hidden: amountsHidden,
-            child: ReadOnly(
-              active: offline,
-              onRetry: () =>
-                  unawaited(ref.read(appSyncProvider.notifier).refresh()),
-              child: AppConfig.isDev
-                  ? Banner(
-                      message: context.l10n.devBanner,
-                      location: BannerLocation.topEnd,
-                      child: pages,
-                    )
-                  : pages,
+        return PhoneBars(
+          child: LockGate(
+            child: AmountPrivacy(
+              hidden: amountsHidden,
+              child: ReadOnly(
+                active: offline,
+                onRetry: () =>
+                    unawaited(ref.read(appSyncProvider.notifier).refresh()),
+                child: AppConfig.isDev
+                    ? Banner(
+                        message: context.l10n.devBanner,
+                        location: BannerLocation.topEnd,
+                        child: pages,
+                      )
+                    : pages,
+              ),
             ),
           ),
         );

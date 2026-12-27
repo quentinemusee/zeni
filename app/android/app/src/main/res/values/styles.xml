@@ -6,6 +6,12 @@
         <!-- For Android, Flutter is one view: once a key is pressed on a
              keyboard, its mark of what has the focus veils the whole app. -->
         <item name="android:defaultFocusHighlightEnabled">false</item>
+        <!-- The bars of the phone, until Flutter has its say (PhoneBars). -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
     </style>
     <!-- The window while the app starts, until Flutter draws its first frame. -->
     <style name="LaunchTheme" parent="ZeniTheme">

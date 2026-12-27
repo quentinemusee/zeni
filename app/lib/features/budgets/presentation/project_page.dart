@@ -4,6 +4,7 @@ import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -174,7 +175,7 @@ class _ProjectFormState extends ConsumerState<_ProjectForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16).aboveNavigationBar(context),
           children: [
             TextFormField(
               controller: _name,

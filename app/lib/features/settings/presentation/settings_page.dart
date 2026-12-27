@@ -10,6 +10,7 @@ import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/choose_one.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
@@ -57,7 +58,12 @@ class SettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          32,
+        ).aboveNavigationBar(context),
         children: [
           const _Profile(),
           SectionHeader(title: l10n.settingsPreferences),

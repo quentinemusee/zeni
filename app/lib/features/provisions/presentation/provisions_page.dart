@@ -6,6 +6,7 @@ import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/pace_bar.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
@@ -50,7 +51,12 @@ class ProvisionsPage extends ConsumerWidget {
         onRefresh: () =>
             ref.read(provisionsControllerProvider.notifier).refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            96,
+          ).aboveNavigationBar(context),
           children: [
             SectionHeader(
               title: l10n.provisionsSection,

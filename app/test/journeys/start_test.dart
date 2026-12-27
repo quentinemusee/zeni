@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/demo_household.dart';
@@ -16,6 +17,55 @@ void main() {
     await zeni.see('Hello Camille');
     await zeni.see('€1,438 spent of €1,900');
     await zeni.see('All transactions');
+  });
+
+  testWidgets('the icons of the phone show around every page, by day and by '
+      'night', (tester) async {
+    for (final brightness in Brightness.values) {
+      final zeni = await ZeniTester.start(tester, brightness: brightness);
+      final icons = brightness == Brightness.light
+          ? Brightness.dark
+          : Brightness.light;
+      void check(
+        String page, {
+        required bool scrollsBehind,
+        Brightness? buttons,
+      }) {
+        final bars = SystemChrome.latestStyle!;
+        final reason = 'on the $page (${brightness.name})';
+        expect(
+          bars.systemNavigationBarContrastEnforced,
+          scrollsBehind,
+          reason: reason,
+        );
+        for (final color in [
+          bars.statusBarColor,
+          bars.systemNavigationBarColor,
+        ]) {
+          expect(color?.a, 0, reason: reason);
+        }
+        expect(bars.statusBarIconBrightness, icons, reason: reason);
+        expect(
+          bars.systemNavigationBarIconBrightness,
+          buttons ?? icons,
+          reason: reason,
+        );
+      }
+
+      check('home page', scrollsBehind: false);
+      await zeni.tap('8 transactions to sort');
+      check('quick sort', scrollsBehind: true);
+      await zeni.tap('Restaurants');
+      // The bar that offers to undo has the colours of the other mode.
+      check('quick sort, undo', scrollsBehind: false, buttons: brightness);
+      await zeni.back();
+      await zeni.tapIcon('Profile and settings');
+      check('settings', scrollsBehind: true);
+      await zeni.loseNetwork();
+      check('settings without a network', scrollsBehind: false);
+      await zeni.tap('Sign out');
+      check('sign-in page', scrollsBehind: false);
+    }
   });
 
   testWidgets('signing out hides everything, and another sign-in brings it '

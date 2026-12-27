@@ -17,6 +17,7 @@ import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
@@ -192,7 +193,12 @@ class SpacePage extends ConsumerWidget {
         onRefresh: controller.refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            32,
+          ).aboveNavigationBar(context),
           children: [
             // What waits for an answer comes first.
             if (pending.isNotEmpty) ...[

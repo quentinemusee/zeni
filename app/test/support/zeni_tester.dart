@@ -62,7 +62,8 @@ class ZeniTester {
   DateTime _now;
 
   /// Starts the app and waits for its first sync; [locks] when its lock was
-  /// turned on before, [pushes] for a phone with other notifications.
+  /// turned on before, [pushes] for a phone with other notifications,
+  /// [navigationBar] for the height of the one at the bottom of the phone.
   static Future<ZeniTester> start(
     WidgetTester tester, {
     FakeSupabase? server,
@@ -73,17 +74,19 @@ class ZeniTester {
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    double navigationBar = 24,
   }) async {
     final fake = server ?? FakeSupabase();
     if (signedIn) {
       await fake.client.auth.setInitialSession(FakeSupabase.session());
     }
     WebViewPlatform.instance = FakeWebViews();
+    final bars = FakeViewPadding(top: 56, bottom: navigationBar * 2);
     tester.view
       ..devicePixelRatio = 2
       ..physicalSize = phone.size * 2
-      ..padding = const FakeViewPadding(top: 56, bottom: 48)
-      ..viewPadding = const FakeViewPadding(top: 56, bottom: 48);
+      ..padding = bars
+      ..viewPadding = bars;
     tester.platformDispatcher
       ..localesTestValue = [locale]
       ..platformBrightnessTestValue = brightness

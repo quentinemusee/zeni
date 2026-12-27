@@ -11,6 +11,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
+import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
@@ -145,35 +146,42 @@ class _AppShellState extends ConsumerState<AppShell>
       child: ActionFailures(
         child: Scaffold(
           body: shell,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (index) => shell.goBranch(
-              index,
-              // Tapping the tab one is on goes back to its first page.
-              initialLocation: index == shell.currentIndex,
+          bottomNavigationBar: PhoneBars(
+            behindButtons: Theme.of(context).colorScheme.surfaceContainer,
+            // Larger letters would cut "Transactions" in two on a small phone.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: NavigationBar(
+                selectedIndex: shell.currentIndex,
+                onDestinationSelected: (index) => shell.goBranch(
+                  index,
+                  // Tapping the tab one is on goes back to its first page.
+                  initialLocation: index == shell.currentIndex,
+                ),
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home),
+                    label: l10n.tabHome,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: const Icon(Icons.account_balance_wallet),
+                    label: l10n.accountsTitle,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    selectedIcon: const Icon(Icons.receipt_long),
+                    label: l10n.transactionsTitle,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.donut_large_outlined),
+                    selectedIcon: const Icon(Icons.donut_large),
+                    label: l10n.budgetTitle,
+                  ),
+                ],
+              ),
             ),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home),
-                label: l10n.tabHome,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: const Icon(Icons.account_balance_wallet),
-                label: l10n.accountsTitle,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.receipt_long_outlined),
-                selectedIcon: const Icon(Icons.receipt_long),
-                label: l10n.transactionsTitle,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.donut_large_outlined),
-                selectedIcon: const Icon(Icons.donut_large),
-                label: l10n.budgetTitle,
-              ),
-            ],
           ),
         ),
       ),

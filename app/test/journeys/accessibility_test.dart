@@ -5,6 +5,7 @@ import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
+import '../support/reach.dart';
 import '../support/zeni_tester.dart';
 
 /// The app for who sees, touches or reads differently.
@@ -257,15 +258,24 @@ void main() {
       });
     }
 
-    testWidgets('no $kind overflows with the largest texts', (tester) async {
+    testWidgets('every $kind fits a small phone with the largest texts', (
+      tester,
+    ) async {
       final zeni = await ZeniTester.start(
         tester,
         phone: Phone.small,
         textScale: 2,
+        // Three buttons take more room than a gesture does.
+        navigationBar: 48,
       );
+      final problems = <String>[];
       await visit(zeni, (screen) async {
         expect(tester.takeException(), isNull, reason: 'on the screen $screen');
+        for (final text in await outOfReach(tester)) {
+          problems.add('$screen: $text');
+        }
       });
+      expect(problems, isEmpty, reason: problems.join('\n'));
     });
   }
 }

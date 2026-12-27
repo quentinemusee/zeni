@@ -5,6 +5,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
@@ -217,7 +218,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16).aboveNavigationBar(context),
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,

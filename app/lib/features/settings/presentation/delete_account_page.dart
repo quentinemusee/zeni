@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
@@ -79,7 +80,12 @@ class DeleteAccountPage extends ConsumerWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  32,
+                ).aboveNavigationBar(context),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 4, 4, 20),

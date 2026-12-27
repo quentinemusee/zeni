@@ -7,6 +7,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/ask_text.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
@@ -54,7 +55,12 @@ class AlertsPage extends ConsumerWidget {
       body: settings == null
           ? const WaitingForSync()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                32,
+              ).aboveNavigationBar(context),
               children: [
                 const PhoneAlertsNotice(),
                 SectionHeader(

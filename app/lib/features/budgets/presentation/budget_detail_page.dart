@@ -9,6 +9,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/closes_when_gone.dart';
 import 'package:zeni/core/ui/month_bars.dart';
+import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
@@ -183,7 +184,10 @@ class BudgetDetailPage extends ConsumerWidget {
                   );
                 },
               ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 32)
+                    .aboveNavigationBar(context),
+              ),
             ],
           ),
         ),

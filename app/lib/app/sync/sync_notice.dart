@@ -6,6 +6,7 @@ import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 
 /// Tells below every page that what it shows may be out of date, from a sync
@@ -67,63 +68,69 @@ class _Strip extends ConsumerWidget {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSecondaryContainer;
     final date = ref.watch(lastSyncProvider).value;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Material(
-        color: theme.colorScheme.secondaryContainer,
-        child: SafeArea(
-          top: false,
-          // Large letters must leave room for the page itself, as those of
-          // the navigation bar do.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.3,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-              child: Row(
-                children: [
-                  Icon(Icons.cloud_off_outlined, size: 20, color: color),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          failure is NetworkFailure
-                              ? l10n.offlineTitle
-                              : l10n.syncFailedTitle,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: color,
-                          ),
-                        ),
-                        if (date != null)
+    return PhoneBars(
+      behindButtons: theme.colorScheme.secondaryContainer,
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Material(
+          color: theme.colorScheme.secondaryContainer,
+          child: SafeArea(
+            top: false,
+            // Large letters must leave room for the page itself, as those of
+            // the navigation bar do.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_off_outlined, size: 20, color: color),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            l10n.formatDataDate(date, ref.watch(clockProvider)),
-                            style: theme.textTheme.bodySmall?.copyWith(
+                            failure is NetworkFailure
+                                ? l10n.offlineTitle
+                                : l10n.syncFailedTitle,
+                            style: theme.textTheme.titleSmall?.copyWith(
                               color: color,
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (running)
-                    const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                          if (date != null)
+                            Text(
+                              l10n.formatDataDate(
+                                date,
+                                ref.watch(clockProvider),
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: color,
+                              ),
+                            ),
+                        ],
                       ),
-                    )
-                  else
-                    TextButton(
-                      style: TextButton.styleFrom(foregroundColor: color),
-                      onPressed: () => unawaited(
-                        ref.read(appSyncProvider.notifier).refresh(),
-                      ),
-                      child: Text(l10n.retry),
                     ),
-                ],
+                    const SizedBox(width: 8),
+                    if (running)
+                      const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: color),
+                        onPressed: () => unawaited(
+                          ref.read(appSyncProvider.notifier).refresh(),
+                        ),
+                        child: Text(l10n.retry),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
