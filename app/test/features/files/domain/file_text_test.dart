@@ -1,0 +1,98 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zeni/features/files/domain/entities/file_text.dart';
+
+void main() {
+  group('the text of a file', () {
+    const text = 'Libellé;Crédit €';
+
+    test('is read whatever the program that wrote it', () {
+      Uint8List utf16(Endian endian) {
+        final data = ByteData(2 + text.length * 2)
+          ..setUint16(0, 0xFEFF, endian);
+        for (final (index, unit) in text.codeUnits.indexed) {
+          data.setUint16(2 + index * 2, unit, endian);
+        }
+        return data.buffer.asUint8List();
+      }
+
+      expect(decodeText(utf8.encode(text)), text);
+      expect(decodeText(utf8.encode('\uFEFF$text')), text);
+      expect(decodeText(utf16(Endian.little)), text);
+      expect(decodeText(utf16(Endian.big)), text);
+      expect(decodeText(latin1.encode(text.replaceAll('€', '\u0080'))), text);
+    });
+
+    test('of a file that is not one is null', () {
+      expect(decodeText(Uint8List.fromList([80, 75, 3, 4, 20, 0])), isNull);
+      expect(decodeText(Uint8List.fromList([65])), 'A');
+      expect(decodeText(Uint8List(0)), '');
+    });
+  });
+
+  group('the cells of a text', () {
+    test('stand between the separators, without empty rows', () {
+      expect(readCells('a;b;\r\n\r\n;;\r c  c ;d', ';'), [
+        ['a', 'b', ''],
+        ['c c', 'd'],
+      ]);
+      expect(readCells('', ';'), isEmpty);
+    });
+
+    test('between quotes hold separators, line breaks and quotes', () {
+      expect(
+        readCells('"a;b";"PAIEMENT  \nX1234 ";  "say ""yes""" ;=" 0012"', ';'),
+        [
+          ['a;b', 'PAIEMENT X1234', 'say "yes"', '0012'],
+        ],
+      );
+      expect(readCells('="0012";b', ';'), [
+        ['0012', 'b'],
+      ]);
+    });
+
+    test('keep a quote that closes nowhere', () {
+      expect(readCells('"ECRAN 27;1\nb;2', ';'), [
+        ['"ECRAN 27', '1'],
+        ['b', '2'],
+      ]);
+      expect(readCells('"a" b;1', ';'), [
+        ['"a" b', '1'],
+      ]);
+    });
+  });
+
+  test('written cells are read back as they were', () {
+    final rows = [
+      ['Date', 'Libellé', 'Montant'],
+      ['2026-12-14', 'CB "CHEZ LEA"; LYON', '-45,67'],
+      ['2026-12-10', '', '1850,00'],
+    ];
+    final text = writeCells(rows, ';');
+    expect(
+      text,
+      'Date;Libellé;Montant\r\n'
+      '2026-12-14;"CB ""CHEZ LEA""; LYON";-45,67\r\n'
+      '2026-12-10;;1850,00\r\n',
+    );
+    expect(readCells(text, ';'), rows);
+    expect(
+      writeCells([
+        ['a,b', 'c;d', 'e\nf'],
+      ], ','),
+      '"a,b",c;d,"e\nf"\r\n',
+    );
+  });
+
+  test('a text is never a formula for a spreadsheet', () {
+    for (final text in ['=1+1', '+33 6', '-10 %', '@SUM(A1)']) {
+      final cell = asTextCell(text);
+      expect(cell, "'$text");
+      expect(fromTextCell(cell), text);
+    }
+    expect(asTextCell('CB LIDL'), 'CB LIDL');
+    expect(fromTextCell("'S AVONDS"), "'S AVONDS");
+  });
+}
