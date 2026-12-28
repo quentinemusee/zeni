@@ -290,6 +290,7 @@ void main() {
       zeni.server.latency = Duration.zero;
       await rush(zeni, find.text('Home'));
       await rush(zeni, find.byTooltip('Profile and settings'));
+      await zeni.scrollTo(find.text('Sign out'));
       await rush(zeni, find.text('Sign out'));
       await rush(zeni, find.text('Continue with Google'));
       expect(find.text('Hello Camille'), findsOneWidget);

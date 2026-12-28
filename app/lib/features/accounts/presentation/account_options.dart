@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
@@ -12,13 +13,15 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/files/presentation/export_data.dart';
+import 'package:zeni/features/files/presentation/import_tiles.dart';
 import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 
 /// Asks how to add an account, and starts it.
 Future<void> addAccount(BuildContext context) async {
   if (ReadOnly.refuses(context)) return;
   final l10n = context.l10n;
-  final bank = await showSheet<bool>(
+  final form = await showSheet<GoRouteData>(
     context,
     builder: (context) => ListView(
       shrinkWrap: true,
@@ -28,30 +31,31 @@ Future<void> addAccount(BuildContext context) async {
           leading: const Icon(Icons.account_balance_outlined),
           title: Text(l10n.accountsLinkBank),
           subtitle: Text(l10n.accountsLinkBankHint),
-          onTap: () => Navigator.of(context).pop(true),
+          onTap: () => Navigator.of(context).pop(const InstitutionsRoute()),
         ),
         ListTile(
           leading: const Icon(Icons.edit_outlined),
           title: Text(l10n.accountsAddManual),
           subtitle: Text(l10n.accountsAddManualHint),
-          onTap: () => Navigator.of(context).pop(false),
+          onTap: () => Navigator.of(context).pop(const ManualAccountRoute()),
+        ),
+        ImportFileTile(
+          onTap: () => Navigator.of(context).pop(const ImportFileRoute()),
         ),
       ],
     ),
   );
-  if (bank == null || !context.mounted) return;
-  await (bank
-      ? openForm(context, const InstitutionsRoute())
-      : openForm(context, const ManualAccountRoute()));
+  if (form != null && context.mounted) await openForm(context, form);
 }
 
-/// Shows what can be done with [account].
+/// Shows what can be done with [account]. Without a connection too: its
+/// operations still go into a file, and what changes something refuses by
+/// itself.
 Future<void> showAccountOptions(
   BuildContext context,
   WidgetRef ref,
   Account account,
 ) async {
-  if (ReadOnly.refuses(context)) return;
   final action = await showSheet<PageAction>(
     context,
     builder: (_) => _AccountOptions(account: account),
@@ -116,6 +120,10 @@ class _AccountOptions extends ConsumerWidget {
             .where((connection) => connection.id == account.connectionId)
             .firstOrNull;
     void run(PageAction action) => Navigator.of(context).pop(action);
+    // For the options that ask nothing which would refuse for them.
+    void change(PageAction action) => run((context, ref) async {
+      if (!ReadOnly.refuses(context)) await action(context, ref);
+    });
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 16),
@@ -135,7 +143,9 @@ class _AccountOptions extends ConsumerWidget {
                   openForm(context, ManualAccountRoute(id: account.id)),
             ),
           ),
-        AccountSharingTiles(account: account, run: run),
+        ImportTiles(account: account, run: run),
+        ExportAccountTile(accountId: account.id, run: run),
+        AccountSharingTiles(account: account, run: change),
         if (account.isManual)
           ListTile(
             leading: const Icon(Icons.delete_outline),

@@ -144,7 +144,7 @@ void main() {
         balance: const Money.eur(100),
         institutionName: ' Fortuneo ',
       );
-      expect(result.isOk, isTrue);
+      expect(result.valueOrNull, 'a1');
       verify(
         () => accounts.createManualAccount(
           spaceId: 's1',
@@ -176,6 +176,28 @@ void main() {
       );
       expect(result.failureOrNull, isA<UnauthorizedFailure>());
       verifyNever(accounts.refresh);
+    });
+
+    test('tells that the accounts could not be read again', () async {
+      when(
+        () => accounts.updateManualAccount(
+          accountId: any(named: 'accountId'),
+          name: any(named: 'name'),
+          kind: any(named: 'kind'),
+          balance: any(named: 'balance'),
+          institutionName: any(named: 'institutionName'),
+        ),
+      ).thenAnswer((_) async => const Ok(null));
+      when(accounts.refresh)
+          .thenAnswer((_) async => const Err(NetworkFailure()));
+      final result = await SaveManualAccount(accounts)(
+        spaceId: 's1',
+        accountId: 'a1',
+        name: 'PEA',
+        kind: AccountKind.investment,
+        balance: const Money.eur(100),
+      );
+      expect(result.failureOrNull, isA<NetworkFailure>());
     });
   });
 }

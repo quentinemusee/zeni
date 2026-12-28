@@ -14,7 +14,8 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
-/// Creates a manual account, or edits the one with [accountId].
+/// Creates a manual account, or edits the one with [accountId]; gives the id
+/// of the account back once it is saved.
 class ManualAccountPage extends ConsumerWidget {
   const new({this.accountId, super.key});
 
@@ -85,7 +86,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     final currency = widget.account?.balance.currency ?? Currency.eur;
-    final saved = await ref
+    final id = await ref
         .read(accountsControllerProvider.notifier)
         .saveManual(
           spaceId: widget.account?.spaceId ?? space.id,
@@ -95,7 +96,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
           balance: Money.tryParse(_balance.text, currency)!,
           institutionName: _institution.text,
         );
-    if (saved && mounted) closePage(context);
+    if (id != null && mounted) closePage(context, id);
   }
 
   @override

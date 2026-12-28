@@ -112,6 +112,19 @@ Un virement d'un compte courant vers un compte d'épargne n'est pas une dépense
 - Les transactions « en attente » sont affichées comme telles puis remplacées par la version comptabilisée.
 - Historique récupéré au premier lien : le maximum que la banque accepte.
 
+### Importer le fichier d'une banque
+
+Le site d'une banque remonte plus loin que la synchronisation, et marche encore quand elle s'arrête. Dans les options d'un compte, « Importer un fichier » ajoute les opérations d'un fichier CSV, que le compte soit lié à une banque ou tenu à la main.
+
+- **Depuis le navigateur** : le fichier que le site de la banque vient de donner s'ouvre avec Zeni, ou se partage avec lui. Zeni demande « Dans quel compte ? » et propose d'abord celui qui a déjà le plus d'opérations du fichier. Un compte que Zeni ne connaît pas encore se crée au passage.
+- **Aucun réglage** : Zeni trouve seul les colonnes, le format des dates et des montants. S'il lui manque une réponse, il ne pose que celle-là (« Quelle colonne contient les montants ? »). « Comment Zeni lit ce fichier » permet de le corriger.
+- **Rien en double** : ce que le compte connaît déjà est reconnu, même daté à quelques jours près ou écrit autrement. La page montre le nouveau, le déjà connu et les lignes ignorées, avec leur raison ; un appui sur une ligne change son sort.
+- **Le solde** : celui du fichier s'il est plus récent, sinon celui du compte avec les nouvelles opérations, ou un montant saisi. Il se voit avant d'ajouter.
+- **Sans risque** : « Annuler » reprend tout ; ensuite, les options du compte permettent de retirer le dernier fichier importé.
+- **La banque a le dernier mot** : quand elle donne à son tour une opération importée, elle la remplace, en gardant sa catégorie.
+
+Le fichier reste sur le téléphone : seules ses opérations partent vers le serveur.
+
 ### Expiration du consentement
 
 Chaque lien bancaire expire (environ 180 jours, selon la banque). L'app affiche la date d'expiration sur chaque compte et envoie un rappel chaque jour pendant les 7 jours qui la précèdent, avec un bouton « Reconnecter » qui relance le parcours de consentement.
@@ -319,7 +332,7 @@ La V1 couvre l'usage quotidien à deux ; la V1.1 ajoute le confort ; la V2 prép
 | Contributions au prorata des revenus | V1.1 | Le réglage manuel suffit au début |
 | Récap mensuel | V1.1 | Il faut un mois de données |
 | Widget Android (Disponible, budgets proches du plafond) | V1.1 | Confort, une fois les écrans stables |
-| Export CSV | V1.1 | Sauvegarde et analyse externe |
+| Export et import CSV | V1.1 | Sauvegarde, analyse externe, et secours si l'accès à une banque s'arrête |
 | Saisie et modification hors-ligne, synchronisées au retour du réseau | V2 | La gestion des conflits mérite son propre jalon |
 | Autres méthodes de connexion, multi-devise, iOS | V2 | Utiles pour un produit, pas pour vous deux |
 | Statistiques sur plusieurs mois (tendances, comparaisons) | V2 | Il faut plusieurs mois d'historique |
@@ -404,8 +417,9 @@ Tout est rattaché à un espace (`space`) : l'espace perso d'un utilisateur est 
 | `bank_connections` | id, owner\_id, provider, provider\_session\_id, institution, consent\_expires\_at, status | Identifiants du fournisseur chiffrés dans Vault |
 | `accounts` | id, connection\_id (null si manuel), owner\_space\_id, kind (checking, savings, investment), name, iban\_masked, currency, balance\_cents, balance\_at | Compte commun = rattaché à un espace partagé |
 | `account_visibility` | account\_id, space\_id, level (hidden, balance, full) | Absence de ligne = caché |
-| `transactions` | id, account\_id, provider\_tx\_id, fingerprint, booked\_at, value\_at, amount\_cents, currency, raw\_label, normalized\_label, status (pending, booked), transfer\_pair\_id | Unicité sur (account\_id, provider\_tx\_id) puis fingerprint |
+| `transactions` | id, account\_id, provider\_tx\_id, fingerprint, booked\_at, value\_at, amount\_cents, currency, raw\_label, normalized\_label, status (pending, booked), transfer\_pair\_id, import\_id | Unicité sur (account\_id, provider\_tx\_id) puis fingerprint |
 | `transaction_splits` | id, transaction\_id, category\_id, amount\_cents, space\_id, provision\_id | Une ligne par défaut ; plusieurs si découpage ; `space_id` différent = dépense commune |
+| `account_imports` | id, account\_id, imported\_by, first\_on, last\_on, added\_count, old\_balance\_cents | Fichiers importés ; garde de quoi annuler le dernier |
 | `categories` | id, space\_id (null = par défaut), parent\_id, name\_key ou name, icon, color, created\_by, system\_kind | `system_kind` : income, savings, transfer, uncategorized |
 | `categorization_rules` | id, space\_id, match\_kind (exact, contains), pattern, category\_id, created\_by, hits | Une correction crée ou met à jour une règle |
 | `budgets` | id, space\_id, category\_id (null = total), amount\_cents, rollover, valid\_from, valid\_to | Historisé par période de validité |
@@ -454,7 +468,7 @@ Les règles de visibilité sont appliquées par Postgres (Row Level Security) et
 ### Données personnelles
 
 - Suppression de compte depuis l'app : comptes, transactions, règles et connexions bancaires effacés ; consentements révoqués chez le fournisseur. La personne quitte d'abord ses espaces partagés, puis ses dépenses y disparaissent de l'historique sans changer ce que les autres membres se doivent.
-- Export de ses données (CSV) en V1.1.
+- Export de ses données, dans les paramètres et avant de supprimer son compte : un fichier CSV pour les opérations, les comptes, les budgets, les objectifs, les paiements réguliers, les règles et les remboursements, réunis dans un zip. Les opérations d'un compte ou d'une recherche s'exportent aussi seules. Tout marche sans réseau ; Zeni sait relire ses propres fichiers.
 - Projet Supabase hébergé dans une région de l'Union européenne.
 
 ## Hors-ligne, traduction, distribution et qualité
@@ -549,9 +563,9 @@ Le principal risque est la dépendance à un accès bancaire gratuit qui peut ch
 
 | Risque | Effet | Parade |
 | --- | --- | --- |
-| Enable Banking modifie ou supprime le mode restreint gratuit | Plus de synchronisation | Interface `BankDataProvider` ; import CSV/OFX de secours en V1.1 |
+| Enable Banking modifie ou supprime le mode restreint gratuit | Plus de synchronisation | Interface `BankDataProvider` ; import du fichier CSV de la banque |
 | Une banque ne fournit pas un type de compte (livrets, placements) par la DSP2 | Solde manquant | Comptes manuels ; vérification banque par banque au jalon 2 |
-| Historique limité au premier lien (souvent quelques mois) | Pas d'historique ancien | Accepté ; import CSV ultérieur possible |
+| Historique limité au premier lien (souvent quelques mois) | Pas d'historique ancien | Import du fichier CSV de la banque |
 | Consentement expiré sans reconnexion | Données figées sans le savoir | Rappels quotidiens 7 jours avant ; bandeau « synchronisation arrêtée » |
 | Projet Supabase gratuit mis en pause après 7 jours d'inactivité | App inaccessible | La synchro quotidienne génère de l'activité ; surveillance de l'e-mail d'avertissement |
 | Erreur dans une règle RLS | Fuite d'un compte caché vers l'autre membre | Tests pgTAP obligatoires en CI sur chaque règle |

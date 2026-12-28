@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/pushes.dart';
 
+import '../support/bank_files.dart';
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
+import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/reach.dart';
 import '../support/zeni_tester.dart';
 
@@ -371,10 +374,78 @@ void main() {
     await check('thanks for the crash reports');
   }
 
+  /// Brings files into an account, takes them back, and saves some.
+  Future<void> visitFiles(ZeniTester zeni, Check check) async {
+    await zeni.openTab('Accounts');
+    await zeni.tap('PEA');
+    await check('account kept by hand');
+    await zeni.tap('Import a file');
+    await check('how to get a file');
+    zeni.documents.put('statement.pdf', '%PDF-1.7');
+    await zeni.tap('Choose a file');
+    await check('useless file');
+    zeni.documents.put(
+      'numbers.csv',
+      'Date;What;Price;Count\n14/12/2026;Cinema;24;2\n',
+    );
+    await zeni.tap('Choose another file');
+    await check('unclear file');
+    await zeni.tap('Price');
+    await check('money in only');
+    zeni.documents.open('export.csv', bankFiles['BoursoBank']!);
+    await zeni.settle();
+    await check('account of a file');
+    await zeni.tap('PEA');
+    await check('import');
+    await zeni.tap('export.csv');
+    await check('columns');
+    await zeni.tap('Amount');
+    await check('column of the amounts');
+    await zeni.back();
+    await zeni.back();
+    await zeni.tap('Balance after the import');
+    await check('balance');
+    await zeni.tap('Another amount');
+    await check('typed balance');
+    await zeni.tap('Cancel');
+    await zeni.tap('Add 4 transactions');
+    await check('imported');
+    await zeni.tapIcon('Account options');
+    await zeni.see('Remove the file imported on Dec 16, 2026');
+    await check('options after an import');
+    await zeni.tap('Remove the file imported on Dec 16, 2026');
+    await check('confirmation');
+    await zeni.tap('Remove');
+    await check('removed');
+
+    await zeni.openTab('Transactions');
+    await zeni.type('Lidl, > 50 €, November…', 'carrefour');
+    await zeni.tapIcon('Show menu');
+    await check('menu of a search');
+    await zeni.tap(RegExp('^Export these'));
+    await check('saved');
+  }
+
+  /// A file comes in while the server does not tell what it knows of imports.
+  Future<void> visitFileUnprepared(ZeniTester zeni, Check check) async {
+    zeni.documents.open('export.csv', bankFiles['BoursoBank']!);
+    await zeni.settle();
+    await zeni.see('Zeni could not prepare the import');
+    await check('import not prepared');
+  }
+
+  // The servers that are not the usual one.
+  final servers = {
+    'page of a file without a server': () => FakeSupabase()
+      ..failures['account_imports'] = const FakePostgrestError('XX000', 'down'),
+  };
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'page of the contributions': visitContributions,
+    'page of the files': visitFiles,
+    'page of a file without a server': visitFileUnprepared,
     'page of a month that is over': visitMonthOver,
     'offline page': visitOffline,
     'locked page': visitLock,
@@ -388,7 +459,11 @@ void main() {
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
-        final zeni = await ZeniTester.start(tester, brightness: brightness);
+        final zeni = await ZeniTester.start(
+          tester,
+          server: servers[kind]?.call(),
+          brightness: brightness,
+        );
         final problems = <String>[];
         await visit(zeni, (screen) async {
           for (final guideline in [
@@ -415,6 +490,7 @@ void main() {
     ) async {
       final zeni = await ZeniTester.start(
         tester,
+        server: servers[kind]?.call(),
         phone: Phone.small,
         textScale: 2,
         // Three buttons take more room than a gesture does.

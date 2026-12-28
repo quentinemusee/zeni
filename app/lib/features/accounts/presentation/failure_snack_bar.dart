@@ -16,8 +16,22 @@ void showMessage(BuildContext context, String message) =>
     showMessageOn(ScaffoldMessenger.of(context), message);
 
 /// Shows a short [message] on [messenger], for a widget that may be gone when
-/// there is something to tell.
-void showMessageOn(ScaffoldMessengerState messenger, String message) =>
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+/// there is something to tell. With an [action], usually the way back, it
+/// stays longer.
+void showMessageOn(
+  ScaffoldMessengerState messenger,
+  String message, {
+  String? action,
+  VoidCallback? onAction,
+}) => messenger
+  ..hideCurrentSnackBar()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(message),
+      duration: Duration(seconds: action == null ? 4 : 10),
+      persist: false,
+      action: action == null || onAction == null
+          ? null
+          : SnackBarAction(label: action, onPressed: onAction),
+    ),
+  );

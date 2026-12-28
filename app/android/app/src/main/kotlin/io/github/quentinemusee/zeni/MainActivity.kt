@@ -18,6 +18,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val pushes = Pushes(this)
     private val crashReports = CrashReports(this)
     private val homeWidget = HomeWidget(this)
+    private val documents = Documents(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         hideFromRecentApps()
@@ -34,10 +35,14 @@ class MainActivity : FlutterFragmentActivity() {
         open(intent)
     }
 
-    /** Leads to the notification or to the part of the widget that was touched. */
+    /**
+     * Leads to the notification or to the part of the widget that was touched,
+     * or to the file that another app opens.
+     */
     private fun open(intent: Intent) {
         pushes.open(intent)
         homeWidget.open(intent)
+        documents.open(intent)
     }
 
     /**
@@ -59,6 +64,7 @@ class MainActivity : FlutterFragmentActivity() {
         pushes.connect(messenger)
         crashReports.connect(messenger)
         homeWidget.connect(messenger)
+        documents.connect(messenger)
         HomeWidget.app = homeWidget
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
         MethodChannel(messenger, "zeni/external_links")

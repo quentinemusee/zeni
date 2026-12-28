@@ -62,7 +62,10 @@ export interface SyncStore {
   accounts(connectionId: string): Promise<StoredAccount[]>;
   /** Sets the identity of the account the connection fetches by [uid]. */
   setIban(connectionId: string, uid: string, iban: string): Promise<void>;
-  /** Latest booked date of an account, or null if it has none. */
+  /**
+   * Latest booked date that the bank gave to an account, or null if it gave
+   * none: what a file brought does not count.
+   */
   lastBookedAt(accountId: string): Promise<string | null>;
   /** Also sets the account currency when [currency] is known. */
   setBalance(

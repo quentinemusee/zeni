@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 
+import '../support/bank_files.dart';
 import '../support/demo_household.dart';
 import '../support/reach.dart';
 import '../support/zeni_tester.dart';
@@ -61,6 +62,23 @@ void main() {
       LogicalKeyboardKey.arrowLeft,
       LogicalKeyboardKey.arrowUp,
       LogicalKeyboardKey.tab,
+    ]) {
+      await press(zeni, key);
+      expect(keyboardFocusShows(), isTrue);
+    }
+  });
+
+  testWidgets('they reach a page that opens along with the one it covers', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester);
+    zeni.documents.open('n26.csv', bankFiles['N26']!);
+    await zeni.settle();
+    await zeni.tap('PEA');
+    await zeni.see('4 new transactions');
+    for (final key in const [
+      LogicalKeyboardKey.tab,
+      LogicalKeyboardKey.arrowDown,
     ]) {
       await press(zeni, key);
       expect(keyboardFocusShows(), isTrue);

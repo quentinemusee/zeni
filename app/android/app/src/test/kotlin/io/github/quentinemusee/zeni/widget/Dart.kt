@@ -18,11 +18,17 @@ class Dart(
     val events = mutableListOf<Any?>()
 
     /** Has Kotlin run [method], and returns its answer. */
-    fun call(channel: String, method: String, arguments: Any? = null): Any? {
+    fun call(channel: String, method: String, arguments: Any? = null): Any? =
+        ask(channel, method, arguments).singleOrNull()?.getOrThrow()
+
+    /** Has Kotlin run [method], and returns where its answer comes. */
+    fun ask(channel: String, method: String, arguments: Any? = null): List<Result<Any?>> {
         val message = CODEC.encodeMethodCall(MethodCall(method, arguments))
-        var answer: ByteBuffer? = null
-        handlers.getValue(channel).onMessage(message.flip() as ByteBuffer) { answer = it }
-        return answer?.let { CODEC.decodeEnvelope(it.flip() as ByteBuffer) }
+        val answer = mutableListOf<Result<Any?>>()
+        handlers.getValue(channel).onMessage(message.flip() as ByteBuffer) {
+            if (it != null) answer += runCatching { CODEC.decodeEnvelope(it.flip() as ByteBuffer) }
+        }
+        return answer
     }
 
     override fun send(channel: String, message: ByteBuffer?) = send(channel, message, null)

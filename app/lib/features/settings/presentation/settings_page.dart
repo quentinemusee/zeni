@@ -20,6 +20,7 @@ import 'package:zeni/features/auth/domain/usecases/change_name.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_start.dart';
 import 'package:zeni/features/contributions/presentation/income_sheet.dart';
+import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
@@ -145,6 +146,7 @@ class SettingsPage extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                const ExportTile(),
                 ListTile(
                   leading: const Icon(Icons.logout),
                   title: Text(l10n.signOut),

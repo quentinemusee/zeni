@@ -27,6 +27,7 @@ import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
+import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// Where the month stands, what waits for the user, and what comes next.
 class HomePage extends ConsumerWidget {

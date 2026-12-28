@@ -4,7 +4,7 @@ import 'package:zeni/core/money/money.dart';
 
 /// The decimal separator users type in the current locale.
 String decimalSeparatorOf(BuildContext context) =>
-    context.l10n.localeName.startsWith('fr') ? ',' : '.';
+    context.l10n.decimalSeparator;
 
 /// A field for an amount of [currency]; [allowZero] accepts 0, otherwise
 /// the amount must be positive.

@@ -57,6 +57,19 @@ String _contract(FakeSupabase server) {
     'p_space_id': DemoHousehold.homeSpace,
     'p_enabled': false,
   });
+  server.functions['import_lines']!.run({
+    'p_import_id': 'import',
+    'p_account_id': DemoHousehold.pea,
+    'p_lines': [
+      {
+        'line': 0,
+        'booked_at': '2026-12-01',
+        'amount_cents': 1200,
+        'raw_label': 'DIVIDENDE',
+        'choice': 'new',
+      },
+    ],
+  });
   final checks = <String>[];
 
   final tables = <String, List<Row>>{...server.tables};

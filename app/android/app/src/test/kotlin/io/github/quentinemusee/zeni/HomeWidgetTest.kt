@@ -103,10 +103,15 @@ class HomeWidgetTest {
         for ((i, one) in touches.withIndex()) {
             for (other in touches.drop(i + 1)) assertNotEquals(one, other)
             assertTrue(shadowOf(one).flags and PendingIntent.FLAG_IMMUTABLE != 0)
-            assertEquals(
-                MainActivity::class.java.name,
-                shadowOf(one).savedIntent.component?.className,
-            )
+            val intent = shadowOf(one).savedIntent
+            assertEquals(MainActivity::class.java.name, intent.component?.className)
+            // Without a second Zeni above a list of files left open.
+            for (flag in listOf(
+                Intent.FLAG_ACTIVITY_NEW_TASK,
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )) {
+                assertEquals(flag, intent.flags and flag)
+            }
         }
     }
 }

@@ -8,6 +8,7 @@ import 'package:zeni/core/ui/ask_text.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
@@ -95,6 +96,8 @@ class DeleteAccountPage extends ConsumerWidget {
                     ),
                   ),
                   const Card(child: _Losses()),
+                  const SizedBox(height: 12),
+                  const Card(child: ExportTile()),
                   const SizedBox(height: 28),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(

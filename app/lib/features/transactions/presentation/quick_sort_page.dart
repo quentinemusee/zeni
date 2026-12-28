@@ -378,7 +378,7 @@ class _Undo extends ConsumerWidget {
                       foregroundColor: scheme.inversePrimary,
                     ),
                     onPressed: onUndo,
-                    child: Text(l10n.sortUndo),
+                    child: Text(l10n.undo),
                   ),
                 ],
               ),

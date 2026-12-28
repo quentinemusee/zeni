@@ -8,6 +8,7 @@ import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/platform/documents.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
@@ -42,6 +43,7 @@ class _AppShellState extends ConsumerState<AppShell>
   late final StreamSubscription<void> _live;
   late final StreamSubscription<String> _taps;
   late final StreamSubscription<WidgetTap> _widgetTaps;
+  late final StreamSubscription<PickedDocument> _files;
   Timer? _soon;
 
   @override
@@ -60,6 +62,7 @@ class _AppShellState extends ConsumerState<AppShell>
         .read(homeWidgetProvider)
         .opened()
         .listen((tap) => unawaited(_openFromWidget(tap)));
+    _files = ref.read(documentsProvider).opened().listen(_openFile);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
@@ -68,6 +71,7 @@ class _AppShellState extends ConsumerState<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _soon?.cancel();
+    unawaited(_files.cancel());
     unawaited(_widgetTaps.cancel());
     unawaited(_taps.cancel());
     unawaited(_live.cancel());
@@ -108,6 +112,13 @@ class _AppShellState extends ConsumerState<AppShell>
     // The page follows the month of the budget tab.
     ref.read(budgetMonthOffsetProvider.notifier).reset();
     await openInTab(context, BudgetDetailRoute(budgetId: budgetId));
+  }
+
+  /// Asks which account is the one of [file], that another app opens with
+  /// Zeni.
+  void _openFile(PickedDocument file) {
+    _closeSheets();
+    unawaited(openForm(context, ImportFileRoute($extra: file)));
   }
 
   /// A sheet or a dialog would stay above what the app opens by itself.

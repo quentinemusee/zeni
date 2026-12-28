@@ -108,7 +108,9 @@ void main() {
       await refuses(find.text('Reconnect'));
       await zeni.tap('PEA');
       await refuses(find.text('Update the balance'));
-      await refuses(icon('Account options'));
+      // The options open, for the export: each change is refused there.
+      await zeni.tapIcon('Account options');
+      await refuses(find.text('Change type'));
 
       await zeni.openTab('Transactions');
       await refuses(icon('Change the category'));

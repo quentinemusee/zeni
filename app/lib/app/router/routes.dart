@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/app_shell.dart';
+import 'package:zeni/core/platform/documents.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/accounts/presentation/account_page.dart';
 import 'package:zeni/features/accounts/presentation/accounts_page.dart';
@@ -17,6 +18,8 @@ import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
 import 'package:zeni/features/contributions/presentation/contribution_plan_page.dart';
 import 'package:zeni/features/contributions/presentation/contributions_page.dart';
+import 'package:zeni/features/files/presentation/import_page.dart';
+import 'package:zeni/features/files/presentation/which_account_page.dart';
 import 'package:zeni/features/home/presentation/home_page.dart';
 import 'package:zeni/features/notifications/presentation/activity_page.dart';
 import 'package:zeni/features/notifications/presentation/alerts_page.dart';
@@ -70,7 +73,10 @@ class SignInRoute extends GoRouteData with $SignInRoute {
             TypedGoRoute<InstitutionsRoute>(path: 'link'),
             TypedGoRoute<ManualAccountRoute>(path: 'manual'),
             TypedGoRoute<ConsentRoute>(path: 'consent'),
-            TypedGoRoute<AccountRoute>(path: ':accountId'),
+            TypedGoRoute<AccountRoute>(
+              path: ':accountId',
+              routes: [TypedGoRoute<ImportRoute>(path: 'import')],
+            ),
           ],
         ),
       ],
@@ -157,13 +163,57 @@ class AccountsRoute extends GoRouteData with $AccountsRoute {
 
 /// An account with its operations.
 class AccountRoute extends GoRouteData with $AccountRoute {
+  const new({required this.accountId, this.$extra});
+
+  final String accountId;
+
+  /// The file that has just filled the account, if any.
+  final PickedDocument? $extra;
+
+  // The page may show another account since: the file leads back to this one.
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AccountPage(key: ObjectKey($extra), accountId: accountId);
+}
+
+class ImportRoute extends GoRouteData with $ImportRoute {
   const new({required this.accountId});
 
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  /// The account that receives the operations of a file.
   final String accountId;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      AccountPage(accountId: accountId);
+      ImportPage(accountId: accountId);
+}
+
+/// The way into the import from a file rather than from an account.
+@TypedGoRoute<ImportFileRoute>(path: '/import')
+class ImportFileRoute extends GoRouteData with $ImportFileRoute {
+  const new({this.$extra});
+
+  /// The file; without one, the phone asks for it.
+  final PickedDocument? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      WhichAccountPage(file: $extra);
+}
+
+/// The import above the page that asked for the account: Back asks again.
+@TypedGoRoute<ImportIntoRoute>(path: '/import/:accountId')
+class ImportIntoRoute extends GoRouteData with $ImportIntoRoute {
+  const new({required this.accountId, this.$extra});
+
+  final String accountId;
+
+  final PickedDocument? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ImportPage(accountId: accountId, file: $extra);
 }
 
 /// The same page above one that hides the tabs.

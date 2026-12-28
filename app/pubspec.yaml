@@ -36,6 +36,7 @@ dependencies:
   sqlite3: ^3.9.4
   supabase_flutter: ^2.18.5
   url_launcher: ^6.3.3
+  uuid: ^4.7.0
   webview_flutter: ^4.14.1
 
 dev_dependencies:

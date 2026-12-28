@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(73);
+select plan(75);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice and Bob share "Home" and its joint account; Carol is
@@ -929,6 +929,37 @@ select results_eq(
   'values (false)',
   'nobody is late while the bank was not read'
 );
+-- The bank stopped on the first of July. A file imported months later tells
+-- the days up to its last line, not up to the day it is imported.
+update public.accounts set balance_at = '2026-07-01'
+where owner_space_id = pg_temp.home();
+select pg_temp.as_user('Alice', $$select public.import_lines(
+  '10000000-0000-0000-0000-000000000001',
+  'a0000000-0000-0000-0000-000000000000',
+  '[{"line": 1, "booked_at": "2026-07-06", "amount_cents": -100,
+     "raw_label": "CB FILE", "choice": "add"}]')$$);
+select results_eq(
+  $$select is_late from pg_temp.months('Bob', '2026-07-20')
+    where month = '2026-07'$$,
+  'values (false)',
+  'nor after the last day of a file'
+);
+select pg_temp.as_user('Alice', $$select public.import_lines(
+  '10000000-0000-0000-0000-000000000002',
+  'a0000000-0000-0000-0000-000000000000',
+  '[{"line": 1, "booked_at": "2026-07-08", "amount_cents": -100,
+     "raw_label": "CB FILE", "choice": "add"}]')$$);
+select results_eq(
+  $$select is_late from pg_temp.months('Bob', '2026-07-20')
+    where month = '2026-07'$$,
+  'values (true)',
+  'a file that goes far enough tells who is late'
+);
+select pg_temp.as_user('Alice', format(
+  $$select public.undo_import('10000000-0000-0000-0000-00000000000%s')$$, n))
+from (values (2), (1)) as x (n);
+update public.accounts set balance_at = '2026-07-06'
+where owner_space_id = pg_temp.home();
 -- Its balance typed today tells nothing of what arrived: only what was
 -- entered does, up to the fifteenth of July.
 update public.accounts

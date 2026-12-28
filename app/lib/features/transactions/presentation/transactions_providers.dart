@@ -58,6 +58,36 @@ Stream<List<AccountTransaction>> transactions(Ref ref) {
       );
 }
 
+/// The accounts and cards whose operations show in the current space: the
+/// bank fills them, or a file did, and their owner shows more than their
+/// balance.
+@riverpod
+List<Account> accountsWithOperations(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  final visibilities =
+      ref.watch(accountVisibilitiesProvider).value ??
+      const <AccountVisibilityKey, AccountVisibility>{};
+  final filled = {
+    for (final transaction
+        in ref.watch(transactionsProvider).value ?? <AccountTransaction>[])
+      transaction.accountId,
+  };
+  return [
+    if (space != null)
+      for (final account in ref.watch(accountsProvider).value ?? <Account>[])
+        if ((!account.isManual || filled.contains(account.id)) &&
+            accountShownIn(
+              accountId: account.id,
+              accountSpaceId: account.spaceId,
+              spaceId: space.id,
+              visibilities: visibilities,
+              details: true,
+            ))
+          account,
+    ...?ref.watch(cardsProvider).value,
+  ];
+}
+
 /// The transactions of [accountId] passing [choice], newest first.
 @riverpod
 List<AccountTransaction> accountTransactions(
