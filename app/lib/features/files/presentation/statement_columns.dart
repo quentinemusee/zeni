@@ -19,7 +19,13 @@ String columnName(AppLocalizations l10n, StatementColumn column) =>
 /// The names of the columns [statement] was read in.
 String columnsRead(AppLocalizations l10n, Statement statement) {
   final Statement(:table, :layout) = statement;
-  final read = {layout.day, layout.label, layout.moneyOut, layout.moneyIn};
+  final read = {
+    layout.day,
+    layout.label,
+    layout.moneyOut,
+    layout.moneyIn,
+    layout.fee,
+  };
   return [
     for (final column in table.columns)
       if (read.contains(column.index)) columnName(l10n, column),

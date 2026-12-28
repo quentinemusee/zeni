@@ -132,15 +132,26 @@ final class ReadStatement {
     String? account,
   }) {
     final accounts = _accountsOf(table, layout);
-    final shown = accounts.length > 1 ? account ?? accounts.first : null;
+    final shown = accounts.length > 1 || table.accounts.isNotEmpty
+        ? account ?? accounts.firstOrNull
+        : null;
     final lines = <StatementLine>[];
     final skipped = <SkippedRow>[];
     final unnamed = <int>[];
     final dates = <int, DateTime>{};
+    var isLine = false;
     for (var row = table.start; row < table.rows.length; row++) {
       final cells = table.rows[row];
-      if (shown != null && cellOf(cells, layout.account) != shown) continue;
-      final (:line, :reason) = _lineOf(cells, row, layout, dates);
+      if (row > table.start && _goesOn(cells, table.rows[row - 1], layout)) {
+        if (isLine) {
+          lines.last = lines.last.saying(cellOf(cells, layout.label));
+        }
+        continue;
+      }
+      isLine = false;
+      if (shown != null && _accountAt(row, table, layout) != shown) continue;
+      final (:line, :reason) = _lineOf(table, row, layout, dates);
+      isLine = line != null;
       if (line != null) {
         final part = readPart(cellOf(cells, layout.part)) ?? 1;
         if (part > 1 && lines.isNotEmpty && lines.last.isLike(line)) {
@@ -162,10 +173,38 @@ final class ReadStatement {
       balance: lines.isEmpty
           ? null
           : _runningBalance(table, layout, lines) ??
-                (shown == null && layout.part == null
-                    ? _writtenBalance(table, lines, unnamed)
+                (layout.part == null &&
+                        (shown == null || table.accounts.isNotEmpty)
+                    ? _writtenBalance(table, layout, lines, unnamed, shown)
                     : null),
     );
+  }
+
+  /// The account of a [row], by the column that names it or by the title
+  /// above.
+  static String? _accountAt(
+    int row,
+    StatementTable table,
+    StatementLayout layout,
+  ) => layout.account == null
+      ? table.accounts
+            .where((account) => account.start <= row && row < account.end)
+            .firstOrNull
+            ?.name
+      : cellOf(table.rows[row], layout.account);
+
+  /// Whether a row of [cells] only goes on with the label of the one [above]:
+  /// some banks write the details of an operation below it.
+  static bool _goesOn(
+    List<String> cells,
+    List<String> above,
+    StatementLayout layout,
+  ) {
+    final label = layout.label ?? 0;
+    return label > 0 &&
+        cells.length == above.length &&
+        cellOf(cells, label).isNotEmpty &&
+        cells.indexed.every((cell) => cell.$1 == label || cell.$2.isEmpty);
   }
 
   /// Whether the days of [statement] make sense both ways, with the month
@@ -188,10 +227,10 @@ final class ReadStatement {
   /// The accounts of the file: the one that has the name of the account
   /// first, then those with the most operations.
   List<String> _accountsOf(StatementTable table, StatementLayout layout) {
-    if (layout.account == null) return const [];
     final counts = <String, int>{};
-    for (final row in table.rows.skip(table.start)) {
-      final account = cellOf(row, layout.account);
+    for (var row = table.start; row < table.rows.length; row++) {
+      if (readDay(cellOf(table.rows[row], layout.day)) == null) continue;
+      final account = _accountAt(row, table, layout) ?? '';
       if (account.isEmpty) continue;
       counts.update(account, (count) => count + 1, ifAbsent: () => 1);
     }
@@ -202,11 +241,12 @@ final class ReadStatement {
   }
 
   ({StatementLine? line, SkipReason? reason}) _lineOf(
-    List<String> cells,
+    StatementTable table,
     int row,
     StatementLayout layout,
     Map<int, DateTime> dates,
   ) {
+    final cells = table.rows[row];
     if (_notBooked.hasMatch(foldText(cellOf(cells, layout.state)))) {
       return (line: null, reason: SkipReason.notBooked);
     }
@@ -215,6 +255,10 @@ final class ReadStatement {
         ? null
         : calendarDay(written, isMonthFirst: layout.isMonthFirst);
     if (day == null) return (line: null, reason: SkipReason.noDay);
+    if (table.width case final width?
+        when cells.skip(width).any((cell) => cell.isNotEmpty)) {
+      return (line: null, reason: SkipReason.shifted);
+    }
     final other = cellOf(cells, layout.currency).toUpperCase();
     if (other.length == 3 && other != currency.code) {
       return (line: null, reason: SkipReason.otherCurrency);
@@ -225,9 +269,15 @@ final class ReadStatement {
         .map((column) => cellOf(cells, column))
         .where(_word.hasMatch)
         .firstOrNull;
-    final text = fromTextCell(cellOf(cells, layout.label));
-    final label = _word.hasMatch(text) ? text : counterparty;
+    final label = [
+      fromTextCell(cellOf(cells, layout.label)),
+      counterparty ?? '',
+      cellOf(cells, layout.type),
+    ].where(_word.hasMatch).firstOrNull;
     if (label == null) return (line: null, reason: SkipReason.noLabel);
+    if (_balanceLabel.hasMatch(foldText(label))) {
+      return (line: null, reason: SkipReason.balance);
+    }
     return (
       line: StatementLine(
         number: row,
@@ -245,7 +295,17 @@ final class ReadStatement {
   );
   static final _word = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
-  /// The amount of a row, zero when it has none.
+  /// The labels that only tell a balance or a total. Not all those that name
+  /// one: a `SOLDE DE TOUT COMPTE` is paid, and so is `TOTAL ENERGIES`.
+  static final _balanceLabel = RegExp(
+    r'^(?:ancien|nouveau) solde|^solde(?:$| (?:initial|final|precedent'
+    r'|crediteur|debiteur|au \d))|^(?:opening|closing) balance'
+    '|^balance (?:brought|carried) forward|^(?:anfangs|end)saldo'
+    '|^total (?:des? |of )?(?:mouvement|operation|debit|credit|transaction)',
+  );
+
+  /// The amount of a row, with what the bank takes on top of it; zero when it
+  /// has none.
   int _centsOf(List<String> cells, StatementLayout layout) {
     int at(int? column) =>
         readAmount(cellOf(cells, column), decimals: currency.decimalDigits) ??
@@ -263,7 +323,7 @@ final class ReadStatement {
         null => amount,
       };
     }
-    return layout.isReversed ? -cents : cents;
+    return (layout.isReversed ? -cents : cents) - at(layout.fee).abs();
   }
 
   static String _textOf(List<String> cells) =>
@@ -310,7 +370,9 @@ final class ReadStatement {
   }
 
   static final _balanceWord = RegExp('solde|balance');
-  static final _otherBalance = RegExp('franc|initial|precedent|debut|opening');
+  static final _otherBalance = RegExp(
+    'franc|initial|ancien|precedent|debut|opening|brought',
+  );
   static final _dayInText = RegExp(r'\d{1,4}[/.\-]\d{1,2}[/.\-]\d{2,4}');
   // Each number is tried once: a long one would take minutes.
   static final _amountInText = RegExp(
@@ -318,25 +380,33 @@ final class ReadStatement {
   );
 
   /// The balance written above or below the operations, `Solde au 12/03/2026
-  /// 1 234,56 €`, or in a row that sums the file up.
+  /// 1 234,56 €`, or in a row that sums the file up; for one [account] when
+  /// the file gives several one after the other.
   StatedBalance? _writtenBalance(
     StatementTable table,
+    StatementLayout layout,
     List<StatementLine> lines,
     List<int> unnamed,
+    String? account,
   ) {
     final read = {for (final line in lines) line.number};
     final last = _lastDayOf(lines);
+    // The day of the file, `Date;12/03/2026`, or the end of its period.
+    final titled = [
+      for (final row in table.rows.take(table.start).map(_textOf))
+        if (foldText(row).startsWith('date')) ?_lastDayIn(row),
+    ].fold(last, (a, b) => a.isBefore(b) ? b : a);
     // Some banks end with the day and the balance, without a word.
     final closing =
         unnamed.length == 1 && unnamed.single == table.rows.length - 1;
-    DateTime? titled;
     StatedBalance? found;
     for (final (index, row) in table.rows.indexed) {
       if (read.contains(index)) continue;
+      if (account != null && _accountAt(index, table, layout) != account) {
+        continue;
+      }
       final text = _textOf(row);
       final folded = foldText(text);
-      final date = _lastDayIn(text);
-      if (folded.startsWith('date')) titled ??= date;
       final tells =
           _balanceWord.hasMatch(folded) && !_otherBalance.hasMatch(folded) ||
           index < table.start && _sumsUp(row) ||
@@ -346,12 +416,13 @@ final class ReadStatement {
         text.replaceAll(_dayInText, '·'),
       );
       if (amounts.isEmpty) continue;
-      final cents = readAmount(
+      final written = readAmount(
         amounts.last[0]!,
         decimals: currency.decimalDigits,
       );
-      final on = date ?? titled ?? last;
-      if (cents == null || on.isBefore(last)) continue;
+      final on = _lastDayIn(text) ?? titled;
+      if (written == null || on.isBefore(last)) continue;
+      final cents = folded.contains('debiteur') ? -written.abs() : written;
       if (found == null || on.isAfter(found.date)) {
         found = (amount: Money(cents, currency), date: on);
       }

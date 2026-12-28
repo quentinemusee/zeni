@@ -54,7 +54,7 @@ void main() {
         }
         expect(statement.firstDay, DateTime(2026, 12, 3));
         expect(statement.lastDay, DateTime(2026, 12, 14));
-        expect(statement.onlyBringsMoney, isFalse);
+        expect(statement.mostlyBringsMoney, isFalse);
       });
 
       test('gives the balance it tells', () {

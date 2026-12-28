@@ -60,7 +60,7 @@ class _ImportDraftSliverState extends State<ImportDraftSliver> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final draft = widget.draft;
-    final Statement(:firstDay, :lastDay, :skipped, :onlyBringsMoney) =
+    final Statement(:firstDay, :lastDay, :skipped, :mostlyBringsMoney) =
         draft.statement;
     final filters = [
       if (_fresh.isNotEmpty)
@@ -108,7 +108,8 @@ class _ImportDraftSliverState extends State<ImportDraftSliver> {
                   ),
                 ),
               ),
-              if (onlyBringsMoney) _MaybeReversed(onReverse: widget.onReverse),
+              if (mostlyBringsMoney)
+                _MaybeReversed(onReverse: widget.onReverse),
               widget.fileTile,
               if (draft.added.isNotEmpty) widget.balanceTile,
               if (filters.length > 1)
@@ -156,8 +157,10 @@ class _ImportDraftSliverState extends State<ImportDraftSliver> {
         SkipReason.noDay => l10n.importSkipDay,
         SkipReason.noAmount => l10n.importSkipAmount,
         SkipReason.noLabel => l10n.importSkipLabel,
+        SkipReason.balance => l10n.importSkipBalance,
         SkipReason.otherCurrency => l10n.importSkipCurrency,
         SkipReason.notBooked => l10n.importSkipNotBooked,
+        SkipReason.shifted => l10n.importSkipShifted,
       };
 }
 
@@ -180,7 +183,7 @@ class _MaybeReversed extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.importOnlyMoneyIn,
+              l10n.importMostlyMoneyIn,
               style: TextStyle(color: scheme.onSecondaryContainer),
             ),
             Align(

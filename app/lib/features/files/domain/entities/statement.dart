@@ -41,6 +41,15 @@ final class StatementLine {
     label: label,
     counterparty: counterparty,
   );
+
+  /// The same operation, of which the bank writes [more].
+  StatementLine saying(String more) => StatementLine(
+    number: number,
+    bookedAt: bookedAt,
+    amount: amount,
+    label: '$label $more',
+    counterparty: counterparty,
+  );
 }
 
 /// Why a row of a file brings no operation.
@@ -54,11 +63,18 @@ enum SkipReason {
   /// Nothing tells what it is: the balance of the day, for some banks.
   noLabel,
 
+  /// It only tells the balance of a day.
+  balance,
+
   /// It is in another currency than the account.
   otherCurrency,
 
   /// The operation is not booked yet, or was cancelled.
   notBooked,
+
+  /// It has more cells than the file has columns: nobody knows which is one
+  /// too many.
+  shifted,
 }
 
 /// A row of the file that brings no operation.
@@ -112,8 +128,9 @@ final class Statement {
       .map((line) => line.bookedAt)
       .reduce((a, b) => a.isBefore(b) ? b : a);
 
-  /// Whether every operation brings money, which few accounts do: the file
-  /// may write what is spent without a sign.
-  bool get onlyBringsMoney =>
-      lines.length > 1 && !lines.any((line) => line.amount.isNegative);
+  /// Whether nearly every operation brings money, which few accounts do: the
+  /// file may write what is spent without a sign.
+  bool get mostlyBringsMoney =>
+      lines.length > 1 &&
+      lines.where((line) => line.amount.isNegative).length * 4 < lines.length;
 }

@@ -52,6 +52,15 @@ void main() {
       );
     });
 
+    test('may have the balance before each operation', () {
+      final statement = read(
+        '10/12/2026;SALAIRE;-391,99;2150,00\n'
+        '14/12/2026;CARREFOUR;1758,01;-23,45\n',
+      );
+      expect(linesOf(statement), [('SALAIRE', 215000), ('CARREFOUR', -2345)]);
+      expect(statement.balance, isNull);
+    });
+
     test('may have a running balance, on either side of the amount', () {
       final newestFirst = read(
         '14/12/2026;CARREFOUR;-45,67;2345,67\n'
@@ -79,6 +88,19 @@ void main() {
         ('CARREFOUR', -4567),
       ]);
       expect(oldestFirst.balance?.amount, const Money.eur(234567));
+    });
+
+    test('may leave a few amounts out of its two columns', () {
+      expect(
+        linesOf(
+          read(
+            '14/12/2026;CARREFOUR;45,67;\n'
+            '13/12/2026;CARTE OFFERTE;;\n'
+            '10/12/2026;SALAIRE;;1850,00\n',
+          ),
+        ),
+        [('CARREFOUR', -4567), ('SALAIRE', 185000)],
+      );
     });
 
     test('has the first of its amounts when nothing tells them apart', () {
@@ -140,6 +162,30 @@ void main() {
       );
     });
 
+    test('may be told in the words of the neighbours', () {
+      for (final (goesOut, comesIn) in [
+        ('S', 'H'),
+        ('Soll', 'Haben'),
+        ('Af', 'Bij'),
+        ('Debet', 'Kredit'),
+        ('D', 'K'),
+        ('DR', 'CR'),
+        ('Dépense', 'Recette'),
+      ]) {
+        expect(
+          linesOf(
+            read(
+              'Date;Description;Amount;\n'
+              '14/12/2026;CARREFOUR;45,67;$goesOut\n'
+              '10/12/2026;SALAIRE;1850,00;$comesIn\n',
+            ),
+          ),
+          [('CARREFOUR', -4567), ('SALAIRE', 185000)],
+          reason: goesOut,
+        );
+      }
+    });
+
     test('is the one of the signs when there are some', () {
       expect(
         linesOf(
@@ -160,13 +206,211 @@ void main() {
         '14/12/2026;CARREFOUR;45,67\n'
         '10/12/2026;BOULANGERIE;12,50\n',
       );
-      expect(statement.onlyBringsMoney, isTrue);
+      expect(statement.mostlyBringsMoney, isTrue);
       final turned = reader.read(
         statement.table,
         statement.layout.copyWith(isReversed: true),
       );
       expect(linesOf(turned), [('CARREFOUR', -4567), ('BOULANGERIE', -1250)]);
-      expect(turned.onlyBringsMoney, isFalse);
+      expect(turned.mostlyBringsMoney, isFalse);
+    });
+
+    test('looks turned round when little money goes out', () {
+      // The file of a card, with what paid it.
+      String fileOf(int purchases) => [
+        'Date;Libellé;Montant',
+        '10/12/2026;PRELEVEMENT DU RELEVE;-850,00',
+        for (var i = 0; i < purchases; i++) '14/12/2026;ACHAT $i;45,67',
+      ].join('\n');
+      expect(read(fileOf(3)).mostlyBringsMoney, isFalse);
+      expect(read(fileOf(4)).mostlyBringsMoney, isTrue);
+      expect(
+        read('Date;Libellé;Montant\n10/12/2026;SALAIRE;1850,00')
+            .mostlyBringsMoney,
+        isFalse,
+      );
+    });
+  });
+
+  group('what the bank takes', () {
+    test('is paid on top of the amount when the balance says so', () {
+      final statement = read(
+        'Completed Date,Description,Amount,Fee,State,Balance\n'
+        '2026-12-10,Nova Conseil,500.00,0.00,COMPLETED,512.34\n'
+        '2026-12-12,Cash at the station,-300.00,2.00,COMPLETED,210.34\n'
+        '2026-12-13,Carrefour,-45.67,0.00,COMPLETED,164.67\n'
+        '2026-12-14,Plan,0.00,7.99,COMPLETED,156.68\n',
+      );
+      expect(linesOf(statement), [
+        ('Nova Conseil', 50000),
+        ('Cash at the station', -30200),
+        ('Carrefour', -4567),
+        ('Plan', -799),
+      ]);
+      expect(statement.balance?.amount, const Money.eur(15668));
+    });
+
+    test('is mostly part of the amount already', () {
+      for (final row in [
+        // The balance falls by the amount alone.
+        '2026-12-12,Cash at the station,-302.00,2.00,210.34\n',
+        // Nothing tells.
+        '2026-12-12,Cash at the station,-302.00,2.00,\n',
+      ]) {
+        final statement = read(
+          'Date,Description,Amount,Fee,Balance\n'
+          '2026-12-10,Nova Conseil,500.00,0.00,512.34\n$row',
+        );
+        expect(statement.layout.fee, isNull);
+        expect(linesOf(statement).last, ('Cash at the station', -30200));
+      }
+    });
+
+    test('is left alone when another column is the amount', () {
+      final statement = read(
+        'Date,Description,Amount,Fee,Balance,Local amount\n'
+        '2026-12-10,Nova Conseil,500.00,0.00,512.34,500.00\n'
+        '2026-12-12,Cash at the station,-300.00,2.00,210.34,-250.00\n',
+      );
+      expect(statement.layout.fee, 3);
+      final other = reader.read(
+        statement.table,
+        statement.layout.copyWith(moneyOut: 5, moneyIn: 5),
+      );
+      expect(linesOf(other).last, ('Cash at the station', -25000));
+    });
+
+    test('makes the amount that moves the balance the right one', () {
+      final statement = read(
+        'Date;Nom;Montant brut;Commission;Montant net;Solde\n'
+        '08/12/2026;Spotify;-9,99;0,00;-9,99;90,01\n'
+        '09/12/2026;Claire Roux;1100,00;-3,75;1096,25;1186,26\n',
+      );
+      expect(linesOf(statement), [('Spotify', -999), ('Claire Roux', 109625)]);
+    });
+  });
+
+  group('what an operation is', () {
+    test('goes on in the rows below it', () {
+      final statement = read(
+        'Date;Libellé;Montant\n'
+        ';REPORT DU MOIS;\n'
+        '14/12/2026;CARTE X1234;-45,67\n'
+        ';CARREFOUR;\n'
+        ';LYON;\n'
+        '13/12/2026;OFFERT;0,00\n'
+        ';CARTE DE FIDELITE;\n'
+        '10/12/2026;SALAIRE;1850,00\n'
+        ';;TOTAL\n',
+      );
+      expect(linesOf(statement), [
+        ('CARTE X1234 CARREFOUR LYON', -4567),
+        ('SALAIRE', 185000),
+      ]);
+      // What goes on with a row left out is left out with it.
+      expect(
+        [for (final (:reason, :text) in statement.skipped) (reason, text)],
+        [
+          (SkipReason.noDay, 'REPORT DU MOIS'),
+          (SkipReason.noAmount, '13/12/2026 · OFFERT · 0,00'),
+          (SkipReason.noDay, 'TOTAL'),
+        ],
+      );
+    });
+
+    test('does not go on below when its rows start with it', () {
+      final statement = read(
+        'Libellé;Date;Montant\n'
+        'CARREFOUR;14/12/2026;-45,67\n'
+        'Total des dépenses;;\n',
+      );
+      expect(linesOf(statement), [('CARREFOUR', -4567)]);
+      expect(statement.skipped.single.reason, SkipReason.noDay);
+    });
+
+    test('is neither the number of an account nor a word that repeats', () {
+      final statement = read(
+        '14/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
+        'CARREFOUR;-45,67\n'
+        '13/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
+        'BOULANGERIE DES PENTES;-12,50\n'
+        '12/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
+        'PHARMACIE;-8,20\n',
+      );
+      expect(linesOf(statement), [
+        ('CARREFOUR', -4567),
+        ('BOULANGERIE DES PENTES', -1250),
+        ('PHARMACIE', -820),
+      ]);
+    });
+
+    test('is a number when the file tells nothing else', () {
+      expect(
+        linesOf(
+          read(
+            'Date;Référence;Montant\n'
+            '14/12/2026;AB12345;-45,67\n'
+            '13/12/2026;AB12344;-12,50\n',
+          ),
+        ),
+        [('AB12345', -4567), ('AB12344', -1250)],
+      );
+    });
+
+    test('is not told by the account of the other party', () {
+      final statement = read(
+        'Date;Montant;Counterparty;Name;Libellé\n'
+        '14/12/2026;-45,67;FR761234;Carrefour;COURSES\n'
+        '10/12/2026;1850,00;FR765678;Nova;SALAIRE\n',
+      );
+      expect(statement.layout.counterparties, [3]);
+      expect(linesOf(statement), [('COURSES', -4567), ('SALAIRE', 185000)]);
+    });
+
+    test('comes with the name of the other party', () {
+      for (final name in [
+        'Nom',
+        'Counter Party',
+        'Nom de la contrepartie',
+        'Naam / Omschrijving',
+      ]) {
+        final statement = read(
+          'Date;Montant;$name;Libellé\n'
+          '14/12/2026;-45,67;Carrefour;COURSES\n'
+          '10/12/2026;1850,00;Nova;SALAIRE\n',
+        );
+        expect(
+          [for (final line in statement.lines) line.counterparty],
+          ['Carrefour', 'Nova'],
+          reason: name,
+        );
+      }
+    });
+
+    test('does not come with the name of the user', () {
+      final statement = read(
+        'Date;Montant;Émetteur;Bénéficiaire;Libellé\n'
+        '14/12/2026;-45,67;Alex Martin;Carrefour;COURSES\n'
+        '13/12/2026;-12,50;Alex Martin;Boulangerie;PAIN\n',
+      );
+      expect(
+        [for (final line in statement.lines) line.counterparty],
+        ['Carrefour', 'Boulangerie'],
+      );
+    });
+
+    test('is its kind when nothing else tells it', () {
+      final statement = read(
+        'Date;Nom;Type;Net;Numéro de transaction\n'
+        '14/12/2026;Spotify;Paiement;-9,99;1AB23456CD789012E\n'
+        '14/12/2026;;Virement bancaire;9,99;2AB23456CD789012E\n'
+        '13/12/2026;Claire Roux;Paiement mobile;20,00;3AB23456CD789012E\n',
+      );
+      expect(linesOf(statement), [
+        ('Spotify', -999),
+        ('Virement bancaire', 999),
+        ('Claire Roux', 2000),
+      ]);
     });
   });
 
@@ -196,6 +440,79 @@ void main() {
         statement.skipped.first.text,
         '2026-12-13 · Hotel · -80.00 · EUR · Pending',
       );
+    });
+
+    test('may only tell a balance', () {
+      final statement = read(
+        'Date;Libellé;Débit;Crédit\n'
+        '01/12/2026;SOLDE CREDITEUR AU 01/12/2026;;500,00\n'
+        '10/12/2026;SOLDE DE TOUT COMPTE NOVA;;1850,00\n'
+        '14/12/2026;CARREFOUR;45,67;\n'
+        '15/12/2026;NOUVEAU SOLDE AU 15/12/2026;;2304,33\n',
+      );
+      expect(linesOf(statement), [
+        ('SOLDE DE TOUT COMPTE NOVA', 185000),
+        ('CARREFOUR', -4567),
+      ]);
+      expect(
+        [for (final (:reason, text: _) in statement.skipped) reason],
+        [SkipReason.balance, SkipReason.balance],
+      );
+      expect(statement.balance, (
+        amount: const Money.eur(230433),
+        date: DateTime(2026, 12, 15),
+      ));
+      for (final label in [
+        'Solde initial',
+        'ANCIEN SOLDE AU 30.11.26',
+        'Ancien solde',
+        'Opening balance',
+        'BALANCE BROUGHT FORWARD',
+        'Anfangssaldo',
+        'TOTAL DES MOUVEMENTS',
+        'Total débit',
+      ]) {
+        final statement = read(
+          'Date;Libellé;Montant\n'
+          '14/12/2026;$label;500,00\n'
+          '14/12/2026;CARREFOUR;-45,67\n',
+        );
+        expect(linesOf(statement), [('CARREFOUR', -4567)], reason: label);
+        expect(statement.balance, isNull, reason: label);
+      }
+    });
+
+    test('is not the one of a shop named after a total', () {
+      for (final label in [
+        'TOTAL ENERGIES',
+        'TOTAL 4821 CHAMBERY',
+        'SOLDERIE DU CENTRE',
+      ]) {
+        final statement = read('Date;Libellé;Montant\n14/12/2026;$label;-9,99');
+        expect(linesOf(statement), [(label, -999)]);
+      }
+    });
+
+    test('may have a cell too many', () {
+      final statement = read(
+        'Date;Libellé;Montant;Devise\n'
+        '14/12/2026;VIR M MARTIN;12;-500,00;EUR\n'
+        '13/12/2026;PIZZERIA;-41,00;EUR;\n'
+        '12/12/2026;EDF;-89,12;EUR\n',
+      );
+      expect(linesOf(statement), [('PIZZERIA', -4100), ('EDF', -8912)]);
+      expect(statement.skipped.single.reason, SkipReason.shifted);
+    });
+
+    test('is not told by a header shorter than the rows', () {
+      final statement = read(
+        'Date;Libellé;Montant\n'
+        '14/12/2026;PIZZERIA;-41,00;EUR\n'
+        '13/12/2026;EDF;-89,12;EUR\n'
+        '12/12/2026;PAIN;-1,10;\n',
+      );
+      expect(statement.lines, hasLength(3));
+      expect(statement.skipped, isEmpty);
     });
 
     test('leaves the others when its amount cannot be read', () {
@@ -232,6 +549,16 @@ void main() {
         ).lastDay,
         DateTime(2026, 12),
       );
+    });
+
+    test('are American when another column says so', () {
+      final statement = read(
+        'Transaction Date,Post Date,Description,Amount\n'
+        '11/28/2026,12/01/2026,Carrefour,-45.67\n'
+        '11/11/2026,11/12/2026,Payment,845.10\n',
+      );
+      expect(statement.firstDay, DateTime(2026, 11, 12));
+      expect(statement.lastDay, DateTime(2026, 12));
     });
 
     test('may be told apart by hand', () {
@@ -290,7 +617,7 @@ void main() {
         '14/12/2026;Compte courant;0001;CARREFOUR;-45,67;500,00\n'
         '13/12/2026;Compte courant;0001;BOULANGERIE;-3,20;545,67\n'
         '12/12/2026;Compte joint;0002;EDF;-85,00;900,00\n'
-        ';;;TOTAL;;\n';
+        ';;;TOTAL;-133,87;\n';
 
     test('gives the one that has the name of the account', () {
       final statement = read(text);
@@ -329,6 +656,83 @@ void main() {
       expect(statement.account, isNull);
       expect(statement.lines, hasLength(3));
     });
+
+    test('is not one that gives an IBAN to each payee', () {
+      final statement = read(
+        'Date;Libellé;Montant;IBAN\n'
+        '14/12/2026;CARREFOUR;-45,67;FR761111\n'
+        '13/12/2026;LOYER;-900,00;FR7612345\n'
+        '12/12/2026;CARREFOUR;-85,00;FR761111\n',
+      );
+      expect(statement.accounts, isEmpty);
+      expect(statement.lines, hasLength(3));
+    });
+  });
+
+  group('a file that gives accounts one after the other', () {
+    const header = 'Date;Libellé;Débit;Crédit\n';
+    const text =
+        'Téléchargement du 15/12/2026\n'
+        'Compte de dépôt n° 12345678901\n'
+        'Solde au 15/12/2026 1 734,56 €\n'
+        '$header'
+        '14/12/2026;CARREFOUR;45,67;\n'
+        '13/12/2026;VIREMENT VERS LIVRET A;200,00;\n'
+        'Livret A n° 98 765 432 109\n'
+        'Solde au 15/12/2026 9 120,00 €\n'
+        '$header'
+        '13/12/2026;VIREMENT EN VOTRE FAVEUR;;200,00\n';
+
+    test('gives the one with the most operations, and its balance', () {
+      final statement = read(text);
+      expect(statement.accounts, [
+        'Compte de dépôt n° 12345678901',
+        'Livret A n° 98 765 432 109',
+      ]);
+      expect(statement.account, statement.accounts.first);
+      expect(linesOf(statement), [
+        ('CARREFOUR', -4567),
+        ('VIREMENT VERS LIVRET A', -20000),
+      ]);
+      expect(statement.balance?.amount, const Money.eur(173456));
+    });
+
+    test('gives another when asked', () {
+      final statement = read(text);
+      final other = reader.read(
+        statement.table,
+        statement.layout,
+        account: statement.accounts.last,
+      );
+      expect(linesOf(other), [('VIREMENT EN VOTRE FAVEUR', 20000)]);
+      expect(other.balance?.amount, const Money.eur(912000));
+    });
+
+    test('gives the only one that has operations', () {
+      final statement = read(text.substring(0, text.lastIndexOf('13/12')));
+      expect(statement.accounts, ['Compte de dépôt n° 12345678901']);
+      expect(statement.account, 'Compte de dépôt n° 12345678901');
+      expect(statement.lines, hasLength(2));
+      expect(statement.balance?.amount, const Money.eur(173456));
+    });
+
+    test('is not one that starts a new page', () {
+      for (final title in ['', 'Compte de dépôt n° 12345678901\n']) {
+        final statement = read(
+          'Compte de dépôt n° 12345678901\n'
+          '$header'
+          '14/12/2026;CARREFOUR;45,67;\n'
+          '$title'
+          '$header'
+          '13/12/2026;BOULANGERIE;12,50;\n',
+        );
+        expect(statement.accounts, isEmpty);
+        expect(linesOf(statement), [
+          ('CARREFOUR', -4567),
+          ('BOULANGERIE', -1250),
+        ]);
+      }
+    });
   });
 
   group('the balance', () {
@@ -356,6 +760,30 @@ void main() {
           '14/12/2026;CARREFOUR;-45,67\n',
         ),
         (amount: const Money.eur(48000), date: DateTime(2026, 12, 15)),
+      );
+    });
+
+    test('is of the last day of the title when it has none', () {
+      expect(
+        balanceOf(
+          'Date de comptabilisation à partir de;01/12/2026\n'
+          "Date de comptabilisation jusqu'au;15/12/2026\n"
+          'Dernier solde;1.734,56 EUR\n'
+          'Date;Libellé;Montant\n'
+          '14/12/2026;CARREFOUR;-45,67\n',
+        ),
+        (amount: const Money.eur(173456), date: DateTime(2026, 12, 15)),
+      );
+    });
+
+    test('is below zero when the file says so in a word', () {
+      expect(
+        balanceOf(
+          'Solde débiteur au 15/12/2026;120,00\n'
+          'Date;Libellé;Montant\n'
+          '14/12/2026;CARREFOUR;-45,67\n',
+        )?.amount,
+        const Money.eur(-12000),
       );
     });
 

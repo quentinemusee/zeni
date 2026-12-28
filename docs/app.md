@@ -135,6 +135,13 @@ what Zeni knows in CSV files.
   asks (`StatementLayout.missing`). When the file of a bank is not understood,
   first add one like it to `test/support/bank_files.dart`: every sample goes
   through all the tests.
+- **No guess in silence**: a wrong amount is worse than a missing line. A row
+  with a cell too many, a balance or a total is left out and told with its
+  reason (`SkipReason`), and a balance that does not follow the operations is
+  not offered. What the bank takes counts when the balances prove that it is
+  paid on top of the amount.
+- **Archives**: some banks give a ZIP file with the CSV file inside.
+  `Documents.kt` reads the first one it holds, and Dart never knows.
 - **Damaged files**: any app may send anything, up to 5 MB. `readCells` cuts
   what is far longer than a statement, and no regular expression may go back
   over a long text: it would freeze the page for minutes.

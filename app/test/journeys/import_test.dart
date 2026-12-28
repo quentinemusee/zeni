@@ -266,10 +266,10 @@ void main() {
     await zeni.see('3 new transactions');
     await zeni.see('+€24.00');
     // What is spent is written without a sign.
-    await zeni.see(RegExp('^Every transaction of this file brings money in'));
+    await zeni.see(RegExp('^Nearly every transaction of this file'));
     await zeni.tap('Swap the signs');
     await zeni.see('-€24.00');
-    zeni.dontSee(RegExp('^Every transaction of this file'));
+    zeni.dontSee(RegExp('^Nearly every transaction of this file'));
 
     // The days could be read the other way round.
     await zeni.see('Friday, December 11');

@@ -32,6 +32,10 @@ const Map<String, String> bankFiles = {
   'PayPal': _payPal,
   'an American bank': _american,
   'a Swiss bank': _swiss,
+  'a bank that goes on below': _below,
+  'ING, in Dutch': _ingDutch,
+  'Rabobank, without names': _rabobank,
+  'Deutsche Bank': _deutscheBank,
 };
 
 /// Those that do not tell the balance.
@@ -44,6 +48,9 @@ const Set<String> bankFilesWithoutBalance = {
   'N26',
   'N26, older',
   'an American bank',
+  'ING, in Dutch',
+  'Rabobank, without names',
+  'Deutsche Bank',
 };
 
 /// The file of an account that has the operations [rows] of the fake server,
@@ -289,4 +296,50 @@ Date;Texte de notification;Crédit en EUR;Débit en EUR;Date valeur;Solde en EUR
 10.12.2026;"Virement de Nova Conseil";1'850.00;;10.12.2026;2'391.34
 05.12.2026;"Ordre permanent, Régie du Rhône loyer";;-1'234.56;05.12.2026;541.34
 03.12.2026;"Achat, 02.12.2026, Boulangerie des Pentes";;-12.50;03.12.2026;1'775.90
+''';
+
+/// The details of each operation follow it, in rows without a day.
+const _below = '''
+AGENCE LYON;;;;;;
+FR41 1234 1234 1234 1234 1234 123;Compte de chèques;;;;;
+Solde au;15/12/2026;;;;;
+Solde;2345,67;EUR;;;;
+;;;;;;
+Date;Nature de l'opération;Débit;Crédit;Devise;Date de valeur;Libellé interbancaire
+14/12/2026;CARTE X1234 12/12;-45,67;;EUR;14/12/2026;PAIEMENT CARTE
+;CARREFOUR LYON;;;;;
+10/12/2026;VIR RECU 486453436;;1850,00;EUR;10/12/2026;VIREMENT RECU
+;DE: NOVA CONSEIL;;;;;
+;MOTIF: SALAIRE;;;;;
+05/12/2026;PRELEVEMENT EUROPEEN 12345;-1234,56;;EUR;05/12/2026;PRELEVEMENT
+;DE: REGIE DU RHONE LOYER;;;;;
+03/12/2026;CARTE X1234 02/12;-12,50;;EUR;03/12/2026;PAIEMENT CARTE
+;BOULANGERIE DES PENTES;;;;;
+''';
+
+const _ingDutch = '''
+"Datum","Naam / Omschrijving","Rekening","Tegenrekening","Code","Af Bij","Bedrag (EUR)","Mutatiesoort","Mededelingen"
+"20261214","CARREFOUR LYON","NL12INGB0001234567","","BA","Af","45,67","Betaalautomaat","Pasvolgnr 001 12-12-2026"
+"20261210","NOVA CONSEIL","NL12INGB0001234567","FR7612345","OV","Bij","1850,00","Overschrijving","SALAIRE"
+"20261205","REGIE DU RHONE","NL12INGB0001234567","FR7645678","IC","Af","1234,56","Incasso","LOYER"
+"20261203","BOULANGERIE DES PENTES","NL12INGB0001234567","","BA","Af","12,50","Betaalautomaat","Pasvolgnr 001"
+''';
+
+const _rabobank = '''
+"NL12RABO0123456789","EUR","20261214","D","45.67","","CARREFOUR LYON","20261214","ba","","Betaalautomaat 12:00","",""
+"NL12RABO0123456789","EUR","20261210","C","1850.00","FR761234","NOVA CONSEIL","20261210","cb","","SALAIRE","",""
+"NL12RABO0123456789","EUR","20261205","D","1234.56","FR764567","REGIE DU RHONE","20261205","ei","","LOYER","",""
+"NL12RABO0123456789","EUR","20261203","D","12.50","","BOULANGERIE DES PENTES","20261203","ba","","Betaalautomaat","",""
+''';
+
+const _deutscheBank = '''
+Umsätze Girokonto;;;Kundennummer: 100 1234567
+01.12.2026 - 15.12.2026
+Letzter Kontostand;;;;2.345,67;EUR
+Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN;BIC;Betrag;Soll;Haben;Währung
+14.12.2026;14.12.2026;Kartenzahlung;CARREFOUR LYON;CARREFOUR 12.12;;;;-45,67;;EUR
+10.12.2026;10.12.2026;SEPA-Gutschrift;NOVA CONSEIL;GEHALT;FR761;ABC;;;1.850,00;EUR
+05.12.2026;05.12.2026;SEPA-Lastschrift;REGIE DU RHONE;MIETE;FR762;DEF;;-1.234,56;;EUR
+03.12.2026;03.12.2026;Kartenzahlung;BOULANGERIE;BOULANGERIE 02.12;;;;-12,50;;EUR
+Kontostand;15.12.2026;;;2.345,67;EUR
 ''';

@@ -21,14 +21,10 @@ import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
     named ?? 0,
   );
   final header = named ?? _headerAbove(rows, first);
-  final data = <List<String>>[];
-  final days = <WrittenDay>[];
-  for (final row in rows.skip(first)) {
-    if (readDay(cellOf(row, day)) case final written?) {
-      data.add(row);
-      days.add(written);
-    }
-  }
+  final data = [
+    for (final row in rows.skip(first))
+      if (readDay(cellOf(row, day)) != null) row,
+  ];
   final columns = [
     for (var index = 0; index < _widthOf(rows); index++)
       _Column(
@@ -51,14 +47,63 @@ import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
               example: column.filled.first,
             ),
       ],
+      width: named == null ? null : _widthNamed(rows[named], data),
+      accounts: header == null ? const [] : _accountRows(rows, header, day),
     ),
     _layoutOf(
       columns,
       day: day,
-      isMonthFirst: _isMonthFirst(days, today),
+      isMonthFirst: _isMonthFirst([
+        for (final column in columns)
+          if (column.kind == ColumnKind.day)
+            for (final cell in column.values) ?readDay(cell),
+      ], today),
       currency: currency,
     ),
   );
+}
+
+/// How many cells the [names] of the columns leave to a row, unless most of
+/// the [data] have more.
+int? _widthNamed(List<String> names, List<List<String>> data) {
+  bool fits(List<String> row) =>
+      row.skip(names.length).every((cell) => cell.isEmpty);
+  return data.where(fits).length * 2 > data.length ? names.length : null;
+}
+
+/// The number of an account, with or without spaces.
+final _accountNumber = RegExp(r'\d(?: ?\d){7}');
+
+/// The accounts of a file that writes the [header] again for each, below a
+/// title that gives its number. Without another number, the file only starts
+/// a new page.
+List<AccountRows> _accountRows(List<List<String>> rows, int header, int day) {
+  final names = rows[header].join('\n');
+  final titles = <({String name, int row})>[];
+  var title = 0;
+  for (var row = header; row < rows.length; row++) {
+    if (rows[row].join('\n') == names) {
+      final name = rows
+          .getRange(title, row)
+          .expand((cells) => cells)
+          .where(_accountNumber.hasMatch)
+          .firstOrNull;
+      if (name != null && name != titles.lastOrNull?.name) {
+        titles.add((name: name, row: title));
+      }
+    } else if (readDay(cellOf(rows[row], day)) != null) {
+      title = row + 1;
+    }
+  }
+  return [
+    if (titles.length > 1)
+      for (final (index, (:name, :row)) in titles.indexed)
+        (
+          name: name,
+          start: row,
+          end: index + 1 < titles.length ? titles[index + 1].row : rows.length,
+        ),
+  ];
 }
 
 /// The cell of [row] in a [column], empty when the row stops before it.
@@ -66,10 +111,15 @@ String cellOf(List<String> row, int? column) =>
     column == null || column >= row.length ? '' : row[column];
 
 /// Whether the money goes out, by the word or the sign a file writes for it,
-/// folded.
+/// folded: in French and in English, then in German and in Dutch, as some
+/// banks of the neighbours write to everyone.
 const Map<String, bool> goesOutBySign = {
-  'd': true, 'debit': true, 'dbit': true, 'out': true, '-': true, //
-  'c': false, 'credit': false, 'crdt': false, 'in': false, '+': false,
+  'd': true, 'debit': true, 'dbit': true, 'dr': true, 'out': true, //
+  'sortie': true, 'depense': true, 'expense': true, '-': true, //
+  's': true, 'soll': true, 'af': true, 'debet': true, //
+  'c': false, 'credit': false, 'crdt': false, 'cr': false, 'in': false, //
+  'entree': false, 'recette': false, 'income': false, '+': false, //
+  'h': false, 'haben': false, 'bij': false, 'kredit': false, 'k': false,
 };
 
 /// The most accounts of the user a file may hold: beyond, its accounts are
@@ -97,6 +147,12 @@ enum _Role {
   note,
   part,
 
+  /// What the bank takes, in the amount or not.
+  fee,
+
+  /// The kind of operation.
+  type,
+
   /// Something the app has no use for, that may look like the others.
   other,
 }
@@ -105,12 +161,15 @@ enum _Role {
 /// first that matches wins.
 final List<(_Role, RegExp)> _names = [
   (_Role.day, RegExp('date|jour')),
-  (_Role.balance, RegExp('solde|balance')),
+  (_Role.balance, RegExp('solde|balance|saldo|kontostand')),
+  (_Role.fee, RegExp(r'^(fees?|frais|commission)$')),
+  (_Role.type, RegExp('type')),
   (
     _Role.other,
     RegExp(
-      'foreign|origin|exchange|franc|frais|fee|commission|rate|taux|type'
-      '|categor|interbancaire',
+      'foreign|origin|exchange|franc|frais|fee|commission|rate|taux'
+      '|categor|interbancaire|mail|address|adresse|heure|^time'
+      '|fuseau',
     ),
   ),
   (_Role.currency, RegExp(r'^(devise|currency|monnaie)$')),
@@ -118,8 +177,10 @@ final List<(_Role, RegExp)> _names = [
   (
     _Role.counterparty,
     RegExp(
-      '^(payee|payer|partner|merchant|counterparty|tiers|beneficiaire'
-      r'|contrepartie|commercant|emetteur)( name)?$',
+      '^(payee|payer|partner|merchant|counter ?party|tiers|beneficiaire'
+      r'|contrepartie|commercant|emetteur|nom|name)( name)?$'
+      '|^(nom|name|naam) .*(contrepartie|counterparty|tegenpartij'
+      '|beneficiaire|payee|omschrijving)',
     ),
   ),
   (
@@ -212,6 +273,8 @@ int? _dayColumn(List<List<String>> rows, int? header) {
       .first;
 }
 
+final _digit = RegExp('[0-9]');
+
 /// A column while its role is looked for.
 final class _Column {
   new(this.index, {required this.name, required this.cells});
@@ -228,7 +291,14 @@ final class _Column {
       if (cell.isNotEmpty) cell,
   ];
   late final Set<String> values = filled.toSet();
-  late final int length = filled.fold(0, (sum, cell) => sum + cell.length);
+
+  /// How much it says: what it repeats counts once.
+  late final int length = values.fold(0, (sum, cell) => sum + cell.length);
+
+  /// Whether it holds numbers of accounts or of operations: each of their
+  /// words has a digit.
+  late final bool isCode =
+      _shareOf((cell) => cell.split(' ').every(_digit.hasMatch)) > 0.5;
 
   /// The amounts of the first rows.
   late final List<int?> amounts = [
@@ -268,7 +338,11 @@ StatementLayout _layoutOf(
   required bool isMonthFirst,
   required String currency,
 }) {
-  final money = _money(columns, currency);
+  final balance = columns
+      .where((column) => column.role == _Role.balance)
+      .where((column) => column.kind == ColumnKind.amount)
+      .firstOrNull;
+  final money = _money(columns, currency, balance);
   final texts = [
     for (final column in columns)
       if (column.kind == ColumnKind.text && column.filled.isNotEmpty) column,
@@ -285,16 +359,25 @@ StatementLayout _layoutOf(
                   ),
             )
             .firstOrNull;
-  final counterparties = _withRole(texts, _Role.counterparty);
-  final balance = columns
-      .where((column) => column.role == _Role.balance)
-      .where((column) => column.kind == ColumnKind.amount)
-      .firstOrNull;
+  // The same name in every row is the one of the user.
+  final counterparties = _withRole(texts, _Role.counterparty).where(
+    (column) =>
+        !column.isCode &&
+        (!column.isFull ||
+            column.values.length > 1 ||
+            column.cells.length == 1),
+  );
   return StatementLayout(
     day: day,
     label: _label(texts, except: direction)?.index,
     moneyOut: money?.out.index,
     moneyIn: money?.into.index,
+    fee: single == null || balance == null
+        ? null
+        : _withRole(columns, _Role.fee)
+              .where((fee) => _isPaidOnTop(fee, single, balance))
+              .firstOrNull
+              ?.index,
     counterparties: [for (final column in counterparties) column.index],
     direction: direction?.index,
     currency: _withRole(texts, _Role.currency).firstOrNull?.index,
@@ -307,6 +390,7 @@ StatementLayout _layoutOf(
         )
         .firstOrNull
         ?.index,
+    type: _withRole(texts, _Role.type).firstOrNull?.index,
     isMonthFirst: isMonthFirst,
   );
 }
@@ -319,6 +403,7 @@ Iterable<_Column> _withRole(Iterable<_Column> columns, _Role role) =>
 ({_Column out, _Column into, _Column? balance})? _money(
   List<_Column> columns,
   String currency,
+  _Column? balance,
 ) {
   _Column? amountOf(_Role role) => _withRole(columns, role)
       .where(
@@ -337,13 +422,17 @@ Iterable<_Column> _withRole(Iterable<_Column> columns, _Role role) =>
     (column) => column.name.toUpperCase().contains(currency),
   );
   if (named.isNotEmpty) {
-    final amount = (own.isEmpty ? named : own).reduce(
-      (a, b) => b.movements > a.movements ? b : a,
-    );
+    final amount =
+        named
+            .where((column) => balance != null && _isBalanceOf(column, balance))
+            .firstOrNull ??
+        (own.isEmpty ? named : own).reduce(
+          (a, b) => b.movements > a.movements ? b : a,
+        );
     return (out: amount, into: amount, balance: null);
   }
 
-  const elsewhere = {_Role.balance, _Role.other, _Role.account};
+  const elsewhere = {_Role.balance, _Role.fee, _Role.other, _Role.account};
   final found = [
     for (final column in columns)
       if (column.isMoney && !elsewhere.contains(column.role)) column,
@@ -355,11 +444,13 @@ Iterable<_Column> _withRole(Iterable<_Column> columns, _Role role) =>
             ? (out: next, into: column, balance: null)
             : (out: column, into: next, balance: null);
       }
-      if (_isBalanceOf(column, next)) {
-        return (out: column, into: column, balance: next);
-      }
-      if (_isBalanceOf(next, column)) {
-        return (out: next, into: next, balance: column);
+      for (final (amount, balance) in [(column, next), (next, column)]) {
+        if (_isBalanceOf(amount, balance)) {
+          return (out: amount, into: amount, balance: balance);
+        }
+        if (_isBalanceOf(amount, balance, isBefore: true)) {
+          return (out: amount, into: amount, balance: null);
+        }
       }
     }
   }
@@ -368,25 +459,29 @@ Iterable<_Column> _withRole(Iterable<_Column> columns, _Role role) =>
       : (out: found.first, into: found.first, balance: null);
 }
 
-/// Whether each row has its amount in one of [a] and [b], and only one.
+/// Whether no row has an amount in both [a] and [b], and most have one.
 bool _shareRows(_Column a, _Column b) {
   for (var row = 0; row < a.amounts.length; row++) {
-    if (((a.amounts[row] ?? 0) == 0) == ((b.amounts[row] ?? 0) == 0)) {
-      return false;
-    }
+    if ((a.amounts[row] ?? 0) != 0 && (b.amounts[row] ?? 0) != 0) return false;
   }
-  return true;
+  return a.movements > 0 &&
+      b.movements > 0 &&
+      (a.movements + b.movements) * 2 > a.amounts.length;
 }
 
-/// Whether [balance] moves by each [amount], whichever way the file goes.
-bool _isBalanceOf(_Column amount, _Column balance) {
+/// Whether [balance] moves by each [amount], whichever way the file goes: it
+/// is the one after the operation, or the one before it.
+bool _isBalanceOf(_Column amount, _Column balance, {bool isBefore = false}) {
   final moves = amount.amounts;
   final levels = balance.amounts;
-  bool follows(int from, int to) =>
-      levels[from] != null &&
-      levels[to] != null &&
-      moves[to] != null &&
-      levels[to]! - levels[from]! == moves[to];
+  bool follows(int from, int to) {
+    final move = moves[isBefore ? from : to];
+    return levels[from] != null &&
+        levels[to] != null &&
+        move != null &&
+        levels[to]! - levels[from]! == move;
+  }
+
   final last = moves.length - 1;
   return last > 0 &&
       ([for (var row = 0; row < last; row++) follows(row, row + 1)]
@@ -395,27 +490,56 @@ bool _isBalanceOf(_Column amount, _Column balance) {
               .every((follows) => follows));
 }
 
+/// Whether the [balance] pays each [fee] on top of the [amount], from the
+/// balance of the rows around: most fees are part of the amount.
+bool _isPaidOnTop(_Column fee, _Column amount, _Column balance) {
+  final moves = amount.amounts;
+  final levels = balance.amounts;
+  final rows = [
+    for (var row = 0; row < levels.length; row++)
+      if (levels[row] != null && moves[row] != null) row,
+  ];
+  var score = 0;
+  for (final (index, row) in rows.indexed) {
+    final paid = (fee.amounts[row] ?? 0).abs();
+    if (paid == 0) continue;
+    for (final other in [index - 1, index + 1]) {
+      if (other < 0 || other == rows.length) continue;
+      final change = levels[row]! - levels[rows[other]]!;
+      if (change == moves[row]! - paid) score++;
+      if (change == moves[row]!) score--;
+    }
+  }
+  return score > 0;
+}
+
 /// The column that says the most of what the operations are.
 _Column? _label(List<_Column> texts, {_Column? except}) {
   _Column? longest(Iterable<_Column> columns) => columns.isEmpty
       ? null
       : columns.reduce((a, b) => b.length > a.length ? b : a);
+  final words = texts.where((column) => !column.isCode && column != except);
   return longest(_withRole(texts, _Role.label)) ??
-      longest(_withRole(texts, _Role.note)) ??
-      longest(
-        texts.where((column) => column.role == null && column != except),
-      ) ??
-      longest(_withRole(texts, _Role.counterparty));
+      longest(_withRole(words, _Role.note)) ??
+      longest(words.where((column) => column.role == null)) ??
+      longest(_withRole(texts, _Role.counterparty)) ??
+      longest(_withRole(texts, _Role.note));
 }
 
 /// The column that tells the accounts of the user apart, when the file holds
 /// several: their names rather than their numbers.
 _Column? _account(List<_Column> columns) {
+  // An IBAN without more is often the one of the other party. Those of the
+  // user come back.
+  bool isOfUser(_Column column) =>
+      !foldText(column.name).startsWith('iban') ||
+      column.values.length * 3 <= column.cells.length;
   final found = [
     for (final column in _withRole(columns, _Role.account))
       if (column.isFull &&
           column.values.length > 1 &&
-          column.values.length <= _mostAccounts)
+          column.values.length <= _mostAccounts &&
+          isOfUser(column))
         column,
   ];
   return found.isEmpty

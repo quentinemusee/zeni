@@ -21,11 +21,21 @@ typedef StatementColumn = ({
   String example,
 });
 
+/// The rows of an account, title included, in a file that gives several one
+/// after the other: from [start] to the one before [end].
+typedef AccountRows = ({String name, int start, int end});
+
 /// The cells of a file, where its operations start, and its columns.
 @immutable
 final class StatementTable {
   /// Creates a table.
-  const new({required this.rows, required this.start, required this.columns});
+  const new({
+    required this.rows,
+    required this.start,
+    required this.columns,
+    this.width,
+    this.accounts = const [],
+  });
 
   /// Every row that holds something.
   final List<List<String>> rows;
@@ -35,6 +45,13 @@ final class StatementTable {
 
   /// The columns that hold something, in the order of the file.
   final List<StatementColumn> columns;
+
+  /// How many columns have a name, unless most rows have more: one that does
+  /// has its cells in the wrong columns.
+  final int? width;
+
+  /// The accounts that the file gives one after the other, if it does.
+  final List<AccountRows> accounts;
 
   /// The columns that hold [kind].
   List<StatementColumn> of(ColumnKind kind) => [
@@ -52,6 +69,7 @@ final class StatementLayout {
     this.label,
     this.moneyOut,
     this.moneyIn,
+    this.fee,
     this.counterparties = const [],
     this.direction,
     this.currency,
@@ -59,6 +77,7 @@ final class StatementLayout {
     this.balance,
     this.account,
     this.part,
+    this.type,
     this.isMonthFirst = false,
     this.isReversed = false,
   });
@@ -75,6 +94,9 @@ final class StatementLayout {
   /// The money that comes in; the same column as [moneyOut] when its sign or
   /// [direction] tells which way it goes.
   final int? moneyIn;
+
+  /// What the bank takes on top of the amount.
+  final int? fee;
 
   /// Who is on the other side: the first one that is filled.
   final List<int> counterparties;
@@ -97,6 +119,9 @@ final class StatementLayout {
   /// Which part of an operation a row is: Zeni writes a row for each category
   /// in its own exports.
   final int? part;
+
+  /// The kind of operation, for those that nothing else tells.
+  final int? type;
 
   /// Whether the month comes before the day, as Americans write it.
   final bool isMonthFirst;
@@ -134,6 +159,7 @@ final class StatementLayout {
     label: label ?? this.label,
     moneyOut: moneyOut ?? this.moneyOut,
     moneyIn: moneyIn ?? this.moneyIn,
+    fee: moneyOut == null ? fee : null,
     counterparties: counterparties,
     direction: direction,
     currency: currency,
@@ -141,6 +167,7 @@ final class StatementLayout {
     balance: balance,
     account: account,
     part: part,
+    type: type,
     isMonthFirst: isMonthFirst ?? this.isMonthFirst,
     isReversed: isReversed ?? this.isReversed,
   );

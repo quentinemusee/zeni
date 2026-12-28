@@ -5,15 +5,19 @@ import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 typedef WrittenDay = ({int first, int second, int year, bool isYearFirst});
 
 final _digit = RegExp('[0-9]');
+
+// Only a time may follow a day: a period starts with a day too.
 final _dayMonthYear = RegExp(
-  r'^(\d{1,2})([/.\- ])(\d{1,2})\2(\d{4}|\d{2})(?:[ T,].*)?$',
+  r'^(\d{1,2})([/.\- ])(\d{1,2})\2(\d{4}|\d{2})\.?'
+  r'(?:[ T,]\D{0,3}\d{1,2}[:h]\d\d.*)?$',
 );
 final _yearMonthDay = RegExp(
-  r'^(\d{4})([/.\-])(\d{1,2})\2(\d{1,2})(?:[ T].*)?$',
+  r'^(\d{4})([/.\-])(\d{1,2})\2(\d{1,2})\.?'
+  r'(?:[ T]\D{0,3}\d{1,2}[:h.]\d\d.*)?$',
 );
 final _compactDay = RegExp(r'^((?:19|20)\d\d)(\d\d)(\d\d)$');
 final _dayMonthName = RegExp(
-  r'^(\d{1,2})[ \-]([a-zà-ÿ]{3,9})\.?[ \-](\d{4}|\d{2})$',
+  r'^(\d{1,2})(?:er)?[ \-]([a-zà-ÿ]{3,9})\.?[ \-](\d{4}|\d{2})$',
   caseSensitive: false,
 );
 
@@ -109,7 +113,7 @@ final _around = RegExp(
 /// A sign, a whole part, maybe in groups of three digits, and decimals.
 final _amount = RegExp(
   '^([-−–(])?'
-  r'(\d{1,3}([.,])\d{3}(?:\3\d{3})*|\d+)?'
+  r'([1-9]\d{0,2}([.,])\d{3}(?:\3\d{3})*|\d+)?'
   r'(?:([.,])(\d+))?'
   r'([-−–)])?$',
 );
@@ -123,7 +127,8 @@ final _notZero = RegExp('[1-9]');
 /// [decimals] of them; `null` when [cell] is something else.
 ///
 /// Knows `1 234,56 €`, `-1,234.56`, `1.234,56-`, `(12.50)` and `1'234.50`. A
-/// point or a comma alone before three digits separates thousands.
+/// point or a comma alone before three digits separates thousands, unless
+/// there is none.
 int? readAmount(String cell, {int decimals = 2}) {
   if (cell.length > _longestAmount) return null;
   final match = _amount.firstMatch(cell.replaceAll(_around, ''));
