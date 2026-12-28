@@ -33,11 +33,12 @@ class ProvisionsRemoteDataSource {
         'p_space_id': spaceId,
       })).map(RecurringSeriesDto.fromJson).toList();
 
-  /// See `public.balance_header`.
-  Future<List<BalanceHeaderDto>> fetchHeader(String spaceId) async =>
-      (await _rows('balance_header', {
-        'p_space_id': spaceId,
-      })).map(BalanceHeaderDto.fromJson).toList();
+  /// See `public.balance_header`, without its line for the accounts whose
+  /// currency is not known yet: it counts nothing.
+  Future<List<BalanceHeaderDto>> fetchHeader(String spaceId) async => [
+    for (final row in await _rows('balance_header', {'p_space_id': spaceId}))
+      if (row['currency'] != null) BalanceHeaderDto.fromJson(row),
+  ];
 
   /// The links of the provisions of [provisionIds].
   Future<List<ProvisionMatchDto>> fetchMatches(
