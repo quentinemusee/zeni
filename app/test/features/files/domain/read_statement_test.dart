@@ -709,11 +709,16 @@ void main() {
     });
 
     test('gives the only one that has operations', () {
-      final statement = read(text.substring(0, text.lastIndexOf('13/12')));
-      expect(statement.accounts, ['Compte de dépôt n° 12345678901']);
-      expect(statement.account, 'Compte de dépôt n° 12345678901');
-      expect(statement.lines, hasLength(2));
-      expect(statement.balance?.amount, const Money.eur(173456));
+      final empty = text.substring(text.indexOf('Livret A n°'));
+      final last = text.substring(0, text.lastIndexOf('13/12'));
+      final first = '${empty.substring(0, empty.lastIndexOf('13/12'))}$last';
+      for (final text in [last, first]) {
+        final statement = read(text);
+        expect(statement.accounts, ['Compte de dépôt n° 12345678901']);
+        expect(statement.account, 'Compte de dépôt n° 12345678901');
+        expect(statement.lines, hasLength(2));
+        expect(statement.balance?.amount, const Money.eur(173456));
+      }
     });
 
     test('is not one that starts a new page', () {

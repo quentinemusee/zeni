@@ -82,7 +82,8 @@ List<AccountRows> _accountRows(List<List<String>> rows, int header, int day) {
   final titles = <({String name, int row})>[];
   var title = 0;
   for (var row = header; row < rows.length; row++) {
-    if (rows[row].join('\n') == names) {
+    final isHeader = rows[row].join('\n') == names;
+    if (isHeader) {
       final name = rows
           .getRange(title, row)
           .expand((cells) => cells)
@@ -91,9 +92,8 @@ List<AccountRows> _accountRows(List<List<String>> rows, int header, int day) {
       if (name != null && name != titles.lastOrNull?.name) {
         titles.add((name: name, row: title));
       }
-    } else if (readDay(cellOf(rows[row], day)) != null) {
-      title = row + 1;
     }
+    if (isHeader || readDay(cellOf(rows[row], day)) != null) title = row + 1;
   }
   return [
     if (titles.length > 1)
