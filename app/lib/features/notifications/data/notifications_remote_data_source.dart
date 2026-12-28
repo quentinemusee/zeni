@@ -26,12 +26,13 @@ class NotificationsRemoteDataSource {
   /// the app can be updated before it.
   Future<NotificationSettingsDto?> fetchSettings() async {
     try {
-      // Every column: naming one that the server does not have would fail.
-      final row = await _client
+      // Every column: naming one that the server does not have would fail. In a
+      // list: `maybeSingle` replaces the code of an error by its HTTP status.
+      final rows = await _client
           .from('notification_settings')
           .select()
-          .maybeSingle();
-      return row == null ? null : NotificationSettingsDto.fromJson(row);
+          .limit(1);
+      return rows.map(NotificationSettingsDto.fromJson).firstOrNull;
     } on PostgrestException catch (error) {
       if (error.code == 'PGRST205') return null;
       rethrow;
