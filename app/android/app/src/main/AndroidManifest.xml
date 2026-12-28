@@ -51,7 +51,8 @@
             </intent-filter>
         </activity>
         <!-- The file of a bank, opened or shared from another app: such a
-             file has many types, and Excel is the one some banks give. -->
+             file has many types, and Excel is the one some banks give. Some
+             put it in an archive, as Zeni does with all it exports. -->
         <activity
             android:name=".OpenFileActivity"
             android:excludeFromRecents="true"
@@ -70,6 +71,8 @@
                 <data android:mimeType="application/csv"/>
                 <data android:mimeType="application/x-csv"/>
                 <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
@@ -81,6 +84,8 @@
                 <data android:mimeType="application/csv"/>
                 <data android:mimeType="application/x-csv"/>
                 <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
             </intent-filter>
         </activity>
         <!-- The widget of the home screen (HomeWidget.kt). -->

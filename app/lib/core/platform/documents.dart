@@ -81,12 +81,17 @@ class Documents {
       };
 
   /// Lets the user choose where to keep [files], given by name: one as it is,
-  /// several in an archive. [name] is the one proposed.
+  /// several in an archive, in the order of [files]. [name] is the one
+  /// proposed.
   Future<SaveOutcome> save(String name, Map<String, Uint8List> files) async {
     try {
       final saved = await _channel.invokeMethod<bool>('save', {
         'name': name,
-        'files': files,
+        // Android would forget the order of a map, and whoever reads the
+        // archive takes its first file.
+        'files': [
+          for (final MapEntry(:key, :value) in files.entries) [key, value],
+        ],
       });
       return saved ?? false ? SaveOutcome.saved : SaveOutcome.cancelled;
     } on PlatformException {

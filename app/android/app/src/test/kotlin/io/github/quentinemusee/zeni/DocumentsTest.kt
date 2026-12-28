@@ -101,7 +101,7 @@ class DocumentsTest {
     @Test
     fun theUserMayChangeTheirMind() {
         for (method in listOf("pick", "save")) {
-            val answer = ask(method, mapOf("name" to "zeni.csv", "files" to mapOf<String, Any>()))
+            val answer = ask(method, mapOf("name" to "zeni.csv", "files" to listOf<Any>()))
             choose(null)
             assertNull(answer.single().getOrThrow())
         }
@@ -165,7 +165,7 @@ class DocumentsTest {
             override fun write(byte: Int) = throw IOException("full")
         }
         resolver.registerOutputStream(file, full)
-        val files = mapOf("zeni.csv" to byteArrayOf(1))
+        val files = listOf(listOf("zeni.csv", byteArrayOf(1)))
         val answer = ask("save", mapOf("name" to "zeni.csv", "files" to files))
         choose(file)
         assertEquals("failed", (answer.single().exceptionOrNull() as FlutterException).code)
@@ -209,7 +209,7 @@ class DocumentsTest {
         val content = "Date;Montant".toByteArray()
         val answer = ask(
             "save",
-            mapOf("name" to "zeni.csv", "files" to mapOf("operations.csv" to content)),
+            mapOf("name" to "zeni.csv", "files" to listOf(listOf("operations.csv", content))),
         )
         val asked = choose(file)
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, asked.action)
@@ -223,17 +223,80 @@ class DocumentsTest {
     fun severalFilesAreSavedInAnArchive() {
         val saved = ByteArrayOutputStream()
         resolver.registerOutputStream(file, saved)
-        val files = mapOf("opérations.csv" to "a;b", "comptes.csv" to "c")
+        val files = listOf("opérations.csv" to "a;b", "comptes.csv" to "c")
         val answer = ask(
             "save",
-            mapOf("name" to "zeni.zip", "files" to files.mapValues { it.value.toByteArray() }),
+            mapOf("name" to "zeni.zip", "files" to files.map { listOf(it.first, it.second.toByteArray()) }),
         )
         assertEquals("application/zip", choose(file).type)
         assertEquals(true, answer.single().getOrThrow())
         val archive = ZipInputStream(ByteArrayInputStream(saved.toByteArray()))
         val read = generateSequence { archive.nextEntry }
-            .associate { it.name to String(archive.readBytes()) }
+            .map { it.name to String(archive.readBytes()) }
+            .toList()
         assertEquals(files, read)
+    }
+
+    @Test
+    fun anArchiveKeepsTheOrderOfItsFiles() {
+        // What Zeni exports, in English and in French (exportFiles): whoever
+        // reads the archive takes its first file, the operations.
+        val exports = listOf(
+            "transactions, accounts, budgets, goals, regular-payments, rules, settlements",
+            "operations, comptes, budgets, objectifs, paiements-reguliers, regles, remboursements",
+        )
+        for (export in exports) {
+            val names = export.split(", ").map { "$it.csv" }
+            val saved = ByteArrayOutputStream()
+            resolver.registerOutputStream(file, saved)
+            // Through the channel, where a map would come out in another order.
+            val files = names.map { listOf(it, it.toByteArray()) }
+            ask("save", mapOf("name" to "zeni.zip", "files" to files))
+            choose(file)
+            val archive = ZipInputStream(ByteArrayInputStream(saved.toByteArray()))
+            assertEquals(names, generateSequence { archive.nextEntry }.map { it.name }.toList())
+
+            // And Zeni reads the operations out of it.
+            holds(saved.toByteArray())
+            val read = ask("pick").also { choose(file) }.file()
+            assertEquals(names.first(), String(read["bytes"] as ByteArray))
+        }
+    }
+
+    @Test
+    fun whatAnArchiveHoldsBeforeItsFileIsBounded() {
+        val csv = "Date;Montant".toByteArray()
+        // Nothing but zeros: a few kilobytes in the archive.
+        val most = Documents.MAX_SKIPPED.toInt()
+        val allowed = archiveOf("a.bin" to ByteArray(most - 1), "b.bin" to ByteArray(1), "c.csv" to csv)
+        assertTrue(allowed.size < Documents.MAX_SIZE / 10)
+        holds(allowed)
+        assertEquals("Date;Montant", String(ask("pick").also { choose(file) }.file()["bytes"] as ByteArray))
+
+        holds(archiveOf("a.bin" to ByteArray(most), "b.bin" to ByteArray(1), "c.csv" to csv))
+        assertEquals(mapOf("error" to "too_big"), ask("pick").also { choose(file) }.file())
+        // Without a CSV file too: nobody inflates the rest to tell.
+        holds(archiveOf("a.bin" to ByteArray(most + 1)))
+        assertEquals(mapOf("error" to "too_big"), ask("pick").also { choose(file) }.file())
+    }
+
+    @Test
+    fun theFilesOfAnArchiveAreCounted() {
+        val csv = "Date;Montant".toByteArray()
+        fun archiveWith(before: Int) = archiveOf(
+            *Array(before) { "$it.txt" to ByteArray(0) },
+            "operations.csv" to csv,
+        )
+        holds(archiveWith(Documents.MAX_FILES - 1))
+        assertEquals("Date;Montant", String(ask("pick").also { choose(file) }.file()["bytes"] as ByteArray))
+
+        holds(archiveWith(Documents.MAX_FILES))
+        assertEquals(mapOf("error" to "too_big"), ask("pick").also { choose(file) }.file())
+
+        // As many files and nothing after them: another archive, read as it is.
+        val full = archiveOf(*Array(Documents.MAX_FILES) { "$it.txt" to ByteArray(0) })
+        holds(full)
+        assertArrayEquals(full, ask("pick").also { choose(file) }.file()["bytes"] as ByteArray)
     }
 
     @Test

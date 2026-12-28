@@ -65,7 +65,9 @@ class Documents(
                     ask(opening, intent, Question(result, ::read))
                 }
                 "save" -> {
-                    val files = call.argument<Map<String, ByteArray>>("files").orEmpty()
+                    // A list: the map of the channel would forget their order.
+                    val files = call.argument<List<List<Any>>>("files").orEmpty()
+                        .map { (name, bytes) -> name as String to bytes as ByteArray }
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType(if (files.size == 1) "text/csv" else "application/zip")
@@ -140,14 +142,29 @@ class Documents(
      * The first CSV file of an archive: some banks give nothing else, and Zeni
      * exports one that starts with the operations. `null` when [bytes] are
      * something else.
+     *
+     * The files before it have to be inflated to reach it, and a small archive
+     * may hold gigabytes: past [MAX_SKIPPED] bytes or [MAX_FILES] files, it is
+     * too big.
      */
     private fun csvIn(bytes: ByteArray): ByteArray? {
         if (!ARCHIVE.indices.all { bytes.getOrNull(it) == ARCHIVE[it] }) return null
         // Any byte is a letter of this alphabet: no name stops the reading.
         return ZipInputStream(bytes.inputStream(), Charsets.ISO_8859_1).use { files ->
-            generateSequence { files.nextEntry }
-                .find { it.name.endsWith(".csv", ignoreCase = true) }
-                ?.let { readAll(files) }
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var skipped = 0L
+            repeat(MAX_FILES) {
+                val entry = files.nextEntry ?: return null
+                if (entry.name.endsWith(".csv", ignoreCase = true)) return readAll(files)
+                // Asking for the next file would inflate the rest of this one.
+                do {
+                    val count = files.read(buffer)
+                    skipped += maxOf(count, 0)
+                    if (skipped > MAX_SKIPPED) throw TooBigException()
+                } while (count >= 0)
+            }
+            if (files.nextEntry != null) throw TooBigException()
+            null
         }
     }
 
@@ -166,16 +183,16 @@ class Documents(
         }
     }
 
-    /** One file as it is, several in an archive. */
-    private fun write(uri: Uri, files: Map<String, ByteArray>): Any {
+    /** One file as it is, several in an archive, in their order. */
+    private fun write(uri: Uri, files: List<Pair<String, ByteArray>>): Any {
         // Without the "t", what is left of a longer file would follow.
         activity.contentResolver.openOutputStream(uri, "wt")!!.use { output ->
-            if (files.size == 1) output.write(files.values.single()) else zip(files, output)
+            if (files.size == 1) output.write(files.single().second) else zip(files, output)
         }
         return true
     }
 
-    private fun zip(files: Map<String, ByteArray>, output: OutputStream) {
+    private fun zip(files: List<Pair<String, ByteArray>>, output: OutputStream) {
         val archive = ZipOutputStream(output)
         for ((name, bytes) in files) {
             archive.putNextEntry(ZipEntry(name))
@@ -190,6 +207,12 @@ class Documents(
     companion object {
         /** Ten thousand operations take less than half of it. */
         const val MAX_SIZE = 5 * 1024 * 1024
+
+        /** What an archive may hold before its CSV file, once inflated. */
+        const val MAX_SKIPPED = 4L * MAX_SIZE
+
+        /** How many files of an archive are looked at. */
+        const val MAX_FILES = 1000
 
         /** How an archive starts. */
         private val ARCHIVE = byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4)

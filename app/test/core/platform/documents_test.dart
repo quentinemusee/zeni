@@ -73,7 +73,12 @@ void main() {
     final files = {'operations.csv': bytes};
     expect(await documents.save('zeni.csv', files), SaveOutcome.saved);
     expect(asked?.method, 'save');
-    expect(asked?.arguments, {'name': 'zeni.csv', 'files': files});
+    expect(asked?.arguments, {
+      'name': 'zeni.csv',
+      'files': [
+        ['operations.csv', bytes],
+      ],
+    });
 
     answer(() => null);
     expect(await documents.save('zeni.csv', files), SaveOutcome.cancelled);
@@ -81,5 +86,17 @@ void main() {
     expect(await documents.save('zeni.csv', files), SaveOutcome.failed);
     phone.setMockMethodCallHandler(channel, null);
     expect(await documents.save('zeni.csv', files), SaveOutcome.failed);
+  });
+
+  test('sends the files of an archive in their order', () async {
+    answer(() => true);
+    // Android forgets the order of a map: these would come out as budgets,
+    // accounts, transactions.
+    const names = ['transactions.csv', 'accounts.csv', 'budgets.csv'];
+    await documents.save('zeni.zip', {for (final name in names) name: bytes});
+    final sent = (asked!.arguments as Map<Object?, Object?>)['files'];
+    expect(sent, [
+      for (final name in names) [name, bytes],
+    ]);
   });
 }

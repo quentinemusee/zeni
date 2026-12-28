@@ -70,6 +70,9 @@ class OpenFileActivityTest {
             "text/comma-separated-values",
             "application/csv",
             "application/vnd.ms-excel",
+            // The archive that some banks give, and the one Zeni exports.
+            "application/zip",
+            "application/x-zip-compressed",
         )) {
             assertTrue(type, view(file, type))
             assertTrue(type, send(type))
