@@ -106,8 +106,31 @@ class FakeSupabase {
   /// The functions whose work is done, but whose answer never comes.
   final Set<String> lostAnswers = {};
 
-  /// The tables of a later version of the server, that this one lacks.
+  /// The tables and functions of a later version of the server, that this one
+  /// lacks.
   final Set<String> missing = {};
+
+  /// What the app has to do without on the phones of the testers, who get it
+  /// before the server is up to date.
+  static const sinceTheTesters = {
+    'notifications',
+    'notification_settings',
+    'alert_thresholds',
+    'space_alert_mutes',
+    'mark_notifications_read',
+    'register_device',
+    'unregister_device',
+    'reset_alert_thresholds',
+    'set_alert_thresholds',
+    'set_space_alerts',
+    'contribution_plans',
+    'contribution_need',
+    'contribution_months',
+    'contribution_transfers',
+    'set_contribution',
+    'propose_contributions',
+    'stop_contributions',
+  };
 
   /// The phones it sends the notifications to, with the language of each.
   final Map<String, String> phones = {};
@@ -147,11 +170,10 @@ class FakeSupabase {
     final name = path.last;
     calls.add(name);
     if (missing.contains(name)) {
-      return jsonResponse(
-        const FakePostgrestError('PGRST205', 'no such table').toJson(),
-        request: request,
-        status: 404,
-      );
+      final error = path.first == 'rpc'
+          ? const FakePostgrestError('PGRST202', 'no such function')
+          : const FakePostgrestError('PGRST205', 'no such table');
+      return jsonResponse(error.toJson(), request: request, status: 404);
     }
     try {
       if (failures[name] case final failure?) throw failure;
@@ -802,6 +824,31 @@ class FakeSupabase {
     };
   }
 
+  List<Row> _summaries(Object? space, BudgetMonth month) => _byCurrency(
+    _summary(space, month),
+    data.accounts.where(
+      (account) =>
+          account['owner_space_id'] == space && account['kind'] == 'checking',
+    ),
+    hasMore: _provisionsOf(space).isNotEmpty || _flows(space, month).isNotEmpty,
+  );
+
+  /// The lines of a total of [accounts]: [euros], unless nothing is counted in
+  /// this currency, and an empty one for the accounts whose bank has not told
+  /// theirs yet.
+  static List<Row> _byCurrency(
+    Row euros,
+    Iterable<Row> accounts, {
+    required bool hasMore,
+  }) {
+    final currencies = {for (final account in accounts) account['currency']};
+    return [
+      if (hasMore || currencies.contains('EUR')) euros,
+      if (currencies.contains(null))
+        {for (final column in euros.keys) column: 0, 'currency': null},
+    ];
+  }
+
   static List<Row> _versions(Row budget) => budget['versions']! as List<Row>;
 
   /// What [budget] is worth in [month], `null` before it and once it ended.
@@ -977,11 +1024,9 @@ class FakeSupabase {
         },
       ];
     }),
-    'month_summary': FakeFunction(
-      _spaceMonth,
-      returns: 'rows',
-      (p) => [_summary(p['p_space_id'], _month(p['p_month']))],
-    ),
+    'month_summary': FakeFunction(_spaceMonth, returns: 'rows', (p) {
+      return _summaries(p['p_space_id'], _month(p['p_month']));
+    }),
     'budget_progress': FakeFunction(
       _spaceMonth,
       returns: 'rows',
@@ -1184,39 +1229,56 @@ class FakeSupabase {
     return series..sort((a, b) => _cents(b).abs().compareTo(_cents(a).abs()));
   }
 
-  Row _header(Object? space) {
+  Iterable<Row> _provisionsOf(Object? space) =>
+      data.provisions.where((row) => row['space_id'] == space);
+
+  /// What is available in [space]; null when it has no current account and
+  /// nothing to pay.
+  List<Row> _header(Object? space) {
+    final combined = _space(space)['combined_view'] == true;
+    final shown = {
+      for (final row in data.visibilities)
+        if (row['space_id'] == space) row['account_id'],
+    };
+    final accounts = data.accounts.where(
+      (account) =>
+          account['kind'] == 'checking' &&
+          (account['owner_space_id'] == space ||
+              combined && shown.contains(account['id'])),
+    );
     var balance = 0;
-    for (final account in data.accounts) {
-      if (account['owner_space_id'] != space || account['kind'] != 'checking') {
-        continue;
-      }
+    for (final account in accounts) {
+      if (account['currency'] == null) continue;
       balance +=
           (account['expected_balance_cents'] ?? account['balance_cents'])!
               as int;
     }
     var reserved = 0;
-    for (final provision in data.provisions) {
-      if (provision['space_id'] != space) continue;
+    for (final provision in _provisionsOf(space)) {
       reserved +=
           _provision(provision, _current(space))['reserved_cents']! as int;
     }
     var out = 0;
     var into = 0;
-    for (final series in _recurring(space)) {
-      if (series['expected'] != true) continue;
+    final planned = _recurring(space).where((row) => row['expected'] == true);
+    for (final series in planned) {
       final cents = _cents(series);
       if (cents < 0) out -= cents;
       if (cents > 0) into += cents;
     }
-    return {
-      'currency': 'EUR',
-      'balance_cents': balance,
-      'reserved_cents': reserved,
-      'planned_out_cents': out,
-      'planned_in_cents': into,
-      'available_cents': balance - reserved - out,
-      'month_end_cents': balance - out + into,
-    };
+    return _byCurrency(
+      {
+        'currency': 'EUR',
+        'balance_cents': balance,
+        'reserved_cents': reserved,
+        'planned_out_cents': out,
+        'planned_in_cents': into,
+        'available_cents': balance - reserved - out,
+        'month_end_cents': balance - out + into,
+      },
+      accounts,
+      hasMore: planned.isNotEmpty || _provisionsOf(space).isNotEmpty,
+    );
   }
 
   static const _provisionFields = [
@@ -1257,7 +1319,7 @@ class FakeSupabase {
     'balance_header': FakeFunction(
       const ['p_space_id'],
       returns: 'rows',
-      (p) => [_header(p['p_space_id'])],
+      (p) => _header(p['p_space_id']),
     ),
     'create_provision': FakeFunction(
       const ['p_space_id', ..._provisionFields],
@@ -1318,6 +1380,7 @@ class FakeSupabase {
     final lines = <(Object?, Object?), Row>{};
     void add(Object? space, Row account) {
       if (account['is_card'] == true || !spaces.contains(space)) return;
+      if (account['currency'] == null) return;
       final line = lines[(space, account['kind'])] ??= {
         'space_id': space,
         'kind': account['kind'],

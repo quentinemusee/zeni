@@ -24,9 +24,11 @@ const _more = int.fromEnvironment('MONKEY');
 /// its page, nor ask the server for something it does not know.
 ///
 /// One in a [hurry] waits neither for what moves nor for the server, that
-/// takes its time, and often taps twice.
+/// takes its time, and often taps twice. The [server] can be another than the
+/// one the app was written for.
 void monkey(
   int seed, {
+  FakeSupabase? server,
   int steps = 160,
   bool hurry = false,
   bool locks = false,
@@ -42,6 +44,7 @@ void monkey(
   (tester) async {
     final zeni = await ZeniTester.start(
       tester,
+      server: server,
       locks: locks,
       phone: phone,
       locale: locale,
@@ -196,6 +199,10 @@ class _Monkey {
         story.add('open $link');
         await _zeni.sendLink(link);
       case 20:
+        // An older server has never sent any.
+        if (_zeni.server.missing.contains('notifications')) {
+          return await _goBack();
+        }
         final pushed = 'notification-${_random.nextInt(7)}';
         story.add('tap $pushed in the status bar');
         _zeni.pushes.tap(pushed);

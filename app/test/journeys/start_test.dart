@@ -1,9 +1,39 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zeni/features/home/presentation/month_section.dart';
 
 import '../support/demo_household.dart';
+import '../support/fake_postgrest.dart';
 import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
+
+const _failed = "Your data couldn't be refreshed";
+
+/// Takes [accounts] away, with all that came from them.
+void _remove(FakeSupabase server, Set<Object?> accounts) {
+  final data = server.data
+    ..accounts.removeWhere((row) => accounts.contains(row['id']))
+    ..visibilities.removeWhere((row) => accounts.contains(row['account_id']))
+    ..accountSources.removeWhere((row) => accounts.contains(row['account_id']))
+    ..transactions.removeWhere((row) => accounts.contains(row['account_id']));
+  final kept = {for (final row in data.transactions) row['id']};
+  bool isGone(Row row) => !kept.contains(row['transaction_id']);
+  data
+    ..splits.removeWhere(isGone)
+    ..sharedExpenses.removeWhere(isGone)
+    ..settlements.clear();
+}
+
+/// Leaves a group that has just started: its members show nothing there yet.
+void _emptyGroup(FakeSupabase server) {
+  const home = DemoHousehold.homeSpace;
+  _remove(server, const {DemoHousehold.joint, DemoHousehold.partnerAccount});
+  server.data
+    ..visibilities.clear()
+    ..budgets.removeWhere((row) => row['space_id'] == home)
+    ..goals.removeWhere((row) => row['space_id'] == home)
+    ..provisions.removeWhere((row) => row['space_id'] == home);
+}
 
 /// Opening the app: signing in, the first sync, coming back later.
 void main() {
@@ -176,6 +206,88 @@ void main() {
     await zeni.openTab('Home');
     zeni.dontSee('Welcome to Zeni');
     await zeni.see('Compte chèques');
+  });
+
+  testWidgets('an app newer than the server brings every space', (
+    tester,
+  ) async {
+    final server = FakeSupabase()..missing.addAll(FakeSupabase.sinceTheTesters);
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.see('€1,438 spent of €1,900');
+    zeni.dontSee(_failed);
+
+    // Even the one that has not been shown yet.
+    await zeni.loseNetwork();
+    await zeni.tap('Maison');
+    await zeni.see('€287 of €300');
+  });
+
+  testWidgets('a group without any account tells how to bring some', (
+    tester,
+  ) async {
+    final server = FakeSupabase()..missing.addAll(FakeSupabase.sinceTheTesters);
+    _emptyGroup(server);
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.tap('Maison');
+    await zeni.see('Accounts of the group');
+    zeni.dontSee(_failed);
+
+    // The phone remembers that there is none.
+    await zeni.relaunch(closed: () => server.offline = true);
+    await zeni.see('Accounts of the group');
+    await zeni.see('No connection');
+  });
+
+  testWidgets('what the server refuses does not hold back the rest', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    server.failures['notifications'] = const FakePostgrestError('XX000', '');
+    _emptyGroup(server);
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see(_failed);
+    await zeni.tap('Maison');
+    await zeni.see('Accounts of the group');
+    zeni.dontSee('Something went wrong. Please try again.');
+
+    server.failures.clear();
+    await zeni.tap('Retry');
+    zeni.dontSee(_failed);
+  });
+
+  testWidgets('an account of an unknown currency holds nothing back', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    final accounts = server.data.accounts;
+    accounts.add({
+      ...accounts.firstWhere((row) => row['id'] == DemoHousehold.online),
+      'id': 'acc-new',
+      'name': 'Compte neuf',
+      'currency': null,
+      'balance_cents': 0,
+      'expected_balance_cents': null,
+    });
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.see('€1,438 spent of €1,900');
+    zeni
+      ..dontSee(_failed)
+      ..dontSee('Compte neuf');
+  });
+
+  testWidgets('a space without a current account has no month to show', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    _remove(server, const {DemoHousehold.checking, DemoHousehold.online});
+    server.data.provisions.clear();
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.see('Accounts');
+    await zeni.see('Livret A');
+    expect(find.byType(MonthSection), findsNothing);
+    await zeni.openTab('Budget');
+    await zeni.see('Restaurants');
   });
 
   testWidgets('back returns to the first tab before it leaves', (tester) async {

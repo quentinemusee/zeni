@@ -24,6 +24,20 @@ part 'home_providers.g.dart';
 BalanceHeader? mainBalanceHeader(Ref ref) =>
     mainHeader(ref.watch(balanceHeaderProvider).value ?? const []);
 
+/// The accounts, by id, whose balance the server counts in the balance header.
+/// A space without any has nothing available.
+@riverpod
+Map<String, Account> countedAccounts(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  return {
+    if (space != null)
+      for (final account in ref.watch(accountsProvider).value ?? <Account>[])
+        if (account.kind == AccountKind.checking &&
+            (account.spaceId == space.id || space.combinedView))
+          account.id: account,
+  };
+}
+
 /// The current month as a line to travel along, `null` until it is synced.
 @riverpod
 MonthTimeline? monthTimeline(Ref ref) {
@@ -31,13 +45,7 @@ MonthTimeline? monthTimeline(Ref ref) {
   final overview = ref.watch(currentBudgetOverviewProvider).value;
   final header = ref.watch(mainBalanceHeaderProvider);
   if (space == null || overview == null || header == null) return null;
-  // The accounts whose balance is in the header.
-  final counted = {
-    for (final account in ref.watch(accountsProvider).value ?? <Account>[])
-      if (account.kind == AccountKind.checking &&
-          (account.spaceId == space.id || space.combinedView))
-        account.id: account,
-  };
+  final counted = ref.watch(countedAccountsProvider);
   final detailed = {
     for (final account in ref.watch(accountsWithOperationsProvider)) account.id,
   };
