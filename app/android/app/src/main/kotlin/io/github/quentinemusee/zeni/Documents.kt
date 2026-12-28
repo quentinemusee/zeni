@@ -21,6 +21,7 @@ import java.io.OutputStream
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
@@ -130,9 +131,24 @@ class Documents(
         // A path could lead to the files that only Zeni reads.
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val bytes = activity.contentResolver.openInputStream(uri)!!.use(::readAll)
-        mapOf("name" to nameOf(uri), "bytes" to bytes)
+        mapOf("name" to nameOf(uri), "bytes" to (csvIn(bytes) ?: bytes))
     } catch (e: Exception) {
         mapOf("error" to if (e is TooBigException) TOO_BIG else FAILED)
+    }
+
+    /**
+     * The first CSV file of an archive: some banks give nothing else, and Zeni
+     * exports one that starts with the operations. `null` when [bytes] are
+     * something else.
+     */
+    private fun csvIn(bytes: ByteArray): ByteArray? {
+        if (!ARCHIVE.indices.all { bytes.getOrNull(it) == ARCHIVE[it] }) return null
+        // Any byte is a letter of this alphabet: no name stops the reading.
+        return ZipInputStream(bytes.inputStream(), Charsets.ISO_8859_1).use { files ->
+            generateSequence { files.nextEntry }
+                .find { it.name.endsWith(".csv", ignoreCase = true) }
+                ?.let { readAll(files) }
+        }
     }
 
     private fun nameOf(uri: Uri): String? = activity.contentResolver
@@ -174,6 +190,9 @@ class Documents(
     companion object {
         /** Ten thousand operations take less than half of it. */
         const val MAX_SIZE = 5 * 1024 * 1024
+
+        /** How an archive starts. */
+        private val ARCHIVE = byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4)
 
         private const val TOO_BIG = "too_big"
         private const val FAILED = "failed"

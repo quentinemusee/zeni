@@ -14,7 +14,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,8 +56,21 @@ class DocumentsTest {
     /** What came of the file the user chose. */
     private fun List<Result<Any?>>.file() = single().getOrThrow() as Map<*, *>
 
-    private fun holds(text: String, at: Uri = file) =
-        resolver.registerInputStream(at, ByteArrayInputStream(text.toByteArray()))
+    private fun holds(text: String) = holds(text.toByteArray())
+
+    private fun holds(bytes: ByteArray) =
+        resolver.registerInputStream(file, ByteArrayInputStream(bytes))
+
+    private fun archiveOf(vararg files: Pair<String, ByteArray>): ByteArray {
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { output ->
+            for ((name, bytes) in files) {
+                output.putNextEntry(ZipEntry(name))
+                output.write(bytes)
+            }
+        }
+        return archive.toByteArray()
+    }
 
     @Test
     fun theAppReadsTheFileThatIsPicked() {
@@ -106,6 +121,41 @@ class DocumentsTest {
             override fun read(): Int = throw IOException("gone")
         }
         resolver.registerInputStream(file, broken)
+        assertEquals(mapOf("error" to "failed"), ask("pick").also { choose(file) }.file())
+    }
+
+    @Test
+    fun theFileOfABankMayBeInAnArchive() {
+        holds(
+            archiveOf(
+                "Lisez-moi.txt" to "Bonjour".toByteArray(),
+                "relevés/Operations.CSV" to "Date;Montant".toByteArray(),
+                "comptes.csv" to "Compte".toByteArray(),
+            ),
+        )
+        val read = ask("pick").also { choose(file) }.file()
+        assertEquals("Date;Montant", String(read["bytes"] as ByteArray))
+    }
+
+    @Test
+    fun anotherArchiveIsReadAsItIs() {
+        // A spreadsheet is one.
+        val spreadsheet = archiveOf("xl/workbook.xml" to "<workbook/>".toByteArray())
+        for (bytes in listOf(spreadsheet, byteArrayOf(80, 75), ByteArray(0))) {
+            holds(bytes)
+            val read = ask("pick").also { choose(file) }.file()
+            assertArrayEquals(bytes, read["bytes"] as ByteArray)
+        }
+    }
+
+    @Test
+    fun theFileOfAnArchiveMayBeTooBigOrDamaged() {
+        val archive = archiveOf("a.csv" to ByteArray(Documents.MAX_SIZE + 1))
+        assertTrue(archive.size < Documents.MAX_SIZE)
+        holds(archive)
+        assertEquals(mapOf("error" to "too_big"), ask("pick").also { choose(file) }.file())
+
+        holds(archive.copyOf(archive.size / 2))
         assertEquals(mapOf("error" to "failed"), ask("pick").also { choose(file) }.file())
     }
 
