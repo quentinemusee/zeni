@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/last_sync.dart';
+import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/sections.dart';
@@ -29,6 +31,7 @@ class AccountsPage extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final loaded = ref.watch(accountsProvider).hasValue;
+    final known = ref.watch(accountsKnownProvider).value ?? false;
     final accounts = ref.watch(accountsProvider).value ?? const [];
     final cards = ref.watch(cardsProvider).value ?? const [];
     final connections = ref.watch(bankConnectionsProvider).value ?? const [];
@@ -55,7 +58,9 @@ class AccountsPage extends ConsumerWidget {
             for (final connection in connections)
               if (connection.consentState(now) != ConsentState.valid)
                 ConsentBanner(connection: connection),
-            if (accounts.isEmpty && loaded)
+            if (accounts.isEmpty && loaded && !known)
+              const WaitingForSync()
+            else if (accounts.isEmpty && loaded)
               EmptyState(
                 icon: Icons.account_balance_outlined,
                 title: l10n.accountsEmpty,

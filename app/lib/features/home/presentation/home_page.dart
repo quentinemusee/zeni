@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -126,12 +127,16 @@ class _Members extends ConsumerWidget {
   }
 }
 
-/// The current month, or why it cannot be shown.
+/// The current month, or why it cannot be shown. Without a current account,
+/// there is nothing to tell, now or later.
 class _Month extends ConsumerWidget {
   const new();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(countedAccountsProvider).isEmpty) {
+      return const SizedBox.shrink();
+    }
     final timeline = ref.watch(monthTimelineProvider);
     return timeline == null
         ? const WaitingForSync()
@@ -148,11 +153,9 @@ class _NoAccount extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // Without an answer of the server, nothing says that there is none.
-    final known = ref.watch(
-      appSyncProvider.select((sync) => sync.lastSuccess != null),
-    );
-    if (!known) return const WaitingForSync();
+    if (!(ref.watch(accountsKnownProvider).value ?? false)) {
+      return const WaitingForSync();
+    }
     return space.isPersonal
         ? EmptyState(
             icon: Icons.spa_outlined,

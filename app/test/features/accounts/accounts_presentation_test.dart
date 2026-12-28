@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/app/sync/last_sync.dart';
+import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -167,10 +169,37 @@ void main() {
       verify(spaces.refresh).called(1);
     });
 
+    testWidgets('says nothing of the accounts before the server has', (
+      tester,
+    ) async {
+      when(accounts.watchAccounts).thenAnswer((_) => Stream.value(const []));
+      when(accounts.watchConnections).thenAnswer((_) => Stream.value(const []));
+      await tester.pumpApp(
+        const AccountsPage(),
+        overrides: [
+          ...overrides(),
+          accountsKnownProvider.overrideWith((ref) => Stream.value(false)),
+        ],
+      );
+      // Not until nothing moves: it waits.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.textContaining('No account yet'), findsNothing);
+      expect(find.byType(WaitingForSync), findsOneWidget);
+    });
+
     testWidgets('shows the empty state and the add options', (tester) async {
       when(accounts.watchAccounts).thenAnswer((_) => Stream.value(const []));
       when(accounts.watchConnections).thenAnswer((_) => Stream.value(const []));
-      await tester.pumpApp(const AccountsPage(), overrides: overrides());
+      await tester.pumpApp(
+        const AccountsPage(),
+        overrides: [
+          ...overrides(),
+          accountsKnownProvider.overrideWith((ref) => Stream.value(true)),
+        ],
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('No account yet'), findsOneWidget);

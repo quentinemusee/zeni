@@ -36,15 +36,15 @@ class BudgetsRemoteDataSource {
     return rows.isEmpty ? null : BudgetMonthBoundsDto.fromJson(rows.first);
   }
 
-  /// See `public.month_summary`.
+  /// See `public.month_summary`, without its line for the accounts whose
+  /// currency is not known yet: it counts nothing.
   Future<List<MonthSummaryDto>> fetchSummaries(
     String spaceId,
     DateTime month,
-  ) async => (await _rows(
-    'month_summary',
-    spaceId,
-    month,
-  )).map(MonthSummaryDto.fromJson).toList();
+  ) async => [
+    for (final row in await _rows('month_summary', spaceId, month))
+      if (row['currency'] != null) MonthSummaryDto.fromJson(row),
+  ];
 
   /// See `public.budget_progress`.
   Future<List<BudgetProgressDto>> fetchBudgets(

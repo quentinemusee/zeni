@@ -124,7 +124,7 @@ class AppSync extends _$AppSync {
     final connected = await ref.read(networkProvider).isConnected();
     if (!ref.mounted) return;
     if (!connected) _tellRunning(const NetworkFailure());
-    final failure = await _fetch();
+    final failure = await _fetch(startedAt);
     if (!ref.mounted) return;
     if (failure == null) await ref.read(lastSyncStoreProvider).write(startedAt);
     if (!ref.mounted) return;
@@ -140,7 +140,7 @@ class AppSync extends _$AppSync {
     failure: failure,
   );
 
-  Future<Failure?> _fetch() async {
+  Future<Failure?> _fetch(DateTime startedAt) async {
     // The profile and the spaces first: the rest depends on them.
     final user = await ref.read(syncUserDataProvider)();
     if (user case Err(:final failure)) return failure;
@@ -157,7 +157,7 @@ class AppSync extends _$AppSync {
     final (failure, results) = await (
       totals.now(),
       Future.wait([
-        ref.read(accountsRepositoryProvider).refresh(),
+        _fetchAccounts(startedAt),
         ref.read(transactionsRepositoryProvider).refresh(),
         ref.read(notificationsRepositoryProvider).refresh(),
         ref.read(importsRepositoryProvider).refresh(),
@@ -171,8 +171,19 @@ class AppSync extends _$AppSync {
     final first =
         results.map((result) => result.failureOrNull).nonNulls.firstOrNull ??
         failure;
-    // What is on the screen goes before the rest.
-    return first ?? (ref.mounted ? await totals.others() : null);
+    // What is on the screen goes before the rest. The rest does not wait for
+    // what the server refuses; without a network, it would not come either.
+    if (first is NetworkFailure || !ref.mounted) return first;
+    final others = await totals.others();
+    return first ?? others;
+  }
+
+  Future<Result<void, Failure>> _fetchAccounts(DateTime startedAt) async {
+    final accounts = await ref.read(accountsRepositoryProvider).refresh();
+    if (accounts.isOk && ref.mounted) {
+      await ref.read(lastSyncStoreProvider).write(startedAt, .accounts);
+    }
+    return accounts;
   }
 }
 

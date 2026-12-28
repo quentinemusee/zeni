@@ -8,6 +8,8 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'package:zeni/app/app.dart';
 import 'package:zeni/app/home_widget_refresh.dart';
 import 'package:zeni/app/lock/app_lock.dart';
+import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/database/cache_file.dart';
 import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/platform/app_version.dart';
@@ -18,6 +20,7 @@ import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
+import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
@@ -45,6 +48,37 @@ enum Phone {
 /// else a part of it.
 Finder showing(Pattern text) =>
     text is String ? find.text(text) : find.textContaining(text);
+
+/// Writes among the surprises of the server what the app could not explain,
+/// unless the test wants the server to fail: the screens only tell that
+/// something went wrong, and a journey may look elsewhere.
+final class _UnexplainedFailures extends ProviderObserver {
+  const new(this._server);
+
+  final FakeSupabase _server;
+
+  static Object? _failureIn(Object? value) => switch (value) {
+    SyncStatus(:final failure) => failure,
+    AsyncError(:final error) => error,
+    _ => value,
+  };
+
+  @override
+  void didUpdateProvider(
+    ProviderObserverContext context,
+    Object? previousValue,
+    Object? newValue,
+  ) {
+    final failure = _failureIn(newValue);
+    if (failure is UnexpectedFailure &&
+        // The user left before the answer came.
+        failure.error is! SessionIsOver &&
+        !identical(failure, _failureIn(previousValue)) &&
+        _server.failures.isEmpty) {
+      _server.surprises.add('${context.provider}: $failure');
+    }
+  }
+}
 
 /// The whole app running against a [FakeSupabase].
 class ZeniTester {
@@ -119,7 +153,7 @@ class ZeniTester {
   }
 
   ProviderContainer _newContainer(CacheFile cache) => ProviderContainer(
-    observers: const [MistakeObserver()],
+    observers: [const MistakeObserver(), _UnexplainedFailures(server)],
     overrides: [
       supabaseClientProvider.overrideWithValue(server.client),
       cacheFileProvider.overrideWithValue(cache),
