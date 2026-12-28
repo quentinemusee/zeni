@@ -72,9 +72,17 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 - A repository refreshes what a change touches. `TotalsRefresher` then asks
   the server for the totals of the space shown (`soon()`), and at each sync
   for those of the others.
-- `WaitingForSync` shows until the first figures are there. `EditedItem` keeps
-  what a form edits while a sync goes on. `ClosesWhenGone` leaves the page of
-  something that no longer exists.
+- What the server refuses holds back nothing else: each part of a sync goes to
+  the cache on its own, and a strip tells that one of them failed.
+- The app may be newer than its server. What asks for a table that came later
+  answers « nothing » to the code `PGRST205`, and what depends on it does not
+  show. Never ask with `maybeSingle()`: it replaces that code by `404`.
+- An empty cache is not an empty account: before saying that there is none, ask
+  `accountsKnownProvider`.
+- `WaitingForSync` shows until the first figures are there: only for what is
+  sure to come, or it would wait for ever. `EditedItem` keeps what a form edits
+  while a sync goes on. `ClosesWhenGone` leaves the page of something that no
+  longer exists.
 - Controllers expose where an action stands. `ActionProgress` shows a line at
   the top of the screen when it takes more than a moment, and `ActionFailures`
   tells that it failed, unless a sheet is open and tells it itself: a page
@@ -282,8 +290,11 @@ testWidgets('a budget opens its transactions', (tester) async {
   turns of the event loop.
 - `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
   Auth, from the data of `DemoHousehold`. It can fail (`failures`), be slow
-  (`latency`), or be older than the app (`missing`). It refuses what it does
-  not know, and a test that made it refuse something fails.
+  (`latency`), or be older than the app (`missing`; `sinceTheTesters` is what
+  the server of the testers lacks). It refuses what it does not know, and a
+  test that made it refuse something fails. So does a test that met an
+  `UnexpectedFailure`, even one that no screen it looked at tells, unless it
+  asked for `failures`.
 - **Contract**: `test/contract/` writes what the fake server believes, tables,
   columns and parameters, into `supabase/tests/database/app_contract.test.sql`,
   which runs against the real schema. After a change of `FakeSupabase`:
