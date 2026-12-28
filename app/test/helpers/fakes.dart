@@ -48,10 +48,10 @@ class MockTransactionsRepository extends Mock implements TransactionsRepository;
 /// Forgets when the last sync was, for the pages tested without a cache.
 class FakeLastSync implements LastSyncStore {
   @override
-  Stream<DateTime?> watch() => Stream.value(null);
+  Stream<DateTime?> watch([Synced synced = .everything]) => Stream.value(null);
 
   @override
-  Future<void> write(DateTime at) async {}
+  Future<void> write(DateTime at, [Synced synced = .everything]) async {}
 }
 
 /// The session and the profile of `u1`, which sync without a change.
