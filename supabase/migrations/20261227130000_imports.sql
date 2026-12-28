@@ -11,8 +11,10 @@
 --   labels look alike: the file says nothing of these days.
 --
 -- An import moves the balance by what it brings after the last balance known,
--- and can be undone. When the bank answers again, its transactions take the
--- place of the lines in the same way, which keep their categories.
+-- and can be undone. That balance dates from the last day of the file, not
+-- from the day it was imported: the account is known up to there. When the
+-- bank answers again, its transactions take the place of the lines in the same
+-- way, which keep their categories.
 
 -- ---------------------------------------------------------------------------
 -- Imports
@@ -30,6 +32,9 @@ create table public.account_imports (
   added_count integer not null check (added_count > 0),
   -- The operations booked until that day are in the balance of the account.
   counted_until date not null,
+  -- The time of the balance it gave to the account; null when it left the
+  -- balance alone.
+  balance_at timestamptz,
   -- The balance before the import, for the day it is undone.
   old_balance_cents bigint not null,
   old_expected_balance_cents bigint,
@@ -409,7 +414,8 @@ $$;
 
 -- The day whose operations, and those before, are in the balance of p_account.
 -- A balance that comes from an import keeps the day it was counted from: what
--- a later file brings after it is still missing.
+-- a later file brings after it is still missing. Two files that end the same
+-- day give the same time to the balance: the last one tells.
 create function private.counted_until(p_account public.accounts)
 returns date
 language sql
@@ -419,13 +425,17 @@ set search_path = ''
 as $$
   select coalesce(
     (select i.counted_until from public.account_imports i
-     where i.account_id = p_account.id and i.created_at = p_account.balance_at),
+     where i.account_id = p_account.id and i.balance_at = p_account.balance_at
+     order by i.created_at desc
+     limit 1),
     p_account.balance_at::date,
     current_date
   );
 $$;
 
--- The lines sent by the app, or an error for those no file could give.
+-- The lines sent by the app, or an error for those no file could give: a
+-- bank may tell what it will book in the next days, not later. A date read
+-- wrong would say that the account is known for months to come.
 create function private.check_import_lines(p_lines jsonb)
 returns void
 language plpgsql
@@ -446,7 +456,7 @@ begin
     )
     where l.line is null
       or l.booked_at is null
-      or l.booked_at not between date '1970-01-01' and current_date + 366
+      or l.booked_at not between date '1970-01-01' and current_date + 7
       or coalesce(l.amount_cents, 0) = 0
       or l.raw_label is null
   ) then
@@ -491,8 +501,11 @@ $$;
 -- Every line is sent, for those left out hold their transactions back; the
 -- "choice" of a line is 'new' (add it unless the account has it), 'add' (add
 -- it anyway) or 'skip'. p_balance_cents is the balance after these lines, when
--- the file or the user gives it. Years of operations may take longer than what
--- the API gives a request, unless the function says so.
+-- the file or the user gives it. The balance then dates from the last day of
+-- the file, as contribution_months_at reads the day an account linked to a
+-- bank is known up to in it; never from later than now, nor from earlier than
+-- the balance it replaces. Years of operations may take longer than what the
+-- API gives a request, unless the function says so.
 create function public.import_lines(
   p_import_id uuid,
   p_account_id uuid,
@@ -511,6 +524,7 @@ declare
   counted date;
   first_line date;
   last_line date;
+  balance_time timestamptz;
   added integer;
   moved bigint;
 begin
@@ -547,9 +561,18 @@ begin
 
   select min(l.booked_at), max(l.booked_at) into first_line, last_line
   from jsonb_to_recordset(p_lines) as l (booked_at date);
+  if moved <> 0 or p_balance_cents is not null then
+    -- The middle of the last day, which is that day on every phone; greatest
+    -- leaves out a balance that has no time.
+    balance_time := greatest(
+      target.balance_at,
+      least(moment, (last_line + time '12:00') at time zone 'UTC')
+    );
+  end if;
   insert into public.account_imports (
     id, account_id, imported_by, created_at, first_on, last_on, added_count,
-    counted_until, old_balance_cents, old_expected_balance_cents, old_balance_at
+    counted_until, balance_at, old_balance_cents, old_expected_balance_cents,
+    old_balance_at
   )
   values (
     p_import_id, p_account_id, (select auth.uid()), moment, first_line,
@@ -557,7 +580,8 @@ begin
     -- A balance that is given counts every line of the file.
     case when p_balance_cents is null then counted
       else greatest(counted, last_line) end,
-    target.balance_cents, target.expected_balance_cents, target.balance_at
+    balance_time, target.balance_cents, target.expected_balance_cents,
+    target.balance_at
   );
 
   insert into public.transactions (
@@ -578,13 +602,13 @@ begin
   ) s;
   drop table pg_temp.chosen;
 
-  if moved <> 0 or p_balance_cents is not null then
+  if balance_time is not null then
     update public.accounts
     set balance_cents = coalesce(p_balance_cents, balance_cents + moved),
         expected_balance_cents = case
           when p_balance_cents is null then expected_balance_cents + moved end,
         -- The balance comes from this import: see private.counted_until.
-        balance_at = moment
+        balance_at = balance_time
     where id = p_account_id;
   end if;
 
@@ -628,7 +652,7 @@ begin
     and s.source = 'auto';
   delete from public.transactions t where t.import_id = undone.id;
 
-  if target.balance_at = undone.created_at then
+  if target.balance_at = undone.balance_at then
     update public.accounts
     set balance_cents = undone.old_balance_cents,
         expected_balance_cents = undone.old_expected_balance_cents,

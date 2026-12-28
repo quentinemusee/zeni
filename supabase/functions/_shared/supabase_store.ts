@@ -89,6 +89,8 @@ export class SupabaseSyncStore implements SyncStore {
     );
   }
 
+  // Not what a file brought: the bank was not asked for these days, and
+  // would never be asked for those before the last line of the file.
   async lastBookedAt(accountId: string): Promise<string | null> {
     const row = check(
       await this.db
@@ -96,6 +98,7 @@ export class SupabaseSyncStore implements SyncStore {
         .select("booked_at")
         .eq("account_id", accountId)
         .eq("status", "booked")
+        .is("import_id", null)
         .order("booked_at", { ascending: false })
         .limit(1)
         .maybeSingle(),

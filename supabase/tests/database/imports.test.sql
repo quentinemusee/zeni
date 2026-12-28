@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(77);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice and Bob share "Home"; Carol is nobody to them. Alice has an
@@ -85,6 +85,18 @@ returns bigint
 language sql
 as $$ select balance_cents from public.accounts where id = account::uuid $$;
 
+-- The time of the balance of an account.
+create function pg_temp.balance_at(account text)
+returns timestamptz
+language sql
+as $$ select balance_at from public.accounts where id = account::uuid $$;
+
+-- The middle of a day, some days ago: the time of a balance that a file gave.
+create function pg_temp.noon(days_ago integer)
+returns timestamptz
+language sql
+as $$ select (current_date - days_ago + time '12:00') at time zone 'UTC' $$;
+
 create function pg_temp.labels(account text)
 returns text[]
 language sql
@@ -162,8 +174,19 @@ from (values
   (pg_temp.file(pg_temp.line(1, 1, 0, 'X')), 'invalid line', 'a line has an amount'),
   (pg_temp.file(pg_temp.line(1, null, -100, 'X')), 'invalid line', 'a day'),
   (pg_temp.file(pg_temp.line(1, -400, -100, 'X')), 'invalid line', 'that is not far away'),
+  (pg_temp.file(pg_temp.line(1, -8, -100, 'X')), 'invalid line', 'nor later than next week'),
+  (pg_temp.file(jsonb_build_object('line', 1, 'booked_at', '1969-12-31',
+     'amount_cents', -100, 'raw_label', 'X')), 'invalid line', 'nor before 1970'),
   (pg_temp.file(pg_temp.line(1, 1, -100, null)), 'invalid line', 'and a label')
 ) as x (lines, message, what);
+
+select lives_ok(
+  format($$ select public.preview_import(current_setting('test.hand')::uuid, %L) $$,
+    pg_temp.file(pg_temp.line(1, -7, -100, 'X'),
+      jsonb_build_object('line', 2, 'booked_at', '1970-01-01',
+        'amount_cents', -100, 'raw_label', 'X'))),
+  'a bank may tell what it will book this week'
+);
 
 -- ---------------------------------------------------------------------------
 -- A first file, in an account kept by hand: its balance dates from 10 days ago
@@ -209,6 +232,9 @@ select is(
 
 select is(pg_temp.balance(current_setting('test.hand')), 102500::bigint,
   'the balance moves by what came after it was known');
+
+select is(pg_temp.balance_at(current_setting('test.hand')), pg_temp.noon(5),
+  'and dates from the last day of the file, not from today');
 
 select is(
   (select (first_on, last_on, added_count, counted_until, imported_by)::text
@@ -403,6 +429,70 @@ select throws_ok(
   'but not those of an account of mine'
 );
 
+select is(
+  public.import_lines('10000000-0000-0000-0000-000000000009',
+    current_setting('test.joint')::uuid,
+    pg_temp.file(pg_temp.line(1, 25, -600, 'CB FLORIST'))),
+  1,
+  'a member imports into the joint account'
+);
+
+-- Alice shows her account to the space: seeing it is not writing to it.
+create function pg_temp.show_hand(level text)
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims',
+    '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
+  perform public.set_account_visibility(current_setting('test.hand')::uuid,
+    '50000000-0000-0000-0000-000000000001', level::public.account_visibility);
+  perform set_config('request.jwt.claims',
+    '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
+end;
+$$;
+
+-- What Bob may not do to an account that is not his.
+create function pg_temp.refused(account text, import text, level text)
+returns setof text
+language sql
+as $$
+  select throws_ok(x.call, '42501', 'account not found', level || ': ' || x.what)
+  from (values
+    (format($f$ select public.preview_import(%L,
+       pg_temp.file(pg_temp.line(1, 1, -100, 'X'))) $f$, account),
+     'nobody looks for operations in it'),
+    (format($f$ select public.import_lines(gen_random_uuid(), %L,
+       pg_temp.file(pg_temp.line(1, 1, -100, 'X'))) $f$, account),
+     'nor imports into it'),
+    (format($f$ select public.undo_import(%L) $f$, import),
+     'nor undoes its imports')
+  ) as x (call, what)
+  union all
+  select is_empty(
+    format($f$ select 1 from public.account_imports where account_id = %L $f$, account),
+    level || ': nor sees them');
+$$;
+
+select pg_temp.show_hand('balance');
+select is(
+  (select balance_cents from public.accounts
+   where id = current_setting('test.hand')::uuid),
+  1::bigint,
+  'with the balance level, Bob sees the balance of the account'
+);
+select pg_temp.refused(current_setting('test.hand'),
+  '10000000-0000-0000-0000-000000000004', 'balance level');
+
+select pg_temp.show_hand('full');
+select isnt_empty(
+  $$ select 1 from public.transactions
+     where account_id = current_setting('test.hand')::uuid $$,
+  'with the full level, Bob sees its operations'
+);
+select pg_temp.refused(current_setting('test.hand'),
+  '10000000-0000-0000-0000-000000000004', 'full level');
+
 -- ---------------------------------------------------------------------------
 -- An account linked to a bank
 -- ---------------------------------------------------------------------------
@@ -499,6 +589,88 @@ select is(
   pg_temp.labels(current_setting('test.linked')),
   array['CB GARAGE', 'CARTE 1234 HAIRCUT PARIS', 'VIREMENT', 'CB TAXI'],
   'undoing leaves what the bank knows'
+);
+
+select is(pg_temp.balance_at(current_setting('test.linked')),
+  now() - interval '10 days',
+  'and gives back the balance of the bank, with its date');
+
+-- ---------------------------------------------------------------------------
+-- The day a balance dates from: an account linked to a bank is known up to it
+-- ---------------------------------------------------------------------------
+
+select public.import_lines('10000000-0000-0000-0000-000000000010',
+  current_setting('test.linked')::uuid,
+  pg_temp.file(pg_temp.line(1, 6, -100, 'CB PEN'), pg_temp.line(2, 4, -200, 'CB INK')));
+select is(pg_temp.balance_at(current_setting('test.linked')), pg_temp.noon(4),
+  'a file tells nothing of the days after its last line');
+
+-- A second file that ends before the first one.
+select public.import_lines('10000000-0000-0000-0000-000000000011',
+  current_setting('test.linked')::uuid,
+  pg_temp.file(pg_temp.line(1, 5, -10, 'CB STAMP')));
+select is(
+  (select (balance_cents, balance_at)::text from public.accounts
+   where id = current_setting('test.linked')::uuid),
+  (49690, pg_temp.noon(4))::text,
+  'an older file moves the balance and leaves its date'
+);
+select public.undo_import('10000000-0000-0000-0000-000000000011');
+select is(
+  (public.preview_import(current_setting('test.linked')::uuid,
+     pg_temp.file(pg_temp.line(1, 1, -100, 'X')))::jsonb - 'known'),
+  jsonb_build_object('balance_cents', 49700, 'counted_until', current_date - 10),
+  'undone, the balance of the first file is back, counted from the same day'
+);
+
+-- The bank answered yesterday: it knows more than a file that stops earlier.
+reset role;
+update public.accounts set balance_at = now() - interval '1 day'
+where id = current_setting('test.linked')::uuid;
+set local role authenticated;
+select public.import_lines('10000000-0000-0000-0000-000000000012',
+  current_setting('test.linked')::uuid,
+  pg_temp.file(pg_temp.line(1, 3, -300, 'CB GLUE')), 12345);
+select is(
+  (select (balance_cents, balance_at)::text from public.accounts
+   where id = current_setting('test.linked')::uuid),
+  (12345, now() - interval '1 day')::text,
+  'a balance never dates from earlier than the one it replaces'
+);
+select public.undo_import('10000000-0000-0000-0000-000000000012');
+select is(pg_temp.balance(current_setting('test.linked')), 49700::bigint,
+  'and is undone all the same');
+
+select public.import_lines('10000000-0000-0000-0000-000000000013',
+  current_setting('test.linked')::uuid,
+  pg_temp.file(pg_temp.line(1, -3, -50, 'CB SOON')));
+select ok(
+  pg_temp.balance_at(current_setting('test.linked'))
+    between now() and clock_timestamp(),
+  'nor from later than now, when the file tells the days to come'
+);
+select public.undo_import('10000000-0000-0000-0000-000000000013');
+select is(pg_temp.balance_at(current_setting('test.linked')),
+  now() - interval '1 day',
+  'undoing gives back the date of the balance');
+
+-- ---------------------------------------------------------------------------
+-- Bob leaves the space
+-- ---------------------------------------------------------------------------
+
+select set_config('request.jwt.claims',
+  '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
+select isnt_empty(
+  $$ select 1 from public.account_imports
+     where id = '10000000-0000-0000-0000-000000000009' $$,
+  'a member sees the import they made'
+);
+select public.leave_space('50000000-0000-0000-0000-000000000001');
+select pg_temp.refused(current_setting('test.joint'),
+  '10000000-0000-0000-0000-000000000009', 'gone');
+select is_empty(
+  $$ select 1 from public.account_imports $$,
+  'who left a space sees none of its imports'
 );
 
 select * from finish();
