@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/documents.dart';
@@ -98,9 +99,14 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   /// What the file says, once it is read.
   Statement? _statement;
 
-  /// Made once for a [_statement]: the server never brings the same import in
-  /// twice, even when the app missed its answer.
+  /// Made for each comparison with the account, and sent once: after an
+  /// attempt that failed, the server may hold an import of this id, and would
+  /// answer with it whatever the user changed since.
   String _importId = '';
+
+  /// Whether the server may hold an import whose answer never came: the
+  /// account is read again as soon as the server answers.
+  bool _maybeDone = false;
 
   @override
   void initState() {
@@ -186,6 +192,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         .preview(widget.accountId, statement.lines);
     // Another file, or another account of this one, may be there since.
     if (!mounted || _statement != statement) return;
+    if (answer.isOk && _maybeDone) {
+      _maybeDone = false;
+      unawaited(ref.read(appSyncProvider.notifier).refresh());
+    }
     _show(switch (answer) {
       Ok(value: final preview) => _Ready(
         ImportDraft(statement: statement, preview: preview),
@@ -296,7 +306,16 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     final controller = ref.read(importsControllerProvider.notifier);
     final id = _importId;
     final count = await controller.importLines(id, widget.accountId, draft);
-    if (count == null) return;
+    if (count == null) {
+      // The server may have done it all the same, and only its answer got
+      // lost: it tells again what the account has before anything is sent
+      // again.
+      if (mounted && _statement == draft.statement) {
+        _maybeDone = true;
+        await _follow(draft.statement);
+      }
+      return;
+    }
     if (count == 0) {
       showMessageOn(messenger, l10n.importNothingNew);
     } else {

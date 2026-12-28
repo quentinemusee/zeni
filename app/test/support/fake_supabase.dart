@@ -158,6 +158,7 @@ class FakeSupabase {
   final Map<
     Object?,
     ({
+      String? setBalanceAt,
       String countedUntil,
       Set<Object?> transactions,
       Object? balance,

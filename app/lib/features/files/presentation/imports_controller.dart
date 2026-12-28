@@ -23,8 +23,9 @@ class ImportsController extends _$ImportsController {
   ) => ref.read(importsRepositoryProvider).preview(accountId, lines);
 
   /// Adds what [draft] keeps to [accountId], and tells how many operations it
-  /// made; `null` when it failed. To try again, give the same [importId]: the
-  /// answer may be the only thing that got lost.
+  /// made; `null` when it failed. The answer may be the only thing that got
+  /// lost: before trying again, compare with the account once more, and give
+  /// another [importId], as the server answers the same to the same one.
   Future<int?> importLines(
     String importId,
     String accountId,

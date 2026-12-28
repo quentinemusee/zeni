@@ -5,6 +5,7 @@ import 'package:zeni/core/platform/pushes.dart';
 
 import '../support/bank_files.dart';
 import '../support/demo_household.dart';
+import '../support/fake_postgrest.dart';
 import '../support/fake_supabase.dart';
 import '../support/tolerant_goldens.dart';
 import '../support/zeni_tester.dart';
@@ -28,6 +29,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     DateTime? today,
+    FakeSupabase? server,
   }) => testWidgets(description, (tester) async {
     // Tests draw shadows as black boxes, unless told otherwise.
     debugDisableShadows = false;
@@ -35,7 +37,7 @@ void main() {
       await body(
         await ZeniTester.start(
           tester,
-          server: today == null ? null : FakeSupabase(today: today),
+          server: server ?? (today == null ? null : FakeSupabase(today: today)),
           signedIn: signedIn,
           phone: phone,
           locale: locale,
@@ -288,6 +290,17 @@ void main() {
     await zeni.tap('Importer un fichier');
     await zeni.screenshot('import_useless');
   });
+
+  screens(
+    'a file without a server',
+    server: FakeSupabase()
+      ..failures['account_imports'] = const FakePostgrestError('XX000', 'down'),
+    (zeni) async {
+      zeni.documents.open('releve.csv', bankFiles['BoursoBank']!);
+      await zeni.settle();
+      await zeni.screenshot('import_not_ready');
+    },
+  );
 
   screens('import into a linked account', (zeni) async {
     final known = zeni.server.data.transactions.where(

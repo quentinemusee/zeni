@@ -1617,6 +1617,8 @@
   "@importSkipNotBooked": {"description": "Why a line of the file is left out"},
   "importSkipShifted": "One cell too many: it would be misread",
   "@importSkipShifted": {"description": "Why a line of the file is left out"},
+  "importSkipFarDay": "A date too far ahead, or too long ago",
+  "@importSkipFarDay": {"description": "Why a line of the file is left out: its date is more than a few days ahead, or before 1970"},
   "importDone": "{count, plural, =1{1 transaction added} other{{count} transactions added}}",
   "@importDone": {"description": "Message once a file is imported", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "importUndone": "Import undone",
@@ -1675,6 +1677,8 @@
   "@importNotYet": {"description": "Title when another app opens a file with Zeni while the server cannot import it yet."},
   "importNotYetHelp": "Zeni's server is not up to date yet. Keep the file and try again in a few days.",
   "@importNotYetHelp": {"description": "Below importNotYet: what to do."},
+  "importNotReady": "Zeni could not prepare the import",
+  "@importNotReady": {"description": "Title when a file is opened but the sync failed, so that Zeni does not know whether the server can import it. The reason and a Retry button follow."},
   "transactionsToSortCount": "To sort ({count})",
   "@transactionsToSortCount": {"description": "Filter showing the uncategorized transactions, and how many they are.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}}
 }

@@ -94,22 +94,31 @@ class _WhichAccountPageState extends ConsumerState<WhichAccountPage> {
     final l10n = context.l10n;
     final match = ref.watch(fileMatchProvider(file)).value;
     final canImport = ref.watch(lastImportsProvider).value != null;
-    // The first one tells what the server can do.
-    final hasSynced = ref.watch(
-      appSyncProvider.select(
-        (sync) => sync.lastSuccess != null || sync.failure != null,
-      ),
-    );
-    if (!canImport && hasSynced) {
-      return _scrolled([
-        EmptyState(
-          icon: Icons.update,
-          title: l10n.importNotYet,
-          text: l10n.importNotYetHelp,
-        ),
-      ]);
+    if (!canImport) {
+      // Only a sync that worked tells what the server can do: the cache is
+      // also empty after an update of the app.
+      return switch (ref.watch(appSyncProvider)) {
+        SyncStatus(running: false, :final failure?) => _scrolled([
+          EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: l10n.importNotReady,
+            text: l10n.failureMessage(failure),
+            action: l10n.retry,
+            onAction: () =>
+                unawaited(ref.read(appSyncProvider.notifier).refresh()),
+          ),
+        ]),
+        SyncStatus(failure: null, lastSuccess: _?) => _scrolled([
+          EmptyState(
+            icon: Icons.update,
+            title: l10n.importNotYet,
+            text: l10n.importNotYetHelp,
+          ),
+        ]),
+        _ => const ReadingFile(),
+      };
     }
-    if (match == null || !canImport) return const ReadingFile();
+    if (match == null) return const ReadingFile();
     if (match.problem case final problem?) return _useless(problem);
     final theme = Theme.of(context);
     return _scrolled([

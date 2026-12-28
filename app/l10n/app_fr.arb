@@ -795,6 +795,7 @@
   "importSkipCurrency": "Autre devise",
   "importSkipNotBooked": "Pas encore comptabilisée, ou annulée",
   "importSkipShifted": "Une case de trop : elle serait mal lue",
+  "importSkipFarDay": "Une date trop lointaine, à venir ou passée",
   "importDone": "{count, plural, =1{1 opération ajoutée} other{{count} opérations ajoutées}}",
   "importUndone": "Import annulé",
   "importRemove": "Retirer le fichier importé le {date}",
@@ -824,5 +825,6 @@
   "importNewAccountHint": "Si Zeni ne le connaît pas encore",
   "importNotYet": "L'import de fichiers arrive bientôt",
   "importNotYetHelp": "Le serveur de Zeni n'est pas encore à jour. Gardez le fichier et réessayez dans quelques jours.",
+  "importNotReady": "Zeni n'a pas pu préparer l'import",
   "transactionsToSortCount": "À trier ({count})"
 }

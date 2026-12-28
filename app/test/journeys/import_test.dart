@@ -156,9 +156,12 @@ void main() {
     await zeni.see(RegExp('^No connection'));
     expect(booked(zeni.server, DemoHousehold.pea), hasLength(4));
     zeni.server.lostAnswers.clear();
-    await zeni.tap('Add 4 transactions');
-    await zeni.see('4 transactions added');
-    expect(booked(zeni.server, DemoHousehold.pea), hasLength(4));
+    // The page asked again what the account has: there is nothing left to
+    // send, and the account shows what came.
+    await zeni.see('Nothing new');
+    zeni.dontSee(RegExp('^Add'));
+    await zeni.back();
+    await zeni.see('Carrefour Lyon');
 
     // The same file again brings nothing.
     await import(zeni, 'PEA');
@@ -170,6 +173,76 @@ void main() {
     // Unless the user knows better.
     await zeni.tap('Carrefour Lyon');
     await zeni.see('Add 1 transaction');
+  });
+
+  testWidgets('what changes after a lost answer is not lost', (tester) async {
+    final server = FakeSupabase();
+    account(server, DemoHousehold.pea)['balance_at'] =
+        '2026-12-04T09:00:00+00:00';
+    final zeni = await ZeniTester.start(tester, server: server);
+    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
+    await import(zeni, 'PEA');
+    await zeni.see('€2,345.67');
+    server.lostAnswers.add('import_lines');
+    await zeni.tap('Add 4 transactions');
+    await zeni.see(RegExp('^No connection'));
+    server.lostAnswers.clear();
+    expect(booked(server, DemoHousehold.pea), hasLength(4));
+    expect(account(server, DemoHousehold.pea)['balance_cents'], 234567);
+    // Nothing is left that would send the same import with other choices,
+    // and be told that the four came in.
+    await zeni.see('Nothing new');
+    zeni.dontSee(RegExp('^Add'));
+
+    // What the user decides now is another import.
+    await zeni.tap('Carrefour Lyon');
+    await zeni.tap('Balance after the import');
+    await zeni.tap('Another amount');
+    await zeni.type('Amount', '-12.50');
+    await zeni.tap('Apply');
+    await zeni.tap('Add 1 transaction');
+    await zeni.see('1 transaction added');
+    expect(booked(server, DemoHousehold.pea), hasLength(5));
+    expect(account(server, DemoHousehold.pea)['balance_cents'], -1250);
+  });
+
+  testWidgets('an import that never left is sent again', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
+    await import(zeni, 'PEA');
+    // The phone has not noticed yet that the network is gone.
+    zeni.server.offline = true;
+    await zeni.tap('Add 4 transactions');
+    await zeni.see(RegExp('^No connection'));
+    await zeni.see('Zeni could not compare it with your account');
+    zeni.dontSee(RegExp('^Add'));
+    expect(booked(zeni.server, DemoHousehold.pea), isEmpty);
+    zeni.server.offline = false;
+    await zeni.tap('Retry');
+    await zeni.tap('Add 4 transactions');
+    await zeni.see('4 transactions added');
+    expect(booked(zeni.server, DemoHousehold.pea), hasLength(4));
+  });
+
+  testWidgets('the account shows what came in without an answer', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester);
+    zeni.documents.put('export.csv', bankFiles['BoursoBank']!);
+    await import(zeni, 'PEA');
+    // The import is done, then the network is gone for good.
+    zeni.server.lostAnswers.add('import_lines');
+    zeni.server.failures['preview_import'] = const FakePostgrestError.invalid(
+      'not today',
+    );
+    await zeni.tap('Add 4 transactions');
+    await zeni.see('Zeni could not compare it with your account');
+    zeni.server.lostAnswers.clear();
+    zeni.server.failures.clear();
+    await zeni.tap('Retry');
+    await zeni.see('Nothing new');
+    await zeni.back();
+    await zeni.see('Carrefour Lyon');
   });
 
   testWidgets('another file comes in after a lost answer', (tester) async {

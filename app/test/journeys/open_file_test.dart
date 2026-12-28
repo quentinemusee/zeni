@@ -231,6 +231,32 @@ void main() {
     zeni.dontSee('Import a file');
   });
 
+  testWidgets('a server that does not tell whether it knows imports', (
+    tester,
+  ) async {
+    // After an update of the app, the cache is empty: only the server knows.
+    final server = FakeSupabase();
+    server.failures['account_imports'] = const FakePostgrestError(
+      'XX000',
+      'down',
+    );
+    final zeni = await ZeniTester.start(tester, server: server);
+    await open(zeni, 'n26.csv', bankFiles['N26']!);
+    await zeni.see('Zeni could not prepare the import');
+    await zeni.see('Something went wrong. Please try again.');
+    zeni
+      ..dontSee('Importing files is coming soon')
+      ..dontSee('Which account is it for?');
+
+    // Still down, then back.
+    await zeni.tap('Retry');
+    await zeni.see('Zeni could not prepare the import');
+    server.failures.clear();
+    await zeni.tap('Retry');
+    await zeni.see('Which account is it for?');
+    expect(proposed(tester).first, 'PEA');
+  });
+
   testWidgets('an account starts from a file', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.openTab('Accounts');

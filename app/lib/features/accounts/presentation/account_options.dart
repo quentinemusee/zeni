@@ -48,13 +48,14 @@ Future<void> addAccount(BuildContext context) async {
   if (form != null && context.mounted) await openForm(context, form);
 }
 
-/// Shows what can be done with [account].
+/// Shows what can be done with [account]. Without a connection too: its
+/// operations still go into a file, and what changes something refuses by
+/// itself.
 Future<void> showAccountOptions(
   BuildContext context,
   WidgetRef ref,
   Account account,
 ) async {
-  if (ReadOnly.refuses(context)) return;
   final action = await showSheet<PageAction>(
     context,
     builder: (_) => _AccountOptions(account: account),
@@ -119,6 +120,10 @@ class _AccountOptions extends ConsumerWidget {
             .where((connection) => connection.id == account.connectionId)
             .firstOrNull;
     void run(PageAction action) => Navigator.of(context).pop(action);
+    // For the options that ask nothing which would refuse for them.
+    void change(PageAction action) => run((context, ref) async {
+      if (!ReadOnly.refuses(context)) await action(context, ref);
+    });
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 16),
@@ -140,7 +145,7 @@ class _AccountOptions extends ConsumerWidget {
           ),
         ImportTiles(account: account, run: run),
         ExportAccountTile(accountId: account.id, run: run),
-        AccountSharingTiles(account: account, run: run),
+        AccountSharingTiles(account: account, run: change),
         if (account.isManual)
           ListTile(
             leading: const Icon(Icons.delete_outline),

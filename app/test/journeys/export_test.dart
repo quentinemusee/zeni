@@ -195,6 +195,47 @@ void main() {
     expect(zeni.documents.saved, hasLength(1));
   });
 
+  testWidgets('the transactions of an account too', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.loseNetwork();
+    await zeni.openTab('Accounts');
+    await zeni.tap('Compte courant');
+    await zeni.tapIcon('Account options');
+    await zeni.tap(RegExp(r'^Export these \d+ transactions$'));
+    await zeni.see(RegExp('^Saved'));
+    expect(
+      zeni.documents.saved.keys.single,
+      'zeni-transactions-2026-12-16.csv',
+    );
+    expect(
+      rowsOf(zeni, 'transactions.csv').map((row) => row[1]),
+      everyElement('Compte courant'),
+    );
+  });
+
+  testWidgets('an account is not changed without the network', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.loseNetwork();
+    await zeni.openTab('Accounts');
+    await zeni.tap('PEA');
+    for (final option in [
+      'Change type',
+      'Edit',
+      'Import a file',
+      'Shown in Maison',
+      'Move to a space',
+      'Delete',
+    ]) {
+      await zeni.tapIcon('Account options');
+      await zeni.tap(option);
+      await zeni.see(RegExp('^You can look at everything'));
+      // Nothing was asked that would not be done.
+      expect(find.byType(Dialog), findsOne, reason: option);
+      await zeni.tap('Close');
+      expect(find.byType(Dialog), findsNothing, reason: option);
+    }
+  });
+
   testWidgets('says when a file was not saved', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.tapIcon('Profile and settings');

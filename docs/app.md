@@ -149,7 +149,11 @@ what Zeni knows in CSV files.
   not offered. What the bank takes counts when the balances prove that it is
   paid on top of the amount.
 - **Archives**: some banks give a ZIP file with the CSV file inside.
-  `Documents.kt` reads the first one it holds, and Dart never knows.
+  `Documents.kt` reads the first one it holds, and Dart never knows. What
+  comes before it is inflated to reach it: past 20 MB or a thousand files, the
+  archive is too big. The export of everything is such an archive, and
+  `Documents.save` keeps the order of its files so that the operations come
+  first.
 - **Damaged files**: any app may send anything, up to 5 MB. `readCells` cuts
   what is far longer than a statement, and no regular expression may go back
   over a long text: it would freeze the page for minutes.
@@ -165,10 +169,20 @@ what Zeni knows in CSV files.
   the server, in the cache, and decides nothing. The import opens above the
   question, so that Back asks again.
 - **Lost answers**: the page chooses the id of the import, a new one for each
-  file. Asking twice for the same one adds nothing.
+  comparison with the account. Asking twice for the same one adds nothing, and
+  answers the same whatever the lines say: after an attempt that failed, the
+  page compares again before anything else is sent. What the server took then
+  shows as already known.
 - **Balance**: `ImportDraft` shows the one the account will have. The server
   moves it only by what is later than `counted_until`, the last day that the
-  balance already counts.
+  balance already counts. That balance dates from the last day of the file
+  (`balance_at`), never from the day of the import: the contributions read
+  there the day an account linked to a bank is known up to. A line later than
+  a week from now is refused, here and in the app.
+- **The bank after a file**: a sync starts some days before the last
+  transaction that the bank itself gave (`lastBookedAt`), whatever a file
+  brought since: what the file did not have is fetched, and the bank takes
+  over its lines.
 - **Undo**: only the last import of an account, whose balance comes back
   unless something else changed it since. Once the bank gives an imported
   transaction, it is no longer part of the import.

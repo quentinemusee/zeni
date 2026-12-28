@@ -6,6 +6,8 @@ import 'package:zeni/core/platform/pushes.dart';
 import '../support/bank_files.dart';
 import '../support/contrast.dart';
 import '../support/demo_household.dart';
+import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/reach.dart';
 import '../support/zeni_tester.dart';
 
@@ -424,11 +426,26 @@ void main() {
     await check('saved');
   }
 
+  /// A file comes in while the server does not tell what it knows of imports.
+  Future<void> visitFileUnprepared(ZeniTester zeni, Check check) async {
+    zeni.documents.open('export.csv', bankFiles['BoursoBank']!);
+    await zeni.settle();
+    await zeni.see('Zeni could not prepare the import');
+    await check('import not prepared');
+  }
+
+  // The servers that are not the usual one.
+  final servers = {
+    'page of a file without a server': () => FakeSupabase()
+      ..failures['account_imports'] = const FakePostgrestError('XX000', 'down'),
+  };
+
   final visits = {
     'screen': visitScreens,
     'form': visitForms,
     'page of the contributions': visitContributions,
     'page of the files': visitFiles,
+    'page of a file without a server': visitFileUnprepared,
     'page of a month that is over': visitMonthOver,
     'offline page': visitOffline,
     'locked page': visitLock,
@@ -442,7 +459,11 @@ void main() {
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
-        final zeni = await ZeniTester.start(tester, brightness: brightness);
+        final zeni = await ZeniTester.start(
+          tester,
+          server: servers[kind]?.call(),
+          brightness: brightness,
+        );
         final problems = <String>[];
         await visit(zeni, (screen) async {
           for (final guideline in [
@@ -469,6 +490,7 @@ void main() {
     ) async {
       final zeni = await ZeniTester.start(
         tester,
+        server: servers[kind]?.call(),
         phone: Phone.small,
         textScale: 2,
         // Three buttons take more room than a gesture does.

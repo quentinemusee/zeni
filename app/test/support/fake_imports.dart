@@ -42,20 +42,28 @@ extension _FakeImports on FakeSupabase {
     return account;
   }
 
-  static List<Row> _lines(Row p) {
+  /// The lines sent by the app, or an error for those no file could give: a
+  /// bank may tell what it will book in the next days, not later.
+  List<Row> _lines(Row p) {
     final lines = (p['p_lines']! as List).cast<Row>();
     if (lines.isEmpty || lines.length > 10000) {
       throw const FakePostgrestError.invalid('between 1 and 10,000 lines');
     }
+    final today = data.today;
+    final last = DemoHousehold.day(
+      DateTime(today.year, today.month, today.day + 7),
+    );
     for (final line in lines) {
       if (line
           case {
             'line': int(),
-            'booked_at': String(),
+            'booked_at': final String day,
             'amount_cents': final int cents,
             'raw_label': String(),
           }
-          when cents != 0) {
+          when cents != 0 &&
+              day.compareTo('1970-01-01') >= 0 &&
+              day.compareTo(last) <= 0) {
         continue;
       }
       throw const FakePostgrestError.invalid('invalid line');
@@ -66,9 +74,10 @@ extension _FakeImports on FakeSupabase {
   /// The balance that comes from an import keeps the day it was counted from.
   String _countedUntil(Row account) {
     for (final done in data.imports) {
+      final details = _importDetails[done['id']]!;
       if (done['account_id'] == account['id'] &&
-          done['created_at'] == account['balance_at']) {
-        return _importDetails[done['id']]!.countedUntil;
+          details.setBalanceAt == account['balance_at']) {
+        return details.countedUntil;
       }
     }
     return '${account['balance_at']}'.split('T').first;
@@ -155,7 +164,23 @@ extension _FakeImports on FakeSupabase {
       'created_at': moment,
       'added_count': chosen.length,
     });
+    // The middle of the last day of the file, never later than now nor earlier
+    // than what the account knows already.
+    final lastLine = ([
+      for (final line in lines) '${line['booked_at']}',
+    ]..sort()).last;
+    final present = '${account['balance_at']}';
+    final noon = '${lastLine}T12:00:00+00:00';
+    final sooner = DateTime.parse(noon).isBefore(DateTime.parse(moment))
+        ? noon
+        : moment;
+    final balanceTime = moved == 0 && given == null
+        ? null
+        : DateTime.parse(present).isBefore(DateTime.parse(sooner))
+        ? sooner
+        : present;
     _importDetails[id] = (
+      setBalanceAt: balanceTime,
       countedUntil: given == null ? counted : days.last,
       transactions: {
         for (final line in chosen) _addImported('$id', account, line)['id'],
@@ -164,7 +189,7 @@ extension _FakeImports on FakeSupabase {
       expected: account['expected_balance_cents'],
       balanceAt: account['balance_at'],
     );
-    if (moved != 0 || given != null) {
+    if (balanceTime != null) {
       final expected = account['expected_balance_cents'] as int?;
       final balance = account['balance_cents']! as int;
       account
@@ -172,7 +197,7 @@ extension _FakeImports on FakeSupabase {
         ..['expected_balance_cents'] = given != null || expected == null
             ? null
             : expected + moved
-        ..['balance_at'] = moment;
+        ..['balance_at'] = balanceTime;
     }
     return chosen.length;
   }
@@ -222,7 +247,7 @@ extension _FakeImports on FakeSupabase {
     data.splits.removeWhere(
       (row) => details.transactions.contains(row['transaction_id']),
     );
-    if (account['balance_at'] == done['created_at']) {
+    if (account['balance_at'] == details.setBalanceAt) {
       account
         ..['balance_cents'] = details.balance
         ..['expected_balance_cents'] = details.expected
