@@ -82,6 +82,23 @@ final class ReadStatement {
     caseSensitive: false,
   );
 
+  /// The first day that the server takes, as a [calendarDay].
+  static const _firstDay = 19700101;
+
+  /// How many days ahead an operation may be: the server takes a week, by its
+  /// own clock, which may be a day behind the one of the phone.
+  static const _daysAhead = 6;
+
+  /// The last day that the server takes, as a [calendarDay].
+  int get _lastDay {
+    final DateTime(:year, :month, :day) = DateTime(
+      today.year,
+      today.month,
+      today.day + _daysAhead,
+    );
+    return (year * 100 + month) * 100 + day;
+  }
+
   /// Enough of a file to tell what separates its cells.
   static const _sample = 50000;
 
@@ -138,6 +155,8 @@ final class ReadStatement {
     final lines = <StatementLine>[];
     final skipped = <SkippedRow>[];
     final unnamed = <int>[];
+    // The rows that cannot be operations: they may tell the balance.
+    final others = <int>{};
     final dates = <int, DateTime>{};
     var isLine = false;
     for (var row = table.start; row < table.rows.length; row++) {
@@ -162,6 +181,9 @@ final class ReadStatement {
       }
       if (reason != null) skipped.add((text: _textOf(cells), reason: reason));
       if (reason == SkipReason.noLabel) unnamed.add(row);
+      if (reason == SkipReason.noDay || reason == SkipReason.balance) {
+        others.add(row);
+      }
     }
     return Statement(
       table: table,
@@ -175,7 +197,14 @@ final class ReadStatement {
           : _runningBalance(table, layout, lines) ??
                 (layout.part == null &&
                         (shown == null || table.accounts.isNotEmpty)
-                    ? _writtenBalance(table, layout, lines, unnamed, shown)
+                    ? _writtenBalance(
+                        table,
+                        layout,
+                        lines,
+                        others,
+                        unnamed,
+                        shown,
+                      )
                     : null),
     );
   }
@@ -278,6 +307,10 @@ final class ReadStatement {
     if (_balanceLabel.hasMatch(foldText(label))) {
       return (line: null, reason: SkipReason.balance);
     }
+    // The server refuses the whole file for one such day.
+    if (day < _firstDay || day > _lastDay) {
+      return (line: null, reason: SkipReason.farDay);
+    }
     return (
       line: StatementLine(
         number: row,
@@ -342,7 +375,7 @@ final class ReadStatement {
       decimals: currency.decimalDigits,
     );
     // Either the balance moves with each operation, or it is the one of the
-    // day of the file.
+    // day of the file. A line without a balance proves nothing.
     bool isAfter(int line, int previous) {
       final (level, before) = (levelOf(line), levelOf(previous));
       return level == null ||
@@ -352,21 +385,39 @@ final class ReadStatement {
     }
 
     final end = lines.length - 1;
-    final byDay = lines.first.bookedAt.compareTo(lines.last.bookedAt);
-    final isNewestFirst = byDay > 0 || byDay == 0 && isAfter(0, min(1, end));
-    final (newest, step) = isNewestFirst ? (0, 1) : (end, -1);
-    if (end > 0 && !isAfter(newest, newest + step)) return null;
-    var after = 0;
-    for (var line = newest; line >= 0 && line <= end; line += step) {
-      if (levelOf(line) case final level?) {
-        return (
-          amount: Money(level + after, currency),
-          date: _lastDayOf(lines),
-        );
+    // The balance when the [newest] line is at one end, and the others come
+    // [step] by step.
+    StatedBalance? from(int newest, int step) {
+      var after = 0;
+      for (var line = newest; line >= 0 && line <= end; line += step) {
+        if (levelOf(line) case final level?) {
+          return (
+            amount: Money(level + after, currency),
+            date: _lastDayOf(lines),
+          );
+        }
+        after += lines[line].amount.cents;
       }
-      after += lines[line].amount.cents;
+      return null;
     }
-    return null;
+
+    final byDay = lines.first.bookedAt.compareTo(lines.last.bookedAt);
+    if (byDay != 0) {
+      final (newest, step) = byDay > 0 ? (0, 1) : (end, -1);
+      return isAfter(newest, newest + step) ? from(newest, step) : null;
+    }
+    // The days do not tell which line is the last: the balances do, when
+    // every line follows the one before it in one order only, or when both
+    // orders end with the same balance.
+    final found = {
+      for (final (newest, step) in [(0, 1), (end, -1)])
+        if ([
+          for (var line = newest; line != end - newest; line += step)
+            isAfter(line, line + step),
+        ].every((follows) => follows))
+          from(newest, step),
+    };
+    return found.length == 1 ? found.single : null;
   }
 
   static final _balanceWord = RegExp('solde|balance');
@@ -381,15 +432,18 @@ final class ReadStatement {
 
   /// The balance written above or below the operations, `Solde au 12/03/2026
   /// 1 234,56 €`, or in a row that sums the file up; for one [account] when
-  /// the file gives several one after the other.
+  /// the file gives several one after the other. Only the rows above the
+  /// operations, the [others] that cannot be one and the last of the file when
+  /// it is the only one [unnamed] may tell it: an operation left out, or what
+  /// goes on below one, may hold the word and an amount.
   StatedBalance? _writtenBalance(
     StatementTable table,
     StatementLayout layout,
     List<StatementLine> lines,
+    Set<int> others,
     List<int> unnamed,
     String? account,
   ) {
-    final read = {for (final line in lines) line.number};
     final last = _lastDayOf(lines);
     // The day of the file, `Date;12/03/2026`, or the end of its period.
     final titled = [
@@ -401,7 +455,10 @@ final class ReadStatement {
         unnamed.length == 1 && unnamed.single == table.rows.length - 1;
     StatedBalance? found;
     for (final (index, row) in table.rows.indexed) {
-      if (read.contains(index)) continue;
+      final isClosing = closing && index == unnamed.single;
+      if (index >= table.start && !others.contains(index) && !isClosing) {
+        continue;
+      }
       if (account != null && _accountAt(index, table, layout) != account) {
         continue;
       }
@@ -410,7 +467,7 @@ final class ReadStatement {
       final tells =
           _balanceWord.hasMatch(folded) && !_otherBalance.hasMatch(folded) ||
           index < table.start && _sumsUp(row) ||
-          closing && index == unnamed.single;
+          isClosing;
       if (!tells) continue;
       final amounts = _amountInText.allMatches(
         text.replaceAll(_dayInText, '·'),

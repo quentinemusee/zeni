@@ -75,6 +75,9 @@ enum SkipReason {
   /// It has more cells than the file has columns: nobody knows which is one
   /// too many.
   shifted,
+
+  /// Its day is further ahead, or longer ago, than what the server takes.
+  farDay,
 }
 
 /// A row of the file that brings no operation.

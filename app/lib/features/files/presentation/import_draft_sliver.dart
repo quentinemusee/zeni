@@ -161,6 +161,7 @@ class _ImportDraftSliverState extends State<ImportDraftSliver> {
         SkipReason.otherCurrency => l10n.importSkipCurrency,
         SkipReason.notBooked => l10n.importSkipNotBooked,
         SkipReason.shifted => l10n.importSkipShifted,
+        SkipReason.farDay => l10n.importSkipFarDay,
       };
 }
 

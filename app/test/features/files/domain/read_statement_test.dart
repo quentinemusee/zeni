@@ -329,13 +329,11 @@ void main() {
     });
 
     test('is neither the number of an account nor a word that repeats', () {
+      const same = 'NL12 BUNQ 0123 4567 89;Paiement par carte bancaire';
       final statement = read(
-        '14/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
-        'CARREFOUR;-45,67\n'
-        '13/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
-        'BOULANGERIE DES PENTES;-12,50\n'
-        '12/12/2026;NL12 BUNQ 0123 4567 89;Paiement par carte bancaire;'
-        'PHARMACIE;-8,20\n',
+        '14/12/2026;$same;CARREFOUR;-45,67\n'
+        '13/12/2026;$same;BOULANGERIE DES PENTES;-12,50\n'
+        '12/12/2026;$same;PHARMACIE;-8,20\n',
       );
       expect(linesOf(statement), [
         ('CARREFOUR', -4567),
@@ -513,6 +511,46 @@ void main() {
       );
       expect(statement.lines, hasLength(3));
       expect(statement.skipped, isEmpty);
+    });
+
+    test('may be of a day that the server refuses', () {
+      final statement = read(
+        'Date;Libellé;Montant\n'
+        '31/12/9999;PRELEVEMENT SANS FIN;-9,99\n'
+        '15/03/2028;ECHEANCE PRET;-640,00\n'
+        '23/12/2026;LOYER A VENIR;-780,00\n'
+        '22/12/2026;ABONNEMENT A VENIR;-9,99\n'
+        '14/12/2026;CARREFOUR;-45,67\n'
+        '01/01/1970;PREMIER JOUR;-1,00\n'
+        '31/12/1969;AVANT TOUT;-2,00\n'
+        '13/12/2028;OFFERT;0,00\n',
+      );
+      expect(linesOf(statement), [
+        ('ABONNEMENT A VENIR', -999),
+        ('CARREFOUR', -4567),
+        ('PREMIER JOUR', -100),
+      ]);
+      expect(statement.lastDay, DateTime(2026, 12, 22));
+      expect(
+        [for (final (:reason, :text) in statement.skipped) (reason, text)],
+        [
+          (SkipReason.farDay, '31/12/9999 · PRELEVEMENT SANS FIN · -9,99'),
+          (SkipReason.farDay, '15/03/2028 · ECHEANCE PRET · -640,00'),
+          (SkipReason.farDay, '23/12/2026 · LOYER A VENIR · -780,00'),
+          (SkipReason.farDay, '31/12/1969 · AVANT TOUT · -2,00'),
+          // What is wrong whatever its day is told first.
+          (SkipReason.noAmount, '13/12/2028 · OFFERT · 0,00'),
+        ],
+      );
+    });
+
+    test('gives no operation when every day is one the server refuses', () {
+      expect(
+        problemOf(
+          utf8.encode('Date;Libellé;Montant\n15/03/2028;ECHEANCE;-640,00\n'),
+        ),
+        FileProblem.noOperation,
+      );
     });
 
     test('leaves the others when its amount cannot be read', () {
@@ -817,6 +855,141 @@ void main() {
           const Money.eur(10000),
         );
       }
+    });
+
+    test('of operations of the same day is told by all of them', () {
+      const header = 'Date;Libellé;Montant;Solde\n';
+      // The first two follow each other both ways.
+      const rows = [
+        '14/12/2026;AMAZON;-10,00;90,00\n',
+        '14/12/2026;REMB AMAZON;10,00;100,00\n',
+        '14/12/2026;BOULANGERIE;-5,00;95,00\n',
+      ];
+      for (final text in [rows.join(), rows.reversed.join()]) {
+        expect(balanceOf('$header$text')?.amount, const Money.eur(9500));
+      }
+      // A row without a balance proves nothing.
+      expect(
+        balanceOf(
+          '$header'
+          '14/12/2026;AMAZON;-10,00;\n'
+          '14/12/2026;REMB AMAZON;10,00;100,00\n'
+          '14/12/2026;BOULANGERIE;-5,00;95,00\n',
+        )?.amount,
+        const Money.eur(9500),
+      );
+      expect(
+        balanceOf(
+          '$header'
+          '14/12/2026;BOULANGERIE;-5,00;\n'
+          '14/12/2026;CARREFOUR;-45,67;100,00\n'
+          '14/12/2026;AMAZON;-10,00;145,67\n',
+        )?.amount,
+        const Money.eur(9500),
+      );
+    });
+
+    test('of operations of the same day may tell nothing', () {
+      const header = 'Date;Libellé;Montant;Solde\n';
+      // Either may be the last.
+      expect(
+        balanceOf(
+          '$header'
+          '14/12/2026;AMAZON;-10,00;90,00\n'
+          '14/12/2026;REMB AMAZON;10,00;100,00\n',
+        ),
+        isNull,
+      );
+      expect(
+        balanceOf(
+          '$header'
+          '14/12/2026;AMAZON;-10,00;90,00\n'
+          '14/12/2026;CARREFOUR;-45,67;\n'
+          '14/12/2026;BOULANGERIE;-5,00;\n',
+        ),
+        isNull,
+      );
+      // Neither is.
+      expect(
+        balanceOf(
+          '$header'
+          '14/12/2026;AMAZON;-10,00;90,00\n'
+          '14/12/2026;BOULANGERIE;-5,00;500,00\n',
+        ),
+        isNull,
+      );
+    });
+
+    test('of the day of the file is the same whatever their order', () {
+      expect(
+        balanceOf(
+          'Date;Libellé;Montant;Solde\n'
+          '14/12/2026;AMAZON;-10,00;95,00\n'
+          '14/12/2026;BOULANGERIE;-5,00;95,00\n',
+        ),
+        (amount: const Money.eur(9500), date: DateTime(2026, 12, 14)),
+      );
+    });
+
+    test('is not told by a row that could be an operation', () {
+      const header = 'Date,Payee,Amount,Currency,Status\n';
+      const others =
+          '2026-12-14,Carrefour,-45.67,EUR,Booked\n'
+          '2026-12-13,Bakery,-12.50,EUR,Booked\n';
+      for (final row in [
+        // Not booked yet.
+        '2026-12-15,New Balance,-80.00,EUR,Pending\n',
+        '2026-12-15,CB SOLDERIE DU CENTRE,-80.00,EUR,Pending\n',
+        // In another currency.
+        '2026-12-15,NEW BALANCE LONDON,-80.00,GBP,Booked\n',
+        // A cell too many.
+        '2026-12-15,SOLDERIE,DU CENTRE,-80.00,EUR,Booked\n',
+        // No amount.
+        '2026-12-15,SOLDE CARTE CADEAU 20.00,0.00,EUR,Booked\n',
+        // A day that the server refuses.
+        '2028-03-15,SOLDERIE DU CENTRE,-80.00,EUR,Booked\n',
+      ]) {
+        for (final text in ['$row$others', '$others$row']) {
+          final statement = read('$header$text');
+          expect(statement.lines, hasLength(2), reason: row);
+          expect(statement.skipped, hasLength(1), reason: row);
+          expect(statement.balance, isNull, reason: row);
+        }
+      }
+    });
+
+    test('is not told by what goes on below an operation', () {
+      final statement = read(
+        'Date;Libellé;Débit;Crédit\n'
+        '14/12/2026;VIR SEPA M MARTIN;;45,67\n'
+        ';REMBOURSEMENT SOLDE FACTURE 45,67;;\n'
+        '13/12/2026;OFFERT;0,00;\n'
+        ';SOLDE DE LA CARTE 20,00;;\n',
+      );
+      expect(linesOf(statement), [
+        ('VIR SEPA M MARTIN REMBOURSEMENT SOLDE FACTURE 45,67', 4567),
+      ]);
+      expect(statement.balance, isNull);
+    });
+
+    test('is told by the rows that cannot be operations', () {
+      // Below the operations, and by the last row, without a word.
+      expect(
+        balanceOf(
+          'Date;Libellé;Montant\n'
+          '14/12/2026;CARREFOUR;-45,67\n'
+          'Solde au 15/12/2026;;480,00\n',
+        ),
+        (amount: const Money.eur(48000), date: DateTime(2026, 12, 15)),
+      );
+      expect(
+        balanceOf(
+          'Date;Libellé;Montant\n'
+          '14/12/2026;CARREFOUR;-45,67\n'
+          '15/12/2026;;480,00\n',
+        ),
+        (amount: const Money.eur(48000), date: DateTime(2026, 12, 15)),
+      );
     });
 
     test('is left out when it does not follow the operations', () {

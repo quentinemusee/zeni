@@ -22,7 +22,7 @@ typedef StatementColumn = ({
 });
 
 /// The rows of an account, title included, in a file that gives several one
-/// after the other: from [start] to the one before [end].
+/// after the other: from `start` to the one before `end`.
 typedef AccountRows = ({String name, int start, int end});
 
 /// The cells of a file, where its operations start, and its columns.
