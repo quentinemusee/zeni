@@ -131,6 +131,10 @@ class FakeSupabase {
     'set_contribution',
     'propose_contributions',
     'stop_contributions',
+    'account_imports',
+    'preview_import',
+    'import_lines',
+    'undo_import',
   };
 
   /// The phones it sends the notifications to, with the language of each.
