@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/transactions/presentation/transaction_tile.dart';
 
 import '../support/demo_household.dart';
@@ -127,6 +128,17 @@ void main() {
     await zeni.openLink('/dev/bank/return?code=code-1&state=state-1');
     await zeni.see('Net worth');
     zeni.dontSee(RegExp('the link expires'));
+  });
+
+  testWidgets('a link of another app never chooses the page of the bank', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.openLink(
+      '/accounts/consent?url=https%3A%2F%2Fbank.example%2Fsign-in',
+    );
+    await zeni.see('Net worth');
+    expect(find.byType(ConsentPage), findsNothing);
   });
 
   testWidgets('a consent refused at the bank links nothing', (tester) async {

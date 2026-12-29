@@ -276,19 +276,25 @@ class ManualAccountRoute extends GoRouteData with $ManualAccountRoute {
 }
 
 class ConsentRoute extends GoRouteData with $ConsentRoute {
-  const new({required this.url, this.inBrowser = false});
+  const new({this.$extra, this.inBrowser = false});
 
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
-  /// The consent page of the bank.
-  final String url;
+  /// The consent page of the bank. Never part of the location: a link that
+  /// another app sends could otherwise show any page under the name of the
+  /// bank.
+  final Uri? $extra;
 
   /// Whether it opens in the browser rather than in the app.
   final bool inBrowser;
 
   @override
+  String? redirect(BuildContext context, GoRouterState state) =>
+      $extra == null ? const AccountsRoute().location : null;
+
+  @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ConsentPage(url: Uri.parse(url), inBrowser: inBrowser);
+      ConsentPage(url: $extra!, inBrowser: inBrowser);
 }
 
 class TransactionsRoute extends GoRouteData with $TransactionsRoute {
