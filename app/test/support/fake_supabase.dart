@@ -135,6 +135,7 @@ class FakeSupabase {
     'preview_import',
     'import_lines',
     'undo_import',
+    'month_summaries',
   };
 
   /// The phones it sends the notifications to, with the language of each.
@@ -1048,6 +1049,23 @@ class FakeSupabase {
     'month_summary': FakeFunction(_spaceMonth, returns: 'rows', (p) {
       return _summaries(p['p_space_id'], _month(p['p_month']));
     }),
+    'month_summaries': FakeFunction(
+      const ['p_space_id', 'p_until', 'p_months'],
+      returns: 'rows',
+      (p) {
+        final until = _month(p['p_until']);
+        final count = (p['p_months']! as int).clamp(1, 36);
+        return [
+          for (var back = count - 1; back >= 0; back--)
+            for (final key in [DateTime(until.year, until.month - back)])
+              for (final row in _summaries(
+                p['p_space_id'],
+                BudgetMonth(key.year, key.month),
+              ))
+                {'month': DemoHousehold.day(key), ...row},
+        ];
+      },
+    ),
     'budget_progress': FakeFunction(
       _spaceMonth,
       returns: 'rows',

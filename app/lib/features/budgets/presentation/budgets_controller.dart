@@ -5,6 +5,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/domain/entities/months_story.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -57,6 +58,14 @@ class BudgetsController extends _$BudgetsController {
     ref.read(shownBudgetMonthProvider),
     (spaceId, month) =>
         ref.read(budgetsRepositoryProvider).refresh(spaceId, month),
+  );
+
+  /// Fetches what came in and went out each month of the last two years.
+  Future<bool> refreshMonths() => _inSpace(
+    ref.read(currentBudgetMonthProvider),
+    (spaceId, month) => ref
+        .read(budgetsRepositoryProvider)
+        .refreshSummaries(spaceId, until: month, months: MonthsStory.fetched),
   );
 
   /// Sets the budget of [categoryId] (`null`: the month's total).

@@ -146,6 +146,26 @@ void main() {
     await zeni.screenshot('month_over_category');
   });
 
+  screens('months', (zeni) async {
+    await zeni.openTab('Budget');
+    await zeni.tap(RegExp('^Un mois vous coûte'));
+    await zeni.screenshot('months');
+    await zeni.tap('Revenus');
+    await zeni.tap('août');
+    await zeni.screenshot('months_income');
+    await zeni.tap('Dépensé');
+    await zeni.drag(find.text('Ce qui a changé'), const Offset(0, -500));
+    await zeni.screenshot('months_end');
+  });
+
+  screens('months together', (zeni) async {
+    await zeni.tap('Maison');
+    await zeni.openTab('Budget');
+    await zeni.tap(RegExp('^Un mois vous coûte'));
+    await zeni.drag(find.text('Ce qui a changé'), const Offset(0, -500));
+    await zeni.screenshot('months_shared');
+  });
+
   screens('month over together', (zeni) async {
     await zeni.tap('Maison');
     await zeni.openTab('Budget');
@@ -362,6 +382,8 @@ void main() {
     await zeni.screenshot('dark_transactions');
     await zeni.openTab('Budget');
     await zeni.screenshot('dark_budgets');
+    await zeni.tap(RegExp('^Un mois vous coûte'));
+    await zeni.screenshot('dark_months');
   });
 
   screens('a small phone', phone: Phone.small, (zeni) async {

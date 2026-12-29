@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:meta/meta.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/domain/entities/known_months.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 
 /// What a month spent in a category, against the months before.
@@ -61,15 +62,13 @@ final class MonthRecap {
     Map<String, String> parents = const {},
     String? uncategorized,
   }) {
-    final firsts = <String, BudgetMonth>{};
+    final firsts = firstMonths(transactions, startDay: startDay);
     final expenses = <BudgetMonth, List<_Expense>>{};
     for (final transaction in transactions) {
       final its = BudgetMonth.containing(
         transaction.bookedAt,
         startDay: startDay,
       );
-      final first = firsts[transaction.accountId] ??= its;
-      if (its.compareTo(first) < 0) firsts[transaction.accountId] = its;
       final age = month.monthsAfter(its);
       if (age < 0 || age > _compared) continue;
       final parts = spentByCategory(transaction);
@@ -105,7 +104,7 @@ final class MonthRecap {
             usual: before[id] ?? 0,
           ),
     ];
-    final least = _least(usual);
+    final least = leastDifference(usual);
     return MonthRecap(
       month: month,
       references: references,
@@ -164,37 +163,30 @@ final class MonthRecap {
   /// when the difference is not worth telling.
   int get difference {
     final difference = cents - usual;
-    return references.isEmpty || difference.abs() < _least(usual)
+    return references.isEmpty || difference.abs() < leastDifference(usual)
         ? 0
         : difference;
   }
 
   /// The months before [month] that say what one costs: those that every
   /// account in [used] had whole, when [firsts] are the first months the
-  /// accounts are known from. The bank gives that one from some day on; and
-  /// an account added since would make any month look expensive.
+  /// accounts are known from (see [wholeFrom]).
   static List<BudgetMonth> _references(
     BudgetMonth month,
     Map<String, BudgetMonth> firsts,
     Set<String> used,
-  ) => [
-    if (firsts.isNotEmpty)
-      for (
-        var before = month.previous;
-        month.monthsAfter(before) <= _compared &&
-            firsts.entries.every(
-              (first) =>
-                  used.isNotEmpty && !used.contains(first.key) ||
-                  before.compareTo(first.value) > 0,
-            );
-        before = before.previous
-      )
-        before,
-  ];
-
-  /// The difference worth telling, in cents, where a month costs [usual]:
-  /// 2 % of it, or 5 €.
-  static int _least(int usual) => max(500, (usual * 0.02).round());
+  ) {
+    final from = wholeFrom(firsts, used);
+    return [
+      if (from != null)
+        for (
+          var before = month.previous;
+          month.monthsAfter(before) <= _compared && before.compareTo(from) >= 0;
+          before = before.previous
+        )
+          before,
+    ];
+  }
 
   /// The [own] expenses at least twice as large as any of the [others] in
   /// the same categories, that weigh something in a [usual] month: 5 % of

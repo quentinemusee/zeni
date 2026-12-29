@@ -210,6 +210,83 @@ class DriftBudgetsRepository implements BudgetsRepository {
         });
       });
 
+  /// The key of the first of the [months] months that end with [until].
+  static DateTime _firstKey(BudgetMonth until, int months) =>
+      DateTime(until.year, until.month - (months - 1));
+
+  @override
+  Stream<Map<BudgetMonth, List<MonthSummary>>> watchSummaries(
+    String spaceId, {
+    required BudgetMonth until,
+    required int months,
+  }) =>
+      (_database.select(_database.monthSummariesTable)
+            ..where(
+              (table) =>
+                  table.spaceId.equals(spaceId) &
+                  table.month.isBetweenValues(
+                    _firstKey(until, months),
+                    until.key,
+                  ),
+            )
+            ..orderBy([
+              (table) => OrderingTerm.asc(table.month),
+              (table) => OrderingTerm.asc(table.currency),
+            ]))
+          .watch()
+          .map((rows) {
+            final byMonth = <BudgetMonth, List<MonthSummary>>{};
+            for (final row in rows) {
+              (byMonth[BudgetMonth(row.month.year, row.month.month)] ??= [])
+                  .add(
+                    MonthSummary(
+                      income: _money(row.incomeCents, row.currency),
+                      spent: _money(row.spentCents, row.currency),
+                      saved: _money(row.savedCents, row.currency),
+                    ),
+                  );
+            }
+            return byMonth;
+          });
+
+  @override
+  Future<Result<void, Failure>> refreshSummaries(
+    String spaceId, {
+    required BudgetMonth until,
+    required int months,
+  }) => guardRemote(() async {
+    final summaries = await _remote.fetchSummariesUntil(
+      spaceId,
+      until.key,
+      months: months,
+    );
+    await _database.transaction(() async {
+      await (_database.delete(_database.monthSummariesTable)..where(
+            (table) =>
+                table.spaceId.equals(spaceId) &
+                table.month.isBetweenValues(
+                  _firstKey(until, months),
+                  until.key,
+                ),
+          ))
+          .go();
+      await _database.batch((batch) {
+        batch.insertAll(_database.monthSummariesTable, [
+          for (final MapEntry(key: month, value: dtos) in summaries.entries)
+            for (final dto in dtos)
+              MonthSummariesTableCompanion.insert(
+                spaceId: spaceId,
+                month: month,
+                currency: dto.currency,
+                incomeCents: dto.incomeCents,
+                spentCents: dto.spentCents,
+                savedCents: dto.savedCents,
+              ),
+        ]);
+      });
+    });
+  });
+
   @override
   Future<Result<void, Failure>> setBudget({
     required String spaceId,

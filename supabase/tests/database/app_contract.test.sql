@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(116);
+select plan(118);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -196,6 +196,8 @@ select is(pg_temp.function_problem('budget_month_bounds', '{p_space_id, p_month}
 select is(pg_temp.result_problem('budget_month_bounds', '{"starts_on":"string","ends_on":"string"}'), null, 'result of budget_month_bounds');
 select is(pg_temp.function_problem('month_summary', '{p_space_id, p_month}', '{}', 'rows'), null, 'function month_summary');
 select is(pg_temp.result_problem('month_summary', '{"currency":"string","income_cents":"number","spent_cents":"number","saved_cents":"number"}'), null, 'result of month_summary');
+select is(pg_temp.function_problem('month_summaries', '{p_space_id, p_until, p_months}', '{}', 'rows'), null, 'function month_summaries');
+select is(pg_temp.result_problem('month_summaries', '{"month":"string","currency":"string","income_cents":"number","spent_cents":"number","saved_cents":"number"}'), null, 'result of month_summaries');
 select is(pg_temp.function_problem('budget_progress', '{p_space_id, p_month}', '{}', 'rows'), null, 'function budget_progress');
 select is(pg_temp.result_problem('budget_progress', '{"budget_id":"string","category_id":"string","currency":"string","amount_cents":"number","rollover":"boolean","carried_cents":"number","available_cents":"number","spent_cents":"number"}'), null, 'result of budget_progress');
 select is(pg_temp.function_problem('savings_goal_progress', '{p_space_id, p_month}', '{}', 'rows'), null, 'function savings_goal_progress');

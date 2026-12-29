@@ -24,6 +24,7 @@ import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
+import 'package:zeni/features/budgets/presentation/months_page.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
@@ -100,8 +101,9 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                 _Summary(
                   summary: summary,
                   overview: overview,
-                  // It is about the first currency only.
+                  // It is about the first currency only, as the months are.
                   recap: index == 0 ? recap : null,
+                  months: index == 0,
                 ),
               if (overview.totalBudget case final total?) ...[
                 const SizedBox(height: 12),
@@ -243,11 +245,19 @@ class BudgetMonthNavigator extends ConsumerWidget {
 /// What came in, went out and was saved, under how the month went once it is
 /// over. Each figure leads to what it is made of.
 class _Summary extends ConsumerWidget {
-  const new({required this.summary, required this.overview, this.recap});
+  const new({
+    required this.summary,
+    required this.overview,
+    required this.months,
+    this.recap,
+  });
 
   final MonthSummary summary;
   final BudgetOverview overview;
   final MonthRecap? recap;
+
+  /// Whether it ends with what a month usually costs.
+  final bool months;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -279,7 +289,14 @@ class _Summary extends ConsumerWidget {
       ),
     );
     final recap = this.recap;
-    if (recap == null) return Card(child: figures);
+    if (recap == null) {
+      return Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [figures, if (months) const MonthsTile()],
+        ),
+      );
+    }
     final month = overview.month;
     final toSort = ref.watch(toSortInMonthProvider(month));
     return Card(
@@ -301,6 +318,7 @@ class _Summary extends ConsumerWidget {
                 openForm(context, QuickSortRoute(month: month.key)),
               ),
             ),
+          if (months) const MonthsTile(),
         ],
       ),
     );
