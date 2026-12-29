@@ -346,7 +346,9 @@ La V1 couvre l'usage quotidien à deux ; la V1.1 ajoute le confort ; la V2 prép
 | Récap mensuel | V1.1 | Il faut un mois de données |
 | Widget Android (Disponible, budgets proches du plafond) | V1.1 | Confort, une fois les écrans stables |
 | Export et import CSV | V1.1 | Sauvegarde, analyse externe, et secours si l'accès à une banque s'arrête |
-| Saisie et modification hors-ligne, synchronisées au retour du réseau | V2 | La gestion des conflits mérite son propre jalon |
+| Changements hors-ligne du quotidien (tri, répartition, solde d'un compte manuel, lecture des alertes), enregistrés au retour du réseau | V2 | La gestion des conflits mérite son propre jalon |
+| Dépenses communes et remboursements hors-ligne | V2, ensuite | Il leur faut d'abord un garde-fou contre les doublons ; ils passeront par le même mécanisme |
+| Votes, créations, budgets, provisions et réglages hors-ligne | Hors périmètre | Un accord donné sur un écran périmé s'appliquerait à autre chose que ce qui a été lu |
 | Autres méthodes de connexion, multi-devise, iOS | V2 | Utiles pour un produit, pas pour vous deux |
 | Statistiques sur plusieurs mois (tendances, comparaisons) | V2 | Il faut plusieurs mois d'historique |
 
@@ -490,9 +492,19 @@ L'app s'ouvre sans réseau en affichant les dernières données, existe en fran�
 
 ### Hors-ligne
 
-- Sans réseau, un bandeau indique en bas de chaque écran : « Pas de connexion — données du \<date et heure de la dernière synchronisation>, elles peuvent ne pas refléter l'état actuel de vos finances. »
-- Le bandeau reste visible tant que le réseau manque et disparaît à la première synchronisation réussie.
-- En V1, l'app est en lecture seule hors-ligne : un appui sur une action qui modifie des données explique pourquoi elle attend la connexion. Les modifications hors-ligne viennent en V2.
+Sans réseau, Zeni montre vos dernières données et garde sur le téléphone les gestes du quotidien, qu'elle enregistre toute seule dès que la connexion revient.
+
+- **Bandeau.** En bas de chaque écran : « Pas de connexion — données du \<date et heure>, elles peuvent ne pas refléter l'état actuel de vos finances. » Il disparaît à la première actualisation réussie.
+- **Ce qui marche sans réseau.** Trier une opération (aussi avec le tri rapide), la répartir entre plusieurs catégories, noter le solde d'un compte manuel, lire ses alertes.
+- **Ce qui attend.** Tout le reste dit en une phrase qu'il attend la connexion : créer quoi que ce soit, voter, partager une dépense, noter un remboursement, changer un budget. Saisir une opération à la main n'existe pas encore : le solde du compte sert aux espèces.
+- **Ce que l'on voit.** La ligne change aussitôt, avec une petite horloge « Pas encore enregistré » et un bouton Annuler. Le bandeau compte les changements gardés ; un appui les liste.
+- **Les totaux ne devinent rien.** Budgets, disponible et patrimoine gardent les derniers chiffres sûrs, avec la mention « Sans vos derniers changements ».
+- **Au retour du réseau.** Rien à faire, aucun message : les horloges partent et les totaux se recalculent.
+- **Si quelque chose a changé entre-temps.** Le serveur compare ce que le téléphone affichait à ce qu'il a maintenant, jamais des heures. Un choix fait ailleurs à la main reste (une catégorie, une répartition, un solde) ; ce qu'une règle ou la banque a trié entre-temps cède. Une carte en tête de « À faire » le dit, avec le bouton qui remet votre choix en un appui.
+- **Ce qui ne peut plus s'enregistrer.** L'opération n'est plus là (la banque a remplacé une opération en attente, le compte a changé d'espace, vous avez quitté l'espace), la catégorie a été supprimée, le compte manuel a disparu ou est désormais relié à une banque, la dépense est devenue entièrement commune : le changement revient dans « À faire » avec ce qu'il reste à faire. Une opération cachée répond comme une opération qui n'existe pas.
+- **Jamais deux fois, jamais en silence.** Chaque changement porte un numéro fait par le téléphone : le serveur l'enregistre une seule fois et redonne la même réponse si le téléphone redemande, même des mois plus tard. S'il ne peut pas l'être, il revient dans « À faire ».
+- **Les règles restent celles du réseau.** Un changement envoyé plus tard passe par les mêmes contrôles qu'en ligne : il faut être membre de l'espace du compte, et un changement gardé par une autre personne sur le même téléphone n'est jamais envoyé.
+- **Déconnexion.** S'il reste des changements gardés, l'app prévient qu'ils seront perdus avant de vous déconnecter.
 
 ### Traduction
 
@@ -537,6 +549,11 @@ Huit jalons, chacun installé sur vos deux téléphones et utilisable avant de p
    - Terminé quand : un mois complet d'utilisation réelle sans retour bloquant.
 
 Ensuite, V1.1 : contributions au prorata, récap mensuel, widget, export et import CSV.
+
+Puis, V2 :
+
+9. **Changements hors-ligne** — trier, répartir, noter le solde d'un compte manuel et lire ses alertes sans réseau ; envoi au retour de la connexion, une seule fois, avec une réponse du serveur pour chaque cas (enregistré, choix fait ailleurs gardé, opération, catégorie ou compte disparu, refusé).
+   - Terminé quand : un changement fait dans le métro arrive une seule fois, et un choix fait entre-temps sur l'autre téléphone n'est jamais écrasé sans le dire.
 
 ### Démarrer dans Claude Code
 

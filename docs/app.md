@@ -236,6 +236,58 @@ and changes nothing. What starts a change calls `ReadOnly.refuses(context)`
 first, as `openForm` and `askText` do: the user learns it before the effort.
 Buttons keep their look.
 
+#### What the server takes late
+
+A few changes may be kept on the phone and sent when the network is back
+(`### Hors-ligne` of the specification). The server side is
+`20261230100000_offline_changes.sql`; the app must do without it on a server
+that does not have it yet.
+
+- **`offline_kinds()`** returns the kinds the server takes late, today
+  `{sort, split, balance, read}`. A server without the migration answers
+  `PGRST202`: the app then keeps nothing, as before. A kind is offered only
+  when listed, and a change kept is never sent through the functions used
+  online.
+- **One function per kind**, each with the id the phone made for the change
+  (`p_operation_id`) and the user who made it (`p_made_by`):
+  `sort_transaction_once`, `split_transaction_once`,
+  `set_manual_balance_once`. `read` is `mark_notifications_read(p_until)`,
+  which is already safe late or twice.
+- **They answer a word** and raise nothing for what the user must be told:
+  `applied`; `kept` (a choice made by hand elsewhere stays);
+  `gone_transaction` (missing, replaced by the bank, moved, hidden: the same
+  word, so that nothing leaks); `gone_category`; `gone_account`; `refused`
+  (fully shared meanwhile, parts that no longer add up, account now linked to
+  a bank); `not_yours` (`p_made_by` is not the caller: nothing done, nothing
+  stored). Any error is a defect or a call that never ran: nothing is stored,
+  the same id can be sent again.
+- **Once.** `applied_changes` keeps the word given to each
+  `(user, operation id)`, in the transaction of the effect. The same id again
+  answers the stored word and writes nothing, whatever the row became since.
+  Nobody reads the table but these functions (RLS, no policy, no grant), and
+  it is never purged. An id used for another kind raises `22023`.
+- **Values, never clocks.** `p_seen` is what the phone showed when the user
+  chose: `[{category_id, amount_cents}]` (the parts of the transaction in the
+  space of its account; `amount_cents` may be left out to compare categories
+  alone), `p_seen_cents` for a balance. When the row no longer matches
+  `p_seen` *and* holds a part chosen by hand, the answer is `kept`; what a
+  rule or the bank sorted gives way. `null` forces the change: that is the
+  "put mine back" button. A value already there (by hand) is `applied`
+  without a write, so a lost answer does not count a rule twice.
+- **A transaction to sort is not empty**: it holds one `auto` part in the
+  `uncategorized` category. Send it as seen, or `[]`: both lose to a choice
+  made by hand and win over anything else.
+- **Every rule of the online path holds**: the functions call
+  `set_transaction_category` (the rule is learnt, `p_apply_to_past` as online)
+  and `split_transaction`. Only the balance has its own write, because
+  `update_manual_account` would also rewrite the name and the kind with what
+  the phone remembers: the balance alone changes, dated `p_seen_at` (the
+  moment the user noted it, never later than now, always after the balance it
+  replaces, so that undoing an import leaves it alone).
+- **Tests**: `supabase/tests/database/offline_changes.test.sql`, a scenario
+  per word and per kind. A new kind needs its function, its name in
+  `offline_kinds()` and its value in the check of `applied_changes.kind`.
+
 ## What the phone offers
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
