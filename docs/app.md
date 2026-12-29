@@ -48,6 +48,10 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 - App Links (`_LinkPage`) have no transition: they go to the tabs as soon as
   they are done. A link that opens the app before the sign-in is followed
   after it (`SignInRoute.from`).
+- Another app can send any location to the app. What a route must not take
+  from a stranger, as the address of the bank's page of `ConsentRoute`, goes
+  in its `$extra`, which only the app can give; without it the route leads
+  back to its tab.
 - After an `await`, a page may be gone: a link replaces them all. What must
   happen anyway takes the router, the messenger or the `ProviderContainer`
   before the `await`; a controller takes the notifiers it needs, and checks
@@ -239,8 +243,11 @@ screen works on a phone, and breaks the tests of the whole app.
   where they say. Leaving for it more than five minutes locks the app again.
   `OpenFileActivity` receives the files of other apps, and hands them over to
   the one Zeni that runs: it would otherwise open a second one in the task of
-  the other app. A CSV file has no type of its own on Android, hence the list
-  of the manifest.
+  the other app. Its intent carries a word that only this run of Zeni knows:
+  any app can send the same action to `MainActivity`, which then ignores it.
+  Each file is read on a thread of its own: an app that never answers holds
+  back no other file. A CSV file has no type of its own on Android, hence the
+  list of the manifest.
 - **Crash reports**: see [below](#crash-reports).
 - **Widget**: see [below](#the-widget).
 

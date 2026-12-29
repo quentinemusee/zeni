@@ -194,6 +194,9 @@ class DocumentsTest {
         dart.call("zeni/documents/opened", "listen")
         documents.open(Intent(Intent.ACTION_MAIN))
         documents.open(Intent(Intent.ACTION_VIEW, file))
+        // The word of Zeni is missing: any app can name its action.
+        val forged = Documents.open(context, file).apply { removeExtra("io.github.quentinemusee.zeni.SENDER") }
+        documents.open(forged)
         assertTrue(dart.events.isEmpty())
 
         // What only Zeni reads stays out of reach.

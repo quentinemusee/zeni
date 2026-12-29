@@ -23,10 +23,7 @@ Future<void> openConsent(
     connectionId: connectionId,
   );
   if (url == null || !context.mounted) return;
-  await ConsentRoute(
-    url: url.toString(),
-    inBrowser: inBrowser,
-  ).push<void>(context);
+  await ConsentRoute($extra: url, inBrowser: inBrowser).push<void>(context);
 }
 
 /// Where to approve the bank access: pops `false` for the bank app, `true`
