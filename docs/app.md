@@ -116,6 +116,25 @@ only lead there (`showBudgetMonth`).
 - `AlertSettings.unsupported` holds what the server does not know yet: its
   alert does not show in the settings, and counts as wanted.
 
+### The months side by side
+
+`MonthsPage` tells what a month costs and whether it goes up; `MonthsTile`,
+at the end of the summary of the budgets, says it on one line and leads there.
+
+- The figures of each month are those of the server: `month_summaries` gives
+  two years of them in one call, which `TotalsRefresher.now()` puts in the
+  table of `month_summary`. A server that does not have it yet is asked month
+  by month (`PGRST202`).
+- `MonthsStory` makes the averages, and what the categories did from the
+  transactions, as `MonthRecap` does. Only whole months count: over, and not
+  before the one the accounts in use are known from. `wholeFrom` is that rule,
+  for both: a month and the page always agree. Under three such months the
+  page has nothing to tell, and the line of the budgets does not show.
+- The last three whole months are compared with the same ones a year earlier,
+  or with the three before while a year is not known (`TrendBase`).
+- A bar opens its month in the budgets (`showBudgetMonth`), a category its
+  page (`CategorySpendingRoute`).
+
 ### What the members of a group pay each month
 
 `features/contributions/` tells who pays what into the joint account.

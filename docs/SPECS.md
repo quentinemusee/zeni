@@ -306,7 +306,7 @@ La notification du premier matin l'ouvre. Sur l'accueil, « Décembre est termin
 Les statistiques ne sont pas un tableau de bord : une page de l'onglet Budget répond à « combien nous coûte un mois, et est-ce que ça monte ? », et chaque chiffre mène au mois ou à la catégorie qu'il résume.
 
 - **Un mois, en une phrase** : « Un mois vous coûte 2 340 € », puis la tendance (« ces trois derniers mois : 140 € de plus par mois qu'il y a un an ») et ce qu'il reste (« il vous reste 310 € par mois, 9 mois sur 12 »). L'onglet Budget le dit déjà sur une ligne, qui ouvre la page.
-- **Dépensé, revenus, mis de côté** : les trois chiffres d'un mois, en moyenne. Un appui sur l'un en fait le sujet de la page : la phrase et les traits le suivent.
+- **Dépensé, revenus, épargné** : les trois chiffres d'un mois, en moyenne. Un appui sur l'un en fait le sujet de la page : la phrase et les traits le suivent.
 - **Un trait par mois**, jusqu'à deux ans, avec le niveau d'un mois habituel. Le mois en cours se voit, sans compter dans les moyennes. Un appui sur un mois donne son chiffre et l'ouvre dans l'onglet Budget, avec son bilan.
 - **Ce qui a changé** : les catégories qui coûtent plus ou moins sur les trois derniers mois qu'aux mêmes mois un an plus tôt, ou que sur les trois d'avant quand l'historique est plus court ; cinq au plus. Chacune s'ouvre sur ses opérations et ses derniers mois.
 - **Où va l'argent** : les catégories qui pèsent le plus sur un mois habituel, avec leur part.
