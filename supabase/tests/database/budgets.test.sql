@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(52);
+select plan(58);
 
 -- ---------------------------------------------------------------------------
 -- Budget month
@@ -216,6 +216,49 @@ select results_eq(
   $$values ('EUR', 251000::bigint, 7000::bigint, 15000::bigint)$$,
   'the month summary nets refunds, sorts uncategorized amounts by sign and '
   'counts transfers to savings'
+);
+
+select results_eq(
+  $$select month, currency, income_cents, spent_cents, saved_cents
+    from public.month_summaries(current_setting('test.space')::uuid,
+      current_setting('test.m')::date + 9, 2)$$,
+  $$select m.month, s.currency, s.income_cents, s.spent_cents, s.saved_cents
+    from (values (current_setting('test.p')::date),
+      (current_setting('test.m')::date)) m(month)
+    cross join lateral public.month_summary(
+      current_setting('test.space')::uuid, m.month) s
+    order by m.month, s.currency$$,
+  'several months at once are the summary of each of them, in their order'
+);
+
+select is(
+  (select array_agg(spent_cents order by month)
+   from public.month_summaries(current_setting('test.space')::uuid,
+     current_setting('test.m')::date, 2)
+   where currency = 'EUR'),
+  array[
+    (select spent_cents from public.month_summary(
+       current_setting('test.space')::uuid, current_setting('test.p')::date)
+     where currency = 'EUR'),
+    7000::bigint
+  ],
+  'the last of them is the month asked for'
+);
+
+select is(
+  (select count(distinct month)::int
+   from public.month_summaries(current_setting('test.space')::uuid,
+     current_setting('test.m')::date, 500)),
+  36,
+  'never more than three years in one call'
+);
+
+select is(
+  (select count(distinct month)::int
+   from public.month_summaries(current_setting('test.space')::uuid,
+     current_setting('test.m')::date, 0)),
+  1,
+  'and at least the month asked for'
 );
 
 select results_eq(
@@ -527,6 +570,12 @@ select is(
   'nor her month summary, budget progress, goal progress and month bounds'
 );
 
+select is_empty(
+  $$select * from public.month_summaries(current_setting('test.space')::uuid,
+    current_setting('test.m')::date, 12)$$,
+  'nor any of her months at once'
+);
+
 select results_eq(
   $$select currency, income_cents, spent_cents, saved_cents
     from public.month_summary(current_setting('test.bob_space')::uuid,
@@ -623,6 +672,14 @@ select throws_ok(
   '42501',
   null,
   'nor run the calculations'
+);
+
+select throws_ok(
+  $$select * from public.month_summaries(current_setting('test.space')::uuid,
+    current_date, 12)$$,
+  '42501',
+  null,
+  'over one month or several'
 );
 
 select * from finish();
