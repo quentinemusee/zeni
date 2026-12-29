@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
@@ -32,8 +33,9 @@ import java.util.zip.ZipOutputStream
  */
 class Documents(
     private val activity: ComponentActivity,
-    // The file may come from the network.
-    private val background: Executor = Executors.newSingleThreadExecutor(),
+    // The file may come from the network, or from an app that never answers:
+    // each one waits on its own, and holds back no other.
+    private val background: Executor = Executors.newCachedThreadPool(),
 ) : EventChannel.StreamHandler {
     // Both have to be there before the activity starts.
     private val opening = activity.registerForActivityResult(StartActivityForResult()) {
@@ -82,7 +84,9 @@ class Documents(
 
     /** Brings the file that [intent] comes with, if it does (OpenFileActivity.kt). */
     fun open(intent: Intent) {
-        if (intent.action != OPEN) return
+        // Any app can send this action to the activity: only Zeni knows the
+        // word of this run.
+        if (intent.action != OPEN || intent.getStringExtra(SENDER) != sender) return
         val uri = intent.clipData?.getItemAt(0)?.uri ?: return
         background.execute {
             val file = read(uri)
@@ -220,6 +224,10 @@ class Documents(
         private const val TOO_BIG = "too_big"
         private const val FAILED = "failed"
         private const val OPEN = "io.github.quentinemusee.zeni.OPEN_FILE"
+        private const val SENDER = "io.github.quentinemusee.zeni.SENDER"
+
+        /** Tells the intents of this run of Zeni from those of the other apps. */
+        private val sender = UUID.randomUUID().toString()
 
         /** Opens the app on the file at [uri]. */
         fun open(context: Context, uri: Uri): Intent =
@@ -227,6 +235,7 @@ class Documents(
                 // What the app may have opened above its pages goes away.
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra(SENDER, sender)
                 // As its data, Flutter would take the file for a page of the app.
                 .apply { clipData = ClipData.newRawUri(null, uri) }
     }
