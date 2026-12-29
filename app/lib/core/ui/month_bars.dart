@@ -12,6 +12,7 @@ class MonthBar {
     required this.value,
     required this.semanticLabel,
     this.selected = false,
+    this.faded = false,
   });
 
   /// The short name of the month.
@@ -25,6 +26,10 @@ class MonthBar {
 
   /// Whether the month is shown below.
   final bool selected;
+
+  /// Whether the month says less than the others: it is not over, or only
+  /// known in part.
+  final bool faded;
 }
 
 /// The months side by side: a chart to compare them, and the way to choose
@@ -32,10 +37,13 @@ class MonthBar {
 /// in.
 class MonthBars extends StatelessWidget {
   /// Creates the chart of [months], oldest first.
-  const new({required this.months, required this.onTap, super.key});
+  const new({required this.months, required this.onTap, this.level, super.key});
 
   /// The months, oldest first.
   final List<MonthBar> months;
+
+  /// What a usual month measures: a line across the bars, when given.
+  final int? level;
 
   /// Chooses the month at an index of [months].
   final ValueChanged<int> onTap;
@@ -47,7 +55,10 @@ class MonthBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.zeniColors;
-    final highest = months.fold(1, (top, month) => max(top, month.value));
+    final highest = months.fold(
+      max(1, level ?? 0),
+      (top, month) => max(top, month.value),
+    );
     final labelHeight = MediaQuery.textScalerOf(context).scale(16) + 8;
     return SizedBox(
       height: _barHeight + labelHeight + 8,
@@ -63,7 +74,8 @@ class MonthBars extends StatelessWidget {
           final height = month.value <= 0
               ? 2.0
               : max(4, _barHeight * month.value / highest).toDouble();
-          return Semantics(
+          final color = month.selected ? colors.jade : colors.track;
+          final bar = Semantics(
             button: true,
             selected: month.selected,
             label: month.semanticLabel,
@@ -81,7 +93,9 @@ class MonthBars extends StatelessWidget {
                       width: 20,
                       height: height,
                       decoration: BoxDecoration(
-                        color: month.selected ? colors.jade : colors.track,
+                        color: month.faded
+                            ? color.withValues(alpha: 0.45)
+                            : color,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),
@@ -115,6 +129,25 @@ class MonthBars extends StatelessWidget {
                 ),
               ),
             ),
+          );
+          final level = this.level;
+          if (level == null || level <= 0) return bar;
+          return Stack(
+            children: [
+              bar,
+              // The level goes on from a month to the next.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: labelHeight + 8 + _barHeight * level / highest,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 1,
+                    color: colors.ink.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

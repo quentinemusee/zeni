@@ -89,6 +89,20 @@ MockBudgetsRepository emptyBudgetsRepository() {
       .thenAnswer((_) => Stream.value(null));
   when(() => repository.refresh(any(), any()))
       .thenAnswer((_) async => const Ok(null));
+  when(
+    () => repository.watchSummaries(
+      any(),
+      until: any(named: 'until'),
+      months: any(named: 'months'),
+    ),
+  ).thenAnswer((_) => Stream.value(const {}));
+  when(
+    () => repository.refreshSummaries(
+      any(),
+      until: any(named: 'until'),
+      months: any(named: 'months'),
+    ),
+  ).thenAnswer((_) async => const Ok(null));
   return repository;
 }
 

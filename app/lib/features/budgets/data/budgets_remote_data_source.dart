@@ -46,6 +46,45 @@ class BudgetsRemoteDataSource {
       if (row['currency'] != null) MonthSummaryDto.fromJson(row),
   ];
 
+  /// See `public.month_summaries`: the same for each of the [months] budget
+  /// months that end with the one of key [until], by month key. A server
+  /// that does not have it yet is asked month by month.
+  Future<Map<DateTime, List<MonthSummaryDto>>> fetchSummariesUntil(
+    String spaceId,
+    DateTime until, {
+    required int months,
+  }) async {
+    final keys = [
+      for (var back = months - 1; back >= 0; back--)
+        DateTime(until.year, until.month - back),
+    ];
+    try {
+      final rows = await _client.rpc<List<dynamic>>(
+        'month_summaries',
+        params: {
+          'p_space_id': spaceId,
+          'p_until': formatDate(until),
+          'p_months': months,
+        },
+      );
+      final byMonth = {for (final key in keys) key: <MonthSummaryDto>[]};
+      for (final row in rows.cast<Map<String, dynamic>>()) {
+        if (row['currency'] == null) continue;
+        final month = DateTime.parse(row['month'] as String);
+        byMonth[DateTime(month.year, month.month)]?.add(
+          MonthSummaryDto.fromJson(row),
+        );
+      }
+      return byMonth;
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      final summaries = await Future.wait([
+        for (final key in keys) fetchSummaries(spaceId, key),
+      ]);
+      return Map.fromIterables(keys, summaries);
+    }
+  }
+
   /// See `public.budget_progress`.
   Future<List<BudgetProgressDto>> fetchBudgets(
     String spaceId,

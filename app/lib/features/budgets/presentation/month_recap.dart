@@ -183,9 +183,9 @@ class _MonthStoryState extends ConsumerState<MonthStory> {
   }
 }
 
-/// The categories that cost more or less than usual, on one scale; each
-/// leads to what it is made of.
-class MonthChanges extends ConsumerWidget {
+/// The categories that cost more or less than usual in a month that is
+/// over.
+class MonthChanges extends StatelessWidget {
   /// Creates the list of what changed in [recap].
   const new({required this.recap, required this.currency, super.key});
 
@@ -196,11 +196,51 @@ class MonthChanges extends ConsumerWidget {
   final Currency currency;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final MonthRecap(:changes, :references) = recap;
+    final only = references.length == 1
+        ? _nameOf(l10n, references.single)
+        : null;
+    return CategoryChanges(
+      changes: changes,
+      currency: currency,
+      legend: only?.capitalized ?? l10n.recapAverage(references.length),
+      detail: (amount, usual) => only == null
+          ? l10n.recapCategoryAverage(amount, usual)
+          : l10n.recapCategoryAgainst(amount, usual, only),
+    );
+  }
+}
+
+/// Categories that cost more or less than before, on one scale; each leads
+/// to what it is made of.
+class CategoryChanges extends ConsumerWidget {
+  /// Creates the list of [changes].
+  const new({
+    required this.changes,
+    required this.currency,
+    required this.legend,
+    required this.detail,
+    super.key,
+  });
+
+  /// What each category cost, and what it used to.
+  final List<CategoryChange> changes;
+
+  /// The currency of the amounts.
+  final Currency currency;
+
+  /// What the notch of the bars stands for.
+  final String legend;
+
+  /// Tells what a category cost, against what it used to.
+  final String Function(String amount, String usual) detail;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final categories = ref.watch(categoriesByIdProvider);
-    final MonthRecap(:changes, :references) = recap;
     final scale = changes.fold(
       1,
       (top, change) => max(top, max(change.cents, change.usual)),
@@ -215,7 +255,7 @@ class MonthChanges extends ConsumerWidget {
                 category: category,
                 currency: currency,
                 scale: scale,
-                only: references.length == 1 ? references.single : null,
+                detail: detail,
               ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -233,9 +273,7 @@ class MonthChanges extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    references.length == 1
-                        ? _nameOf(l10n, references.single).capitalized
-                        : l10n.recapAverage(references.length),
+                    legend,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -258,7 +296,7 @@ class _ChangeTile extends StatelessWidget {
     required this.category,
     required this.currency,
     required this.scale,
-    required this.only,
+    required this.detail,
   });
 
   final CategoryChange change;
@@ -268,8 +306,8 @@ class _ChangeTile extends StatelessWidget {
   /// What a whole bar is worth, in cents.
   final int scale;
 
-  /// The month it is compared with, when there is only one.
-  final BudgetMonth? only;
+  /// Tells what it cost, against what it used to.
+  final String Function(String amount, String usual) detail;
 
   @override
   Widget build(BuildContext context) {
@@ -328,16 +366,7 @@ class _ChangeTile extends StatelessWidget {
                     color: color,
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    only == null
-                        ? l10n.recapCategoryAverage(money(cents), money(usual))
-                        : l10n.recapCategoryAgainst(
-                            money(cents),
-                            money(usual),
-                            _nameOf(l10n, only!),
-                          ),
-                    style: muted,
-                  ),
+                  Text(detail(money(cents), money(usual)), style: muted),
                 ],
               ),
             ),

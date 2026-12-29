@@ -40,6 +40,11 @@ void main() {
     await zeni.back();
     await zeni.openTab('Budget');
     await check('budgets');
+    await zeni.tap(RegExp('^A month costs you'));
+    await check('months');
+    await zeni.tap('Income');
+    await check('months of income');
+    await zeni.back();
     await zeni.tap('Transport');
     await check('budget');
     await zeni.tap('Alerts');

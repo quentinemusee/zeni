@@ -3,6 +3,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_overview.dart';
+import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
 
 /// Budgets, savings goals and their progress, computed by the server.
 abstract interface class BudgetsRepository {
@@ -11,6 +12,22 @@ abstract interface class BudgetsRepository {
 
   /// Fetches the overview of [month] in [spaceId] into the cache.
   Future<Result<void, Failure>> refresh(String spaceId, BudgetMonth month);
+
+  /// The cached figures of the [months] budget months of [spaceId] that end
+  /// with [until], by month and in the order of their currencies; a month
+  /// without any is left out.
+  Stream<Map<BudgetMonth, List<MonthSummary>>> watchSummaries(
+    String spaceId, {
+    required BudgetMonth until,
+    required int months,
+  });
+
+  /// Fetches those figures into the cache.
+  Future<Result<void, Failure>> refreshSummaries(
+    String spaceId, {
+    required BudgetMonth until,
+    required int months,
+  });
 
   /// Sets the budget of [categoryId] (`null`: the month's total) from the
   /// current budget month on.

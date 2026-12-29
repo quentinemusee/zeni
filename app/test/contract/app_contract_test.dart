@@ -116,6 +116,8 @@ String _contract(FakeSupabase server) {
         ...function.run({
               'p_space_id': space,
               'p_month': '2026-12-01',
+              'p_until': '2026-12-01',
+              'p_months': 2,
               'p_token': DemoHousehold.invitationToken,
             })!
             as List<Object?>,

@@ -139,6 +139,20 @@ void main() {
     });
     when(() => budgets.refresh(any(), any()))
         .thenAnswer((_) async => const Ok(null));
+    when(
+      () => budgets.watchSummaries(
+        any(),
+        until: any(named: 'until'),
+        months: any(named: 'months'),
+      ),
+    ).thenAnswer((_) => Stream.value(const {}));
+    when(
+      () => budgets.refreshSummaries(
+        any(),
+        until: any(named: 'until'),
+        months: any(named: 'months'),
+      ),
+    ).thenAnswer((_) async => const Ok(null));
   });
 
   List<Override> overrides() {
