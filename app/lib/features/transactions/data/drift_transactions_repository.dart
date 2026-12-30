@@ -16,6 +16,7 @@ import 'package:zeni/features/transactions/domain/entities/categorization_rule.d
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/category_copy.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
+import 'package:zeni/features/transactions/domain/entities/whole_names.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
 /// [TransactionsRepository] backed by the drift cache and Supabase.
@@ -59,7 +60,13 @@ class DriftTransactionsRepository implements TransactionsRepository {
           (table) => OrderingTerm.asc(table.id),
         ]))
         .watch()
-        .map((rows) => [for (final row in rows) row.toEntity()]),
+        .map((rows) {
+          final whole = wholeLabels(rows.map((row) => row.rawLabel));
+          return [
+            for (final row in rows)
+              row.toEntity(wholeLabel: whole[row.rawLabel]),
+          ];
+        }),
     layOverTransactions,
   );
 
@@ -377,13 +384,14 @@ class DriftTransactionsRepository implements TransactionsRepository {
 }
 
 extension on TransactionRow {
-  AccountTransaction toEntity() => AccountTransaction(
+  AccountTransaction toEntity({String? wholeLabel}) => AccountTransaction(
     id: id,
     accountId: accountId,
     spaceId: spaceId,
     bookedAt: bookedAt,
     amount: Money(amountCents, Currency.fromCode(currency)),
     rawLabel: rawLabel,
+    wholeLabel: wholeLabel,
     normalizedLabel: normalizedLabel,
     counterparty: counterparty,
     isPending: isPending,

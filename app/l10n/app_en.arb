@@ -1745,6 +1745,8 @@
   "@monthsEmpty": {"description": "Under monthsEmptyTitle"},
   "monthsEmptySince": "It takes three whole months to tell what one costs, and your accounts are known since {month}.",
   "@monthsEmptySince": {"description": "Under monthsEmptyTitle, when some history is known", "placeholders": {"month": {"type": "String"}}},
+  "monthsWaitFor": "{account} is known since {month}: the months can be compared once three of them are whole.",
+  "@monthsWaitFor": {"description": "Line of the Budget tab and text of the months page, when an account added recently keeps the months from being compared", "placeholders": {"account": {"type": "String"}, "month": {"type": "String"}}},
   "waitingKept": "Kept on this phone. It will be saved when the connection is back.",
   "@waitingKept": {"description": "Snack bar after a change made without a connection: the phone keeps it and sends it later"},
   "waitingMark": "Not saved yet",

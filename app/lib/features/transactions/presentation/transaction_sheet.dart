@@ -273,7 +273,7 @@ class TransactionSheet extends ConsumerWidget {
                 ListTile(
                   leading: const _RowIcon(Icons.notes),
                   title: Text(l10n.transactionBankLabel),
-                  subtitle: SelectableText(transaction.rawLabel),
+                  subtitle: SelectableText(transaction.bankLabel),
                 ),
               ],
             ),
