@@ -26,6 +26,7 @@ List<AccountTransaction> layOverTransactions(
       bookedAt: transaction.bookedAt,
       amount: transaction.amount,
       rawLabel: transaction.rawLabel,
+      wholeLabel: transaction.wholeLabel,
       normalizedLabel: transaction.normalizedLabel,
       counterparty: transaction.counterparty,
       isPending: transaction.isPending,

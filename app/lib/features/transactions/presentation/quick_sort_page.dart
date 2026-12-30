@@ -223,7 +223,7 @@ class _GroupCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              latest.rawLabel,
+              latest.bankLabel,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
