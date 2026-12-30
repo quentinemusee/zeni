@@ -19,6 +19,8 @@ void main() {
     'sort_transaction_once',
     'split_transaction_once',
     'set_manual_balance_once',
+    'share_expense_once',
+    'record_settlement_once',
   ];
 
   // The clock beside what is not saved yet.
@@ -252,14 +254,10 @@ void main() {
       final zeni = await offline(tester);
       const explanation =
           'This waits for the connection. Sorting your transactions and '
-          'noting a balance still work.';
+          'noting a balance still work, and so do sharing an expense and '
+          'settling a debt.';
       await zeni.openTab('Budget');
       await zeni.tapIcon('Add a goal');
-      await zeni.see(explanation);
-      await zeni.tap('Close');
-      await zeni.openTab('Transactions');
-      await zeni.tapOn(find.text('Decathlon Bron').first);
-      await zeni.tap('Shared expense');
       await zeni.see(explanation);
     });
 

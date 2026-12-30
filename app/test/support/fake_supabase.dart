@@ -2037,6 +2037,7 @@ class FakeSupabase {
           'amount_cents': p['p_amount_cents'],
           'currency': p['p_currency'],
           'transaction_id': null,
+          'created_by': user,
           'created_at': '${DemoHousehold.day(data.today)}T10:00:00Z',
         });
         return const _Nothing();

@@ -5,13 +5,16 @@ import 'package:zeni/core/ui/read_only.dart';
 /// Asks the user to confirm the change that [message] describes with the
 /// [action] button.
 ///
-/// For what cannot be undone only: prefer a way back to a question.
+/// For what cannot be undone only: prefer a way back to a question. Without
+/// a connection it only asks for a change of the kind [keeps], when the phone
+/// keeps that kind.
 Future<bool> confirmAction(
   BuildContext context,
   String message,
-  String action,
-) async =>
-    !ReadOnly.refuses(context) &&
+  String action, {
+  String? keeps,
+}) async =>
+    !ReadOnly.refuses(context, keeps: keeps) &&
     (await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(

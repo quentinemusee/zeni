@@ -8,6 +8,9 @@ import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/read_only.dart';
+import 'package:zeni/features/late_changes/domain/usecases/make_change.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_controller.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expenses_providers.dart';
@@ -59,8 +62,12 @@ Future<void> shareExpense(
   WidgetRef ref,
   AccountTransaction transaction,
 ) async {
-  if (ReadOnly.refuses(context)) return;
+  if (ReadOnly.refuses(context, keeps: 'share')) return;
   final l10n = context.l10n;
+  // The sheet may be closed before the end.
+  final messenger = ScaffoldMessenger.of(context);
+  final controller = ref.read(sharedExpensesControllerProvider.notifier);
+  final changes = ref.read(lateChangesProvider.notifier);
   final spaces = spacesToShareWith(ref.read(spacesProvider).value ?? const []);
   if (spaces.isEmpty) {
     final add = await confirmAction(
@@ -97,14 +104,13 @@ Future<void> shareExpense(
     visibleTo: spaceLabel(l10n, space),
   );
   if (draft == null) return;
-  await ref
-      .read(sharedExpensesControllerProvider.notifier)
-      .share(
-        transactionId: transaction.id,
-        spaceId: space.id,
-        amount: draft.amount == transaction.amount ? null : draft.amount,
-        shares: draft.shares,
-      );
+  final made = await controller.share(
+    transaction,
+    space: space,
+    amount: draft.amount,
+    shares: draft.shares,
+  );
+  if (made != null) tellKept(messenger, l10n, changes, made);
 }
 
 /// The shared part of a transaction: its group, who paid, its category in
@@ -145,6 +151,12 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
     final category = groupCategory(ref, transaction);
     final busy = ref.watch(sharedExpensesControllerProvider).isLoading;
     final controller = ref.read(sharedExpensesControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final changes = ref.read(lateChangesProvider.notifier);
+    void tell(Made? made) {
+      if (made != null) tellKept(messenger, l10n, changes, made);
+    }
+
     final payer = transaction.paidBy;
     final mine = payer != null && payer == me;
 
@@ -209,17 +221,27 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                       onPressed: busy
                           ? null
                           : () async {
-                              if (ReadOnly.refuses(context)) return;
+                              if (ReadOnly.refuses(context, keeps: 'share')) {
+                                return;
+                              }
                               final draft = await showSharesSheet(
                                 context,
                                 spaceId: _spaceId,
                                 total: expense.amount,
-                                shares: expense.shares,
+                                // None yet: shared without a connection,
+                                // with the split of the group.
+                                shares: expense.shares.isEmpty
+                                    ? null
+                                    : expense.shares,
                               );
                               if (draft == null) return;
-                              await controller.setShares(
-                                transaction.id,
-                                draft.shares,
+                              tell(
+                                await controller.setShares(
+                                  transaction,
+                                  expense,
+                                  draft.shares,
+                                  space: space,
+                                ),
                               );
                             },
                       child: Text(l10n.sharedExpenseEditShares),
@@ -232,8 +254,14 @@ class _SharedExpenseSectionState extends ConsumerState<SharedExpenseSection> {
                               context,
                               l10n.sharedExpenseUnshareConfirm,
                               l10n.sharedExpenseUnshare,
+                              keeps: 'share',
                             )) {
-                              await controller.unshare(transaction.id);
+                              tell(
+                                await controller.unshare(
+                                  transaction,
+                                  space: space,
+                                ),
+                              );
                             }
                           },
                     child: Text(l10n.sharedExpenseUnshare),

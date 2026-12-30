@@ -355,28 +355,36 @@ listed that kind; the explanation then names what still works.
   without a connection); for another one, the failure is told as before.
 - **The cache stays what the server said.** The changes that wait are laid
   over it when it is read (`domain/usecases/lay_over.dart`, in the
-  repositories of the transactions, the accounts and the alerts), so the row
-  moves at once and nothing has to be put back when a change is taken back or
-  refused. What leaves the app reads the cache alone:
-  `savedTransactionsRepositoryProvider` and `savedAccountsRepositoryProvider`
-  for the files and the widget.
+  repositories of the transactions, the accounts, the shared expenses and the
+  alerts), so the row moves at once and nothing has to be put back when a
+  change is taken back or refused. What leaves the app reads the cache alone:
+  `savedTransactionsRepositoryProvider`, `savedAccountsRepositoryProvider` and
+  `savedSharedExpensesRepositoryProvider` for the files and the widget.
 - **No figure is guessed.** The totals come from the server, and the series
   drawn beside them read `savedTransactionsProvider` and
   `savedTransactionPartsProvider`. `FiguresWithout` says under them that they
-  lack the latest changes, for the space these touch.
+  lack the latest changes, for the spaces these touch. The balance of a group
+  and its plan are such figures; an expense shared with the split of its group
+  shows no parts until the server has worked them out.
 - **What the user sees**: `WaitingMark` (the clock beside a transaction or an
   account), `tellKept` (the message, with Undo while the change never left),
   the count in the strip and its sheet (`waiting_sheet.dart`).
+- **`target` and `about`.** Two changes of one `target` replace each other;
+  `about` is what the user sees them on, and changes about one thing are sent
+  in their order. Sharing a transaction has a target of its own and is about
+  the transaction, as sorting it is. A repayment `adds` something: it is never
+  merged with another, nor made pointless by one.
 - **Two changes of one target are one** while the first never left
   (`merge_change.dart`): seen first, chosen last, and nothing when the user
   comes back to what was seen. After it left, the second follows, made on what
-  the first leaves.
+  the first leaves. So it does when another change about the same thing came
+  between the two.
 - **Sending** has one door, `AppSync._run`: `LateChanges.send()` before the
   fetch, `settle()` after a fetch that brought everything (a change the server
   took stays above the cache until then). In order, one at a time
   (`send_waiting_changes.dart`): no network stops everything; a failure of the
-  server holds the changes of that target only, and after three the change
-  comes back. A change that waits for the network leaves the sync without a
+  server holds the changes about the same thing only, and after three the
+  change comes back. A change that waits for the network leaves the sync without a
   connection, whatever the fetch did.
 - **Once a change may have reached the server**, what it holds no longer
   moves: a later choice follows it, an undo is refused
@@ -385,7 +393,9 @@ listed that kind; the explanation then names what still works.
   for the same target.
 - **What comes back** is a card at the top of "To do" (`returned_cards.dart`),
   which stays until the user answers: put mine back (the change again, with
-  nothing seen), keep theirs, sort again, try again.
+  nothing seen), keep theirs, sort again, try again. A sharing or a repayment
+  put back goes through the kept changes even online: the functions of the
+  server that take it once are its guard against a second one.
 - **The file** (`WaitingFile`, `WaitingDatabase`) is not the cache: nothing
   else knows what it holds. It has its own key, bound to the user, and
   **migrations** (`drift_schemas/waiting/`): never throw it away for a new
@@ -407,27 +417,33 @@ listed that kind; the explanation then names what still works.
 
 A few changes may be kept on the phone and sent when the network is back
 (`### Offline` of the specification). The server side is
-`20261230100000_offline_changes.sql`; the app must do without it on a server
-that does not have it yet.
+`20261230100000_offline_changes.sql` and
+`20270102100000_offline_shared_expenses.sql`; the app must do without either on
+a server that does not have it yet.
 
 - **`offline_kinds()`** returns the kinds the server takes late, today
-  `{sort, split, balance, read}`. A server without the migration answers
+  `{sort, split, balance, read, share, settle}`. An app that does not know a
+  kind ignores it. A server without the migration answers
   `PGRST202`: the app then keeps nothing, as before. A kind is offered only
   when listed, and a change kept is never sent through the functions used
   online.
 - **One function per kind**, each with the id the phone made for the change
   (`p_operation_id`) and the user who made it (`p_made_by`):
   `sort_transaction_once`, `split_transaction_once`,
-  `set_manual_balance_once`. `read` is `mark_notifications_read(p_until)`,
-  which is already safe late or twice.
+  `set_manual_balance_once`, `share_expense_once`, `record_settlement_once`.
+  `read` is `mark_notifications_read(p_until)`, which is already safe late or
+  twice.
 - **They answer a word** and raise nothing for what the user must be told:
   `applied`; `kept` (a choice made by hand elsewhere stays);
   `gone_transaction` (missing, replaced by the bank, moved, hidden: the same
-  word, so that nothing leaks); `gone_category`; `gone_account`; `refused`
+  word, so that nothing leaks); `gone_category`; `gone_account`;
+  `gone_space` (the group is gone, hidden, or the caller left it);
+  `gone_member` (someone the shares or the repayment name left); `refused`
   (fully shared meanwhile, parts that no longer add up, account now linked to
-  a bank); `not_yours` (`p_made_by` is not the caller: nothing done, nothing
-  stored). Any error is a defect or a call that never ran: nothing is stored,
-  the same id can be sent again.
+  a bank, another currency, a group that shares no expense any more);
+  `not_yours` (`p_made_by` is not the caller: nothing done, nothing stored).
+  Any error is a defect or a call that never ran: nothing is stored, the same
+  id can be sent again.
 - **Once.** `applied_changes` keeps the word given to each
   `(user, operation id)`, in the transaction of the effect. The same id again
   answers the stored word and writes nothing, whatever the row became since.
@@ -441,6 +457,20 @@ that does not have it yet.
   rule or the bank sorted gives way. `null` forces the change: that is the
   "put mine back" button. A value already there (by hand) is `applied`
   without a write, so a lost answer does not count a rule twice.
+- **Sharing is one state.** `share_expense_once` takes how the expense is to be
+  shared, `{space_id, amount_cents, currency, shares}`, `{}` for not at all,
+  and `p_seen` the same way: sharing, stopping and dividing again are one kind,
+  so that only the last one is sent. Without `shares`, the split of the group
+  applies. Left out of `p_seen`, they are not compared.
+- **A repayment adds something**, so its id is not enough: the other member may
+  have noted the same payment, or `private.match_settlements` recognised it
+  from a transfer. `p_seen` lists the repayments from the one to the other the
+  phone showed. Another one the server has, in that currency, is taken for the
+  same payment: `applied` when the caller noted it with the same amount (an
+  answer that was lost), `kept` otherwise, and the user decides. "Record it
+  too" sends the repayments the phone shows by then: a third one is noticed
+  again. The row of the space is locked meanwhile, so that two phones take
+  turns.
 - **A transaction to sort is not empty**: it holds one `auto` part in the
   `uncategorized` category. Send it as seen, or `[]`: both lose to a choice
   made by hand and win over anything else.
@@ -451,9 +481,10 @@ that does not have it yet.
   the phone remembers: the balance alone changes, dated `p_seen_at` (the
   moment the user noted it, never later than now, always after the balance it
   replaces, so that undoing an import leaves it alone).
-- **Tests**: `supabase/tests/database/offline_changes.test.sql`, a scenario
-  per word and per kind. A new kind needs its function, its name in
-  `offline_kinds()` and its value in the check of `applied_changes.kind`.
+- **Tests**: `supabase/tests/database/offline_changes.test.sql` and
+  `offline_shared_expenses.test.sql`, a scenario per word and per kind. A new
+  kind needs its function, its name in `offline_kinds()` and its value in the
+  check of `applied_changes.kind`.
 
 ## What the phone offers
 

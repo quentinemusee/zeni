@@ -2,6 +2,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
+import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 
@@ -9,16 +10,25 @@ import 'package:zeni/features/transactions/domain/entities/transaction_split.dar
 // since shows above it, as long as the server has not answered for it:
 // nothing here adds amounts up.
 
-/// The [saved] transactions as the user left them: sorted and split as the
-/// [changes] kept on the phone say.
+/// The [saved] transactions as the user left them: sorted, split and shared
+/// as the [changes] kept on the phone say.
 List<AccountTransaction> layOverTransactions(
   List<AccountTransaction> saved,
   List<WaitingChange> changes,
 ) {
   final shown = {for (final transaction in saved) transaction.id: transaction};
-  void put(String id, String? categoryId, int count, {required bool manual}) {
+  void put(
+    String id,
+    String? categoryId,
+    int count, {
+    required bool manual,
+    ({String? spaceId, String? payerId})? sharing,
+  }) {
     final transaction = shown[id];
     if (transaction == null) return;
+    final (:spaceId, :payerId) =
+        sharing ??
+        (spaceId: transaction.sharedSpaceId, payerId: transaction.paidBy);
     shown[id] = AccountTransaction(
       id: transaction.id,
       accountId: transaction.accountId,
@@ -34,12 +44,27 @@ List<AccountTransaction> layOverTransactions(
       splitCount: count,
       categoryId: categoryId,
       manuallyCategorized: manual,
-      sharedSpaceId: transaction.sharedSpaceId,
-      paidBy: transaction.paidBy,
+      sharedSpaceId: spaceId,
+      paidBy: payerId,
     );
   }
 
   for (final WaitingChange(:change) in changes.where((c) => c.isLive)) {
+    if (change case ShareChange(:final wanted) when !change.keepsParts) {
+      // Its categories are for the server to find: in the group, or back in
+      // the space of the user.
+      final whole = shown[change.transactionId]?.amount.cents == wanted.cents;
+      put(
+        change.transactionId,
+        null,
+        whole || !wanted.isShared ? 1 : 2,
+        manual: false,
+        sharing: (
+          spaceId: wanted.spaceId,
+          payerId: wanted.isShared ? change.payerId : null,
+        ),
+      );
+    }
     if (change is! PartsChange) continue;
     if (change is SortChange && change.applyToPast) {
       // Only those a rule could still move, as the server decides.
@@ -67,8 +92,9 @@ List<TransactionSplit> layOverSplits(
   List<WaitingChange> changes,
 ) => _partsOf(changes)[transactionId] ?? saved;
 
-/// The parts of the split transactions, [saved] in the cache, as the user
-/// left them: a transaction that is sorted has none any more.
+/// The parts of the split and shared transactions, [saved] in the cache, as
+/// the user left them: a transaction that is sorted has none any more, nor
+/// one just shared or taken back.
 Map<String, List<TransactionSplit>> layOverParts(
   Map<String, List<TransactionSplit>> saved,
   List<WaitingChange> changes,
@@ -83,10 +109,13 @@ Map<String, List<TransactionSplit>> layOverParts(
 }
 
 /// The parts each transaction gets from the last change that waits for it,
-/// the smallest amount first as the cache gives them.
+/// the smallest amount first as the cache gives them; none when only the
+/// server can tell them.
 Map<String, List<TransactionSplit>> _partsOf(List<WaitingChange> changes) => {
   for (final WaitingChange(:id, :change) in changes.where((c) => c.isLive))
-    if (change is PartsChange)
+    if (change is ShareChange && !change.keepsParts)
+      change.transactionId: const []
+    else if (change is PartsChange)
       change.transactionId: [
         for (final (index, part) in change.wanted.indexed)
           TransactionSplit(
@@ -132,6 +161,69 @@ List<Account> layOverAccounts(
   ];
 }
 
+/// The [saved] shared expenses as the user left them. The parts of one shared
+/// with the split of its group are not known: it has none.
+List<SharedExpense> layOverExpenses(
+  List<SharedExpense> saved,
+  List<WaitingChange> changes,
+) {
+  final shown = {for (final expense in saved) expense.transactionId: expense};
+  for (final WaitingChange(:change) in changes.where((c) => c.isLive)) {
+    if (change is! ShareChange) continue;
+    final ShareChange(:transactionId, :wanted, :currency) = change;
+    if (wanted case Sharing(:final spaceId?, :final cents?)) {
+      shown[transactionId] = (
+        transactionId: transactionId,
+        spaceId: spaceId,
+        amount: Money(cents, currency),
+        payerId: change.payerId,
+        balanced: change.balanced,
+        shares: [
+          for (final share in wanted.shares ?? const <Never>[])
+            (userId: share.userId, amount: Money(share.cents, currency)),
+        ],
+      );
+    } else {
+      shown.remove(transactionId);
+    }
+  }
+  return shown.values.toList();
+}
+
+/// The [saved] repayments of [spaceId], the newest first, with those the user
+/// noted since, each under the id of its change. The debts they settle stay
+/// as the server said: it works them out.
+List<Settlement> layOverSettlements(
+  String spaceId,
+  List<Settlement> saved,
+  List<WaitingChange> changes,
+) => [
+  for (final WaitingChange(:id, :madeAt, :change) in changes.reversed.where(
+    (c) => c.isLive,
+  ))
+    if (change is SettleChange &&
+        change.spaceId == spaceId &&
+        !saved.any((settlement) => _isTaken(change, settlement)))
+      (
+        id: id,
+        spaceId: spaceId,
+        fromUser: change.fromUser,
+        toUser: change.toUser,
+        amount: change.amount,
+        transactionId: null,
+        createdAt: madeAt,
+      ),
+  ...saved,
+];
+
+/// Whether [settlement] is what the server made of [change]: a sync may bring
+/// it just before the change is forgotten.
+bool _isTaken(SettleChange change, Settlement settlement) =>
+    settlement.fromUser == change.fromUser &&
+    settlement.toUser == change.toUser &&
+    settlement.amount == change.amount &&
+    !change.seen.contains(settlement.id);
+
 /// The [saved] alerts, read up to where the user saw them.
 List<AppNotification> layOverInbox(
   List<AppNotification> saved,
@@ -162,14 +254,14 @@ List<AppNotification> layOverInbox(
 /// server works them out, once it has them.
 Set<String> touchedSpaces(List<WaitingChange> changes) => {
   for (final WaitingChange(:change) in changes.where((c) => c.isLive))
-    ?change.spaceId,
+    ...change.spaceIds,
 };
 
 /// What the changes kept on the phone are about: the transactions, with
-/// those that follow them, and the accounts.
+/// those that follow them, the accounts and the debts.
 Set<String> targetsOf(List<WaitingChange> changes) => {
   for (final WaitingChange(:change) in changes.where((c) => c.isLive)) ...[
-    if (change is! ReadChange) change.target,
+    if (change is! ReadChange) change.about,
     if (change is SortChange && change.applyToPast) ...change.also,
   ],
 };

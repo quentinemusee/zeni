@@ -6,6 +6,7 @@ import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/late_changes/domain/usecases/group_returned.dart';
 import 'package:zeni/features/late_changes/domain/usecases/lay_over.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
+import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
 import 'package:zeni/features/transactions/domain/usecases/identical_transactions.dart';
@@ -87,6 +88,129 @@ void main() {
       expect(shown[0].categoryId, isNull);
       expect(shown[0].splitCount, 2);
     });
+  });
+
+  group('a shared expense', () {
+    final saved = [tx('t1', category: 'misc', manual: true), tx('t2')];
+    final whole = sharedWith('g1', -1000);
+
+    test('shows its group, its categories for the server to tell', () {
+      final shown = layOverTransactions(saved, [
+        waiting('c1', share('t1', whole)),
+        waiting('c2', share('t2', sharedWith('g1', -400))),
+      ]);
+      expect(shown[0].sharedSpaceId, 'g1');
+      expect(shown[0].paidBy, 'me');
+      expect(shown[0].categoryId, isNull);
+      expect(shown[0].isSplit, isFalse);
+      // A part of it stays with the user.
+      expect(shown[1].splitCount, 2);
+    });
+
+    test('is back with the user, and sorted there', () {
+      final shown = layOverTransactions(saved, [
+        waiting('c1', share('t1', whole)),
+        waiting('c2', share('t1', const Sharing.none(), seen: whole)),
+        waiting('c3', sort('t1', 'food')),
+      ]);
+      expect(shown[0].sharedSpaceId, isNull);
+      expect(shown[0].paidBy, isNull);
+      expect(shown[0].categoryId, 'food');
+      expect(shown[0].splitCount, 1);
+    });
+
+    test('divided again keeps its parts', () {
+      final changes = [waiting('c1', share('t1', whole, seen: whole))];
+      expect(layOverTransactions(saved, changes)[0], same(saved[0]));
+      final parts = [part('t1', 'misc', -1000)];
+      expect(layOverSplits('t1', parts, changes), same(parts));
+      expect(
+        layOverSplits('t1', parts, [waiting('c1', share('t1', whole))]),
+        isEmpty,
+      );
+    });
+
+    test('stands with the others of the group', () {
+      final expense = (
+        transactionId: 't9',
+        spaceId: 'g1',
+        amount: const Money.eur(-700),
+        payerId: 'u2',
+        balanced: true,
+        shares: [(userId: 'me', amount: const Money.eur(-700))],
+      );
+      final shown = layOverExpenses(
+        [
+          expense,
+          (
+            transactionId: 't8',
+            spaceId: 'g1',
+            amount: const Money.eur(-700),
+            payerId: 'me',
+            balanced: true,
+            shares: const [],
+          ),
+        ],
+        [
+          waiting('c1', share('t1', whole)),
+          waiting(
+            'c2',
+            share('t2', sharedWith('g1', -400, {'me': -100, 'u2': -300})),
+          ),
+          waiting('c3', share('t8', const Sharing.none(), seen: null)),
+          waiting('c4', sort('t1', 'food')),
+          waiting('r1', share('t7', whole), state: .returned, word: .kept),
+        ],
+      );
+      expect([for (final e in shown) e.transactionId], ['t9', 't1', 't2']);
+      expect(shown[0], same(expense));
+      expect(shown[1].amount, const Money.eur(-1000));
+      expect(shown[1].payerId, 'me');
+      expect(shown[1].balanced, isTrue);
+      // The split of the group is for the server to work out.
+      expect(shown[1].shares, isEmpty);
+      expect(shown[2].shares, [
+        (userId: 'me', amount: const Money.eur(-100)),
+        (userId: 'u2', amount: const Money.eur(-300)),
+      ]);
+    });
+  });
+
+  test('a repayment noted stands first, until the server shows it', () {
+    Settlement payment(String id, int cents) => (
+      id: id,
+      spaceId: 'g1',
+      fromUser: 'me',
+      toUser: 'u2',
+      amount: Money.eur(cents),
+      transactionId: null,
+      createdAt: madeAt,
+    );
+    final saved = [payment('p1', 5000)];
+    final changes = [
+      waiting('c1', settle(5000, seen: ['p1'])),
+      waiting('c2', settle(100, to: 'u3')),
+      waiting('c3', sort('t1', 'food')),
+      waiting('r1', settle(7000), state: .returned, word: .kept),
+    ];
+    final shown = layOverSettlements('g1', saved, changes);
+    expect([for (final p in shown) p.id], ['c2', 'c1', 'p1']);
+    expect(shown[1], (
+      id: 'c1',
+      spaceId: 'g1',
+      fromUser: 'me',
+      toUser: 'u2',
+      amount: const Money.eur(5000),
+      transactionId: null,
+      createdAt: madeAt,
+    ));
+    expect(layOverSettlements('g2', const [], changes), isEmpty);
+    // The sync brought it, and the change is about to be forgotten.
+    final synced = [payment('p2', 5000), ...saved];
+    expect(
+      [for (final p in layOverSettlements('g1', synced, changes)) p.id],
+      ['c2', 'p2', 'p1'],
+    );
   });
 
   test('the parts of a transaction are those the user left', () {
@@ -188,6 +312,12 @@ void main() {
     expect(touchedSpaces(changes), {'s1', 's2'});
     expect(targetsOf(changes), {'t1', 't2', 'a1', 't5'});
     expect(touchedSpaces([returned]), isEmpty);
+    final group = [
+      waiting('c1', share('t1', sharedWith('g1', -1))),
+      waiting('c2', settle(5000)),
+    ];
+    expect(touchedSpaces(group), {'s1', 'g1'});
+    expect(targetsOf(group), {'t1', 'settle/g1/me/u2/EUR'});
   });
 
   test('what came back makes one card each, but for what is gone', () {
@@ -218,6 +348,23 @@ void main() {
     expect(cards[0].changes, [gone1, gone2]);
     expect(cards[0].first, same(gone1));
     expect(cards[1].changes, [returned]);
+
+    // An expense that was to be shared has more to say.
+    final share1 = waiting(
+      'g3',
+      share('t3', sharedWith('g1', -1)),
+      state: .returned,
+      word: .goneTransaction,
+    );
+    expect(
+      [
+        for (final card in groupReturned([gone1, share1, gone2])) card.changes,
+      ],
+      [
+        [gone1, gone2],
+        [share1],
+      ],
+    );
   });
 
   test('the transactions that read alike and that a rule may move', () {
