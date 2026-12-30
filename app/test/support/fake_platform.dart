@@ -15,6 +15,7 @@ import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
+import 'package:zeni/core/platform/uptime.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
@@ -88,6 +89,23 @@ class FakeDeviceAuth implements DeviceAuth {
     return answer == null
         ? Completer<DeviceAuthResult>().future
         : Future.syncValue(answer);
+  }
+}
+
+/// How long the phone has been on: time goes by as the test says, whatever
+/// its clock shows.
+class FakeUptime implements Uptime {
+  /// What the phone answers; null when it does not tell.
+  Duration? now = const Duration(hours: 30);
+
+  /// What the phone waits for before it answers, if anything.
+  Future<void>? busy;
+
+  @override
+  Future<Duration?> sinceBoot() async {
+    final now = this.now;
+    await busy;
+    return now;
   }
 }
 
@@ -382,6 +400,9 @@ class FakeLinks implements ExternalLinks {
   /// The links handed over to a messenger.
   final shared = <String>[];
 
+  /// The links put on the clipboard, away from the eyes of the other apps.
+  final copied = <String>[];
+
   /// What happens to the next links.
   LinkOpening opening = const LinkOpened();
 
@@ -396,6 +417,9 @@ class FakeLinks implements ExternalLinks {
 
   @override
   Future<void> share(String link) async => shared.add(link);
+
+  @override
+  Future<void> copySecret(String link) async => copied.add(link);
 
   @override
   Future<bool> openOpenByDefault(LinkApp app) async => true;

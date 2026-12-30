@@ -20,6 +20,7 @@ import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
+import 'package:zeni/core/platform/uptime.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
@@ -90,6 +91,7 @@ class ZeniTester {
   final links = FakeLinks();
   final network = FakeNetwork();
   final deviceAuth = FakeDeviceAuth();
+  final uptime = FakeUptime();
   final crashReports = FakeCrashReports();
   final homeWidget = FakeHomeWidget();
   final documents = FakeDocuments();
@@ -165,6 +167,7 @@ class ZeniTester {
       externalLinksProvider.overrideWithValue(links),
       networkProvider.overrideWithValue(network),
       deviceAuthProvider.overrideWithValue(deviceAuth),
+      uptimeProvider.overrideWithValue(uptime),
       pushesProvider.overrideWithValue(pushes),
       crashReportsProvider.overrideWithValue(crashReports),
       homeWidgetProvider.overrideWithValue(homeWidget),
@@ -327,21 +330,42 @@ class ZeniTester {
     await settle();
   }
 
-  /// Leaves the app for [time], then comes back to it.
-  Future<void> leaveFor(Duration time) async {
-    const away = [
-      AppLifecycleState.inactive,
+  /// Leaves the app for [time], then comes back to it. Meanwhile someone may
+  /// set the [clock] of the phone, by so much rather than by [time]; with
+  /// [focus] off, the app comes back beside another one that has the keys, as
+  /// in a split screen.
+  Future<void> leaveFor(
+    Duration time, {
+    Duration? clock,
+    bool focus = true,
+  }) async {
+    leave();
+    _now = _now.add(clock ?? time);
+    if (uptime.now case final on?) uptime.now = on + time;
+    await comeBack(focus: focus);
+  }
+
+  /// Another app takes the screen.
+  void leave() => const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+  /// The app shows again, in front unless it has no [focus].
+  Future<void> comeBack({bool focus = true}) async {
+    const [
       AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-    ];
-    away.forEach(tester.binding.handleAppLifecycleStateChanged);
-    _now = _now.add(time);
-    const back = [
-      AppLifecycleState.hidden,
       AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ];
-    back.forEach(tester.binding.handleAppLifecycleStateChanged);
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    if (focus) await takeFocus();
+    await settle();
+  }
+
+  /// The app gets the keys: it is in front, alone or touched in its half of a
+  /// split screen.
+  Future<void> takeFocus() async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle();
   }
 
