@@ -111,9 +111,13 @@ extension _FakeLateChanges on FakeSupabase {
     final wanted = [
       <String, Object?>{'category_id': p['p_category_id']},
     ];
-    if (manual && _sameParts(parts, wanted)) return 'applied';
+    final already = manual && _sameParts(parts, wanted);
+    // The past is still to reach, as online.
+    if (already && p['p_apply_to_past'] != true) return 'applied';
     final seen = _parts(p['p_seen']);
-    if (seen != null && manual && !_sameParts(parts, seen)) return 'kept';
+    if (!already && seen != null && manual && !_sameParts(parts, seen)) {
+      return 'kept';
+    }
     try {
       _setCategory({
         'p_transaction_id': p['p_transaction_id'],

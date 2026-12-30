@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(104);
+select plan(106);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice and Bob share "Home", which has a kitty kept by hand; Carol
@@ -333,6 +333,23 @@ select ok(
   pg_temp.print(current_setting('test.cafe')) = current_setting('test.print')
   and pg_temp.hits('CAFE') = 1,
   'without a write: the first answer got lost, the phone asked again'
+);
+
+-- Asked for the identical past transactions too, the choice already there
+-- is made again: online it learns and reaches them, so it does here.
+select is(
+  public.sort_transaction_once(
+    '0c000000-0000-0000-0000-00000000000a',
+    '11111111-1111-1111-1111-111111111111',
+    current_setting('test.cafe')::uuid,
+    pg_temp.category(current_setting('test.a_space'), 'restaurants'),
+    true, '[]'),
+  'applied',
+  'sort: a choice already there, asked for the past too, is applied'
+);
+select is(
+  pg_temp.hits('CAFE'), 2,
+  'as online: the rule is learnt, the past is reached'
 );
 
 -- Alice chooses something else on another phone.

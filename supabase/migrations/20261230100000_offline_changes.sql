@@ -170,6 +170,7 @@ as $$
 declare
   target_space uuid;
   parts jsonb;
+  already boolean;
 begin
   -- Missing, replaced by the bank, moved, or out of reach: the same word, so
   -- that a hidden transaction answers like one that does not exist.
@@ -188,16 +189,19 @@ begin
   end;
 
   parts := private.current_parts(p_transaction_id, target_space);
-  -- Already there by hand: nothing to write, the rule does not count twice.
-  if private.has_manual_part(parts)
+  already := private.has_manual_part(parts)
     and private.same_parts(
-      parts, jsonb_build_array(jsonb_build_object('category_id', p_category_id)))
-  then
+      parts, jsonb_build_array(jsonb_build_object('category_id', p_category_id)));
+  -- Already there by hand: nothing to write, the rule does not count twice.
+  -- Unless the identical past transactions are asked for too: they are still
+  -- to reach, and online the same request learns and reaches them.
+  if already and not coalesce(p_apply_to_past, false) then
     return 'applied';
   end if;
   -- Someone chose by hand since the phone looked: their choice stays. What a
   -- rule or the bank sorted since gives way.
-  if p_seen is not null
+  if not already
+    and p_seen is not null
     and private.has_manual_part(parts)
     and not private.same_parts(parts, p_seen)
   then
