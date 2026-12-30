@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/app/home_widget_refresh.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/database/waiting_file.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/supabase_providers.dart';
@@ -30,6 +31,7 @@ void main() {
       overrides: [
         supabaseClientProvider.overrideWithValue(server.client),
         cacheFileProvider.overrideWithValue(CacheInMemory()),
+        waitingFileProvider.overrideWithValue(WaitingInMemory()),
         clockProvider.overrideWith((ref) => DateTime(2026, 12, 16, 10)),
         selectedSpaceStoreProvider.overrideWithValue(MemorySpaceStore()),
         localFlagsProvider.overrideWithValue(MemoryFlags()),
