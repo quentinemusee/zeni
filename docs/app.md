@@ -66,6 +66,37 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   offers, and never out of sight. `LockGate` gives it to the lock, then back to
   what had it.
 
+## Signing in
+
+With Google, or with an address and a password (`EmailSignInPage`, whose steps
+are one page). `hasPasswordProvider` tells the second kind apart: only it has
+"Change password" in the settings.
+
+- The mails that confirm an address or replace a password lead to a page of
+  `hosting/public/auth/` (`dev/auth/` for the dev flavor), an App Link that
+  opens `AuthLinkPage`. These addresses are in the redirect URLs of the
+  project, or Supabase leads elsewhere. On another device the page says what to
+  do.
+- **PKCE only.** The link carries a `code` that is worth nothing without the
+  proof kept by the phone that asked for it: a link sent by someone else cannot
+  sign the reader in to the account of that someone. Do not accept a token from
+  a link (`access_token`, `token_hash`), and leave `detectSessionInUri` off:
+  Supabase would try the `code` of a bank return too.
+- A link never replaces a session: signed in, `OpenAuthLink` refuses it
+  without trying it. Only the page whose link has just opened the session
+  offers a new password without the current one.
+- Only the last mail works: each one replaces the proof kept by the phone, and
+  signing out forgets it.
+- Passwords and codes only go through: never in a log, a provider that stays,
+  the cache or a crash report.
+- Nothing tells whether an address has an account: creating one twice or asking
+  for a new password looks the same either way, as in Supabase.
+- Supabase keeps the first password given to an address that is not confirmed
+  yet, even when a second person creates the account and confirms it. That
+  person's password is then refused: "Forgot password?" replaces it.
+- `PasswordRule` and `minimum_password_length` (`supabase/config.jsonc`, and
+  the dashboard of the remote project) say the same length.
+
 ## Where the data comes from
 
 - Screens read drift, never an answer of the network. `AppSync` brings
@@ -525,7 +556,8 @@ testWidgets('a budget opens its transactions', (tester) async {
   lacks). Its `functions` let a test do what someone else did meanwhile. It refuses what it does not know, and a
   test that made it refuse something fails. So does a test that met an
   `UnexpectedFailure`, even one that no screen it looked at tells, unless it
-  asked for `failures`.
+  asked for `failures`. It keeps the mails it sends (`mails`): `openLink` with
+  the `appLink` of one does what its reader does.
 - **Contract**: `test/contract/` writes what the fake server believes, tables,
   columns and parameters, into `supabase/tests/database/app_contract.test.sql`,
   which runs against the real schema. After a change of `FakeSupabase`:
