@@ -18,7 +18,7 @@ part 'accounts_providers.g.dart';
 
 /// The accounts the current space shows, from the cache: its own, and the
 /// personal accounts its members made visible there; payment cards are left
-/// out.
+/// out everywhere, only their operations show (docs/banks.md).
 @riverpod
 Stream<List<Account>> accounts(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
@@ -44,41 +44,14 @@ Stream<List<Account>> accounts(Ref ref) {
       );
 }
 
-/// The payment cards some banks list apart from their account, when the
-/// current space shows their operations; their balance means nothing.
+/// The account with [id] in the current space, `null` when it does not show
+/// there; a payment card never does.
 @riverpod
-Stream<List<Account>> cards(Ref ref) {
-  final space = ref.watch(currentSpaceProvider).value;
-  final visibilities =
-      ref.watch(accountVisibilitiesProvider).value ??
-      const <AccountVisibilityKey, AccountVisibility>{};
-  return ref
-      .watch(accountsRepositoryProvider)
-      .watchAccounts()
-      .map(
-        (accounts) => [
-          if (space != null)
-            for (final account in accounts)
-              if (account.isCard &&
-                  accountShownIn(
-                    accountId: account.id,
-                    accountSpaceId: account.spaceId,
-                    spaceId: space.id,
-                    visibilities: visibilities,
-                    details: true,
-                  ))
-                account,
-        ],
-      );
-}
-
-/// The account or card with [id] in the current space, `null` when it does
-/// not show there.
-@riverpod
-Account? shownAccount(Ref ref, String id) => [
-  ...?ref.watch(accountsProvider).value,
-  ...?ref.watch(cardsProvider).value,
-].where((account) => account.id == id).firstOrNull;
+Account? shownAccount(Ref ref, String id) => ref
+    .watch(accountsProvider)
+    .value
+    ?.where((account) => account.id == id)
+    .firstOrNull;
 
 /// The user's bank connections, from the cache.
 @riverpod

@@ -59,6 +59,32 @@ void main() {
     await zeni.see('All accounts');
   });
 
+  testWidgets('a payment card is never an account', (tester) async {
+    final server = FakeSupabase();
+    // The bank lists one, and gives operations for it.
+    for (final row in server.data.transactions) {
+      if (row['raw_label'] == 'PRLV SEPA HELLOASSO') {
+        row['account_id'] = DemoHousehold.card;
+      }
+    }
+    final zeni = await ZeniTester.start(tester, server: server);
+
+    zeni.dontSee('Carte Visa');
+    await zeni.openTab('Accounts');
+    zeni.dontSee('Carte Visa');
+    await zeni.see(RegExp('^3 accounts'));
+    await zeni.tap('All transactions');
+    await zeni.tap('All accounts');
+    await zeni.see('Compte en ligne');
+    zeni.dontSee('Carte Visa');
+    await zeni.back();
+
+    // Its operations stay, under the name of the bank.
+    await zeni.tap('Helloasso');
+    await zeni.see('Banque des Alpes');
+    zeni.dontSee('Carte Visa');
+  });
+
   testWidgets('income and spending of an account can be told apart', (
     tester,
   ) async {

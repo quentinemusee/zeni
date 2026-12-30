@@ -60,6 +60,10 @@ final class Account {
   /// its transactions, never listed with the accounts.
   final bool isCard;
 
+  /// The name to give next to an operation: a payment card goes by its bank,
+  /// which does not say the account it debits.
+  String get shownName => isCard ? institutionName ?? name : name;
+
   /// Whether the balance is typed by hand.
   bool get isManual => connectionId == null;
 

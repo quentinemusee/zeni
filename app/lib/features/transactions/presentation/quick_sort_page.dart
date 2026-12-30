@@ -217,7 +217,7 @@ class _GroupCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              [date, ?account?.name].join(' · '),
+              [date, ?account?.shownName].join(' · '),
               style: muted,
               textAlign: TextAlign.center,
             ),

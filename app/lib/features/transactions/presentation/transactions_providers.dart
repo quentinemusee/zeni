@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -70,7 +69,7 @@ Stream<List<AccountTransaction>> _shownIn(
   );
 }
 
-/// The accounts and cards whose operations show in the current space: the
+/// The accounts whose operations show in the current space: the
 /// bank fills them, or a file did, and their owner shows more than their
 /// balance.
 @riverpod
@@ -96,7 +95,6 @@ List<Account> accountsWithOperations(Ref ref) {
               details: true,
             ))
           account,
-    ...?ref.watch(cardsProvider).value,
   ];
 }
 
@@ -119,34 +117,6 @@ List<AccountTransaction> accountTransactions(
         })
       transaction,
 ];
-
-/// What went out of [accountId] this budget month.
-@riverpod
-Money accountSpentThisMonth(Ref ref, String accountId) {
-  final month = ref.watch(currentBudgetMonthProvider);
-  final space = ref.watch(currentSpaceProvider).value;
-  final startDay = space?.budgetMonthStartDay;
-  if (month == null || space == null || startDay == null) {
-    return const Money.eur(0);
-  }
-  return MoneyFlow.of(
-    ref
-        .watch(accountTransactionsProvider(accountId))
-        .where(
-          (transaction) =>
-              BudgetMonth.containing(
-                transaction.bookedAt,
-                startDay: startDay,
-              ) ==
-              month,
-        ),
-    transfers: true,
-    // A card or an account is in one currency, told even without operations.
-    main:
-        ref.watch(accountsByIdProvider)[accountId]?.balance.currency ??
-        space.mainCurrency,
-  ).outgoing;
-}
 
 /// Every cached account by id, cards included.
 @riverpod
@@ -357,8 +327,10 @@ Map<String, String> searchableTexts(Ref ref) {
   final accounts = ref
       .watch(accountsByIdProvider)
       .map(
-        (id, account) =>
-            MapEntry(id, [?account.institutionName, account.name].join(' ')),
+        (id, account) => MapEntry(
+          id,
+          {?account.institutionName, account.shownName}.join(' '),
+        ),
       );
   return {
     for (final transaction
