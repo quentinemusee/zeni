@@ -54,7 +54,7 @@ class ExportsController extends _$ExportsController {
         final transactions = ref.read(savedTransactionsRepositoryProvider);
         final budgets = ref.read(budgetsRepositoryProvider);
         final provisions = ref.read(provisionsRepositoryProvider);
-        final sharedExpenses = ref.read(sharedExpensesRepositoryProvider);
+        final sharedExpenses = ref.read(savedSharedExpensesRepositoryProvider);
         final today = ref.read(clockProvider);
         final spaces = book.spaces.values;
         final overviews = [

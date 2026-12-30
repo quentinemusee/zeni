@@ -13,6 +13,7 @@ final class AccountTransaction {
     required this.amount,
     required this.rawLabel,
     required this.normalizedLabel,
+    this.wholeLabel,
     this.counterparty,
     this.isPending = false,
     this.isTransfer = false,
@@ -41,6 +42,10 @@ final class AccountTransaction {
 
   /// The label as the bank gives it.
   final String rawLabel;
+
+  /// The same with the name whole, when the bank cut it short and another
+  /// label tells its end.
+  final String? wholeLabel;
 
   /// The label without dates, numbers and punctuation, used by the rules.
   final String normalizedLabel;
@@ -84,6 +89,7 @@ final class AccountTransaction {
       other.bookedAt == bookedAt &&
       other.amount == amount &&
       other.rawLabel == rawLabel &&
+      other.wholeLabel == wholeLabel &&
       other.normalizedLabel == normalizedLabel &&
       other.counterparty == counterparty &&
       other.isPending == isPending &&
@@ -102,6 +108,7 @@ final class AccountTransaction {
     bookedAt,
     amount,
     rawLabel,
+    wholeLabel,
     normalizedLabel,
     counterparty,
     isPending,

@@ -3,7 +3,10 @@ import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/streams.dart';
 import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/usecases/lay_over.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_remote_data_source.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/domain/repositories/shared_expenses_repository.dart';
@@ -11,10 +14,24 @@ import 'package:zeni/features/shared_expenses/domain/repositories/shared_expense
 /// [SharedExpensesRepository] backed by the drift cache and Supabase.
 class DriftSharedExpensesRepository implements SharedExpensesRepository {
   /// Creates the repository.
-  new(this._database, this._remote);
+  new(this._database, this._remote, {this._waiting});
 
   final AppDatabase _database;
   final SharedExpensesRemoteDataSource _remote;
+
+  /// The changes kept on the phone, to show above what the cache holds;
+  /// `null` to read what the server said. The balances and the plan never
+  /// show them: the server works these out.
+  final Stream<List<WaitingChange>> Function()? _waiting;
+
+  /// [saved] with what [layOver] makes of the changes that wait.
+  Stream<T> _asLeft<T>(
+    Stream<T> saved,
+    T Function(T saved, List<WaitingChange> changes) layOver,
+  ) => switch (_waiting) {
+    null => saved,
+    final waiting => combineLatest(saved, waiting(), layOver),
+  };
 
   @override
   Stream<List<SharedExpense>> watchExpenses() {
@@ -26,7 +43,7 @@ class DriftSharedExpensesRepository implements SharedExpensesRepository {
         shares.transactionId.equalsExp(expenses.transactionId),
       ),
     ])..orderBy([OrderingTerm.asc(shares.userId)]);
-    return query.watch().map((rows) {
+    final saved = query.watch().map((rows) {
       final byId = <String, SharedExpense>{};
       for (final row in rows) {
         final expense = row.readTable(expenses);
@@ -52,31 +69,31 @@ class DriftSharedExpensesRepository implements SharedExpensesRepository {
       }
       return byId.values.toList();
     });
+    return _asLeft(saved, layOverExpenses);
   }
 
   @override
-  Stream<List<Settlement>> watchSettlements(String spaceId) =>
-      (_database.select(_database.settlementsTable)
-            ..where((row) => row.spaceId.equals(spaceId))
-            ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
-          .watch()
-          .map(
-            (rows) => [
-              for (final row in rows)
-                (
-                  id: row.id,
-                  spaceId: row.spaceId,
-                  fromUser: row.fromUser,
-                  toUser: row.toUser,
-                  amount: Money(
-                    row.amountCents,
-                    Currency.fromCode(row.currency),
-                  ),
-                  transactionId: row.transactionId,
-                  createdAt: row.createdAt,
-                ),
-            ],
-          );
+  Stream<List<Settlement>> watchSettlements(String spaceId) => _asLeft(
+    (_database.select(_database.settlementsTable)
+          ..where((row) => row.spaceId.equals(spaceId))
+          ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+        .watch()
+        .map(
+          (rows) => [
+            for (final row in rows)
+              (
+                id: row.id,
+                spaceId: row.spaceId,
+                fromUser: row.fromUser,
+                toUser: row.toUser,
+                amount: Money(row.amountCents, Currency.fromCode(row.currency)),
+                transactionId: row.transactionId,
+                createdAt: row.createdAt,
+              ),
+          ],
+        ),
+    (saved, changes) => layOverSettlements(spaceId, saved, changes),
+  );
 
   @override
   Stream<List<MemberBalance>> watchBalances(String spaceId) =>

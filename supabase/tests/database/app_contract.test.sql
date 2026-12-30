@@ -286,6 +286,8 @@ select is(pg_temp.function_problem('offline_kinds', '{}', '{}', 'array'), null, 
 select is(pg_temp.function_problem('sort_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_category_id}', '{p_apply_to_past, p_seen}', 'string'), null, 'function sort_transaction_once');
 select is(pg_temp.function_problem('split_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_splits}', '{p_seen}', 'string'), null, 'function split_transaction_once');
 select is(pg_temp.function_problem('set_manual_balance_once', '{p_operation_id, p_made_by, p_account_id, p_balance_cents}', '{p_seen_cents, p_seen_at}', 'string'), null, 'function set_manual_balance_once');
+select is(pg_temp.function_problem('share_expense_once', '{p_operation_id, p_made_by, p_transaction_id, p_sharing}', '{p_seen}', 'string'), null, 'function share_expense_once');
+select is(pg_temp.function_problem('record_settlement_once', '{p_operation_id, p_made_by, p_space_id, p_from, p_to, p_amount_cents, p_currency}', '{p_seen}', 'string'), null, 'function record_settlement_once');
 select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
 select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');

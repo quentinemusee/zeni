@@ -25,6 +25,10 @@ class SupabaseChangeSender implements ChangeSender {
             word = await _remote.split(id, userId, change);
           case final BalanceChange change:
             word = await _remote.balance(id, userId, change, madeAt);
+          case final ShareChange change:
+            word = await _remote.share(id, userId, change);
+          case final SettleChange change:
+            word = await _remote.settle(id, userId, change);
           case final ReadChange change:
             await _remote.read(change);
             word = ChangeWord.applied.wire;
