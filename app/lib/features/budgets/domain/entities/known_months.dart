@@ -41,6 +41,31 @@ BudgetMonth? wholeFrom(
   return latest?.next;
 }
 
+/// The accounts among those that [spent], in cents over [months] months, that
+/// the months before must have known too.
+///
+/// The smallest ones are left out as long as, together, they weigh less than
+/// a difference worth telling ([leastDifference]): a new account that pays
+/// for a coffee does not make the older months look cheap.
+Set<String> accountsThatWeigh(Map<String, int> spent, {int months = 1}) {
+  final total = spent.values.fold(0, (sum, cents) => sum + cents);
+  final least = leastDifference((total / months).round());
+  final smallest = spent.keys.toList()
+    ..sort((a, b) {
+      final bySize = spent[a]!.abs().compareTo(spent[b]!.abs());
+      return bySize != 0 ? bySize : a.compareTo(b);
+    });
+  final weigh = spent.keys.toSet();
+  var left = 0;
+  // The largest always counts: without it nothing would be compared.
+  for (final account in smallest.take(max(0, smallest.length - 1))) {
+    left += spent[account]!.abs();
+    if (left >= least * months) break;
+    weigh.remove(account);
+  }
+  return weigh;
+}
+
 /// The difference worth telling, in cents, where a month is worth [usual]:
 /// 2 % of it, or 5 €.
 int leastDifference(int usual) => max(500, (usual.abs() * 0.02).round());

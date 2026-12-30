@@ -198,6 +198,40 @@ void main() {
     zeni.dontSee(cost);
   });
 
+  /// The online account is new: all that is known of it is an expense of
+  /// [cents] in November.
+  FakeSupabase withNewAccount(int cents) {
+    final server = FakeSupabase();
+    remove(server.data, (row) => row['account_id'] == DemoHousehold.online);
+    server.data.addTransaction(
+      'new-account',
+      DemoHousehold.online,
+      DateTime(2026, 11, 12),
+      'CB NOUVEAU COMPTE',
+      -cents,
+      'groceries',
+    );
+    return server;
+  }
+
+  testWidgets('a new account in use is said to be waited for', (tester) async {
+    final zeni = await ZeniTester.start(tester, server: withNewAccount(90000));
+    await zeni.openTab('Budget');
+    zeni.dontSee(cost);
+    final waits = RegExp('is known since November: the months can be');
+    await zeni.see(waits);
+    await zeni.tap('Month after month');
+    await zeni.see('Not enough months yet');
+    await zeni.see(waits);
+  });
+
+  testWidgets('a new account that hardly pays changes nothing', (tester) async {
+    final zeni = await ZeniTester.start(tester, server: withNewAccount(300));
+    await zeni.openTab('Budget');
+    await zeni.see(cost);
+    zeni.dontSee(RegExp('is known since'));
+  });
+
   testWidgets('hidden amounts stay hidden', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.tapIcon('Hide the amounts');
