@@ -138,10 +138,10 @@ class _Losses extends ConsumerWidget {
     };
     final accounts = {
       for (final account in [...?ref.watch(cachedAccountsProvider).value])
-        if (account.spaceId == personal?.id) account.id,
+        if (account.spaceId == personal?.id) account.id: account,
     };
     final transactions = [...?ref.watch(everyTransactionProvider).value]
-        .where((transaction) => accounts.contains(transaction.accountId));
+        .where((transaction) => accounts.containsKey(transaction.accountId));
     final waiting = ref.watch(
       waitingListProvider.select((changes) => changes.length),
     );
@@ -158,7 +158,7 @@ class _Losses extends ConsumerWidget {
             leading: const Icon(Icons.receipt_long_outlined),
             title: Text(
               l10n.deleteAccountOperations(
-                accounts.length,
+                accounts.values.where((account) => !account.isCard).length,
                 transactions.length,
               ),
             ),

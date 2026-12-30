@@ -150,7 +150,7 @@ void main() {
     verify(() => expenses.share(transactionId: 't1', spaceId: 'h')).called(1);
   });
 
-  testWidgets('a card transaction shows its card and can be shared', (
+  testWidgets('a card transaction shows its bank and can be shared', (
     tester,
   ) async {
     when(accounts.watchAccounts).thenAnswer(
@@ -162,6 +162,7 @@ void main() {
           connectionId: 'c1',
           kind: AccountKind.checking,
           name: 'Visa',
+          institutionName: 'BoursoBank',
           balance: Money.eur(0),
           isCard: true,
         ),
@@ -182,7 +183,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Visa'), findsOneWidget);
+    expect(find.text('BoursoBank'), findsOneWidget);
+    expect(find.textContaining('Visa'), findsNothing);
     expect(find.text('Shared expense'), findsOneWidget);
   });
 

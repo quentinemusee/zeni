@@ -52,10 +52,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final account = ref.watch(shownAccountProvider(_accountId));
-    final others = [
-      ...?ref.watch(accountsProvider).value,
-      ...?ref.watch(cardsProvider).value,
-    ];
+    final others = ref.watch(accountsProvider).value ?? const [];
     final withOperations = ref
         .watch(accountsWithOperationsProvider)
         .any((other) => other.id == _accountId);
@@ -70,7 +67,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         appBar: AppBar(
           title: Text(account?.name ?? l10n.accountsTitle),
           actions: [
-            if (account != null && !account.isCard)
+            if (account != null)
               IconButton(
                 tooltip: l10n.accountOptions,
                 icon: const Icon(Icons.more_vert),
@@ -297,27 +294,6 @@ class _BalanceState extends ConsumerState<_Balance> {
     final amountStyle = theme.textTheme.displaySmall?.copyWith(
       fontWeight: FontWeight.w600,
     );
-
-    if (account.isCard) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.accountSpentThisMonth(
-                context.money(
-                  ref.watch(accountSpentThisMonthProvider(account.id)),
-                ),
-              ),
-              style: theme.textTheme.headlineSmall,
-            ),
-            if (account.institutionName != null)
-              Text(account.institutionName!, style: muted),
-          ],
-        ),
-      );
-    }
 
     final history = balanceHistory(
       account,

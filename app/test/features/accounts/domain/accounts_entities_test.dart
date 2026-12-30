@@ -66,6 +66,21 @@ void main() {
       expect(a.toString(), contains('Livret A'));
     });
 
+    test('a payment card goes by its bank', () {
+      String shown({required bool isCard, String? bank}) => Account(
+        id: 'a',
+        spaceId: 's',
+        kind: AccountKind.checking,
+        name: 'Visa',
+        institutionName: bank,
+        balance: const Money.eur(0),
+        isCard: isCard,
+      ).shownName;
+      expect(shown(isCard: true, bank: 'BoursoBank'), 'BoursoBank');
+      expect(shown(isCard: true), 'Visa');
+      expect(shown(isCard: false, bank: 'BoursoBank'), 'Visa');
+    });
+
     test('shows the end of its IBAN', () {
       String? end(String? iban) => Account(
         id: 'a',

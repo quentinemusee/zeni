@@ -37,7 +37,7 @@ void main() {
         DemoHousehold.pea,
       }.contains(row['account_id']),
     );
-    await zeni.see('5 accounts and ${transactions.length} transactions');
+    await zeni.see('4 accounts and ${transactions.length} transactions');
     await zeni.see('You leave Maison');
     await zeni.see(RegExp('You owe €53.53 to Alex Martin'));
     await zeni.see(RegExp('Zeni will consider this settled'));

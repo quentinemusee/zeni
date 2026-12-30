@@ -66,7 +66,7 @@ class TransactionTile extends ConsumerWidget {
         : categoryName(l10n, category);
     final details = [
       if (showDate) l10n.formatShortDate(transaction.bookedAt),
-      ?account?.name,
+      ?account?.shownName,
       if (transaction.isShared) l10n.accountShared,
       if (transaction.isPending) l10n.transactionPending,
     ].join(' · ');
