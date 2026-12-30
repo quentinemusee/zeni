@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(48);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has two current accounts in EUR and one in CHF; she shares
@@ -207,6 +207,45 @@ select results_eq(
   $$values ('EUR', false)$$,
   'and goes back to EUR without any current account'
 );
+
+insert into public.accounts (id, owner_space_id, kind, name, currency)
+values
+  ('b0000000-0000-0000-0000-000000000004',
+   current_setting('test.bob_space')::uuid, 'checking', 'Euros', 'EUR');
+insert into public.accounts (id, owner_space_id, kind, name, currency)
+values
+  ('b0000000-0000-0000-0000-000000000005',
+   current_setting('test.bob_space')::uuid, 'checking', 'Francs', 'CHF');
+select results_eq(
+  $$select * from pg_temp.main(current_setting('test.bob_space')::uuid)$$,
+  $$values ('EUR', false)$$,
+  'as many accounts in CHF as in EUR: the main currency stays'
+);
+
+insert into public.accounts (id, owner_space_id, kind, name, currency)
+values
+  ('b0000000-0000-0000-0000-000000000006',
+   current_setting('test.bob_space')::uuid, 'checking', 'More francs', 'CHF');
+select results_eq(
+  $$select * from pg_temp.main(current_setting('test.bob_space')::uuid)$$,
+  $$values ('CHF', false)$$,
+  'more accounts in CHF: CHF'
+);
+
+insert into public.budgets (space_id, category_id, currency)
+values (current_setting('test.bob_space')::uuid, null, 'CHF');
+delete from public.accounts
+where id in ('b0000000-0000-0000-0000-000000000005',
+  'b0000000-0000-0000-0000-000000000006');
+select results_eq(
+  $$select s.main_currency, s.main_currency_chosen, b.currency
+    from public.spaces s join public.budgets b on b.space_id = s.id
+    where s.id = current_setting('test.bob_space')::uuid$$,
+  $$values ('CHF', false, 'CHF')$$,
+  'a space that has a budget no longer changes currency by itself'
+);
+delete from public.budgets
+where space_id = current_setting('test.bob_space')::uuid;
 delete from public.accounts where id::text like 'b0000000%';
 
 -- ---------------------------------------------------------------------------
@@ -455,8 +494,8 @@ set local role authenticated;
 select results_eq(
   $$select * from public.uncounted_spending(
       current_setting('test.space')::uuid, current_setting('test.m')::date)$$,
-  $$values ('CHF', 12000::bigint)$$,
-  'what a provision stands for is not told as not counted'
+  $$values ('CHF', 42000::bigint)$$,
+  'the payment of a provision in another currency is not counted either'
 );
 reset role;
 
@@ -528,6 +567,30 @@ select results_eq(
   $$select * from pg_temp.main('50000000-0000-0000-0000-000000000001')$$,
   $$values ('EUR', false)$$,
   'a member the change did without undoes it: the space follows its accounts'
+);
+
+-- A plan agreed after the space changed currency is in the new one.
+select pg_temp.as_user('alice', format(
+  'select public.propose_contributions(%L, %L, 100000, 5)',
+  '50000000-0000-0000-0000-000000000001', 'equal'));
+select pg_temp.as_user('alice', format(
+  'select public.set_space_currency(%L, %L)',
+  '50000000-0000-0000-0000-000000000001', 'USD'));
+select pg_temp.as_user('bob', format(
+  'select public.respond_to_request(%L, true)', r.id))
+from public.space_requests r
+where r.status = 'pending' and r.kind = 'main_currency';
+select pg_temp.as_user('bob', format(
+  'select public.respond_to_request(%L, true)', r.id))
+from public.space_requests r
+where r.status = 'pending' and r.kind = 'contribution_plan';
+select results_eq(
+  $$select r.payload ->> 'currency', p.currency, p.need_cents
+    from public.contribution_plans p
+    join public.space_requests r
+      on r.space_id = p.space_id and r.kind = 'contribution_plan'$$,
+  $$values ('EUR', 'USD', 100000::bigint)$$,
+  'contributions proposed in EUR and agreed in a space now in USD are in USD'
 );
 
 -- ---------------------------------------------------------------------------

@@ -104,8 +104,9 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
 
 - `spaces.main_currency` (ISO 4217) comes with the space, and
   `spaces.main_currency_chosen` tells whether a member chose it. While nobody
-  did, triggers on `accounts` keep it on the currency of most current accounts
-  of the space. `private.space_currency` reads it: budgets, the goal of the
+  did, and while the space has no budget, goal without an account, provision
+  or contribution plan, triggers on `accounts` keep it on the currency of most
+  current accounts of the space (a tie keeps the present one). `private.space_currency` reads it: budgets, the goal of the
   month, provisions, `contribution_need` and the `month_ended` push follow.
 - `set_space_currency(p_space_id, p_currency)` chooses it; `null` gives the
   choice back to the accounts. A personal space changes at once. A shared
@@ -117,8 +118,9 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
 - `budget_progress` did not change: it counts the expenses in the currency of
   the budgets. `uncounted_spending(p_space_id, p_month)` returns
   `(currency, spent_cents)` for the expenses of the budget month in every
-  other currency, those attached to a provision left out; no row when there
-  is none.
+  other currency, attached to a provision or not; no row when there is none.
+- A contribution plan is written in the main currency of the day it is
+  applied, not in the one its request was made in.
 - `match_transfers` and `match_provisions` only pair within one currency. No
   function pairs two transactions by hand: a member gives the "Internal transfer"
   category to each side. `link_provision` stays open to every currency.

@@ -3,9 +3,10 @@
 -- * A space has a main currency: the one its budgets, its monthly savings
 --   goal, its provisions and its contributions are in. It follows the
 --   currency of most of its current accounts (EUR without any) until a member
---   chooses one; in a shared space the choice is a shared setting, agreed
---   like the others. Changing it keeps every amount and changes its currency:
---   nothing is converted.
+--   chooses one, or until the space plans something: what is planned never
+--   changes currency by itself. In a shared space the choice is a shared
+--   setting, agreed like the others. Choosing another one keeps every amount
+--   and changes its currency: nothing is converted.
 -- * What the month spent in another currency is no longer left out silently:
 --   `uncounted_spending` gives it, by currency.
 -- * Two transactions are paired as a transfer, and a transaction is linked
@@ -26,7 +27,33 @@ alter table public.spaces
   -- Whether a member chose it; it follows the current accounts otherwise.
   add column main_currency_chosen boolean not null default false;
 
--- The currency most current accounts of the space use, EUR without any.
+-- What the currency of a space was guessed to be at each call until now.
+update public.spaces s
+set main_currency = guessed.currency
+from (
+  select distinct on (a.owner_space_id) a.owner_space_id, a.currency
+  from public.accounts a
+  where a.kind = 'checking'
+  group by a.owner_space_id, a.currency
+  order by a.owner_space_id, count(*) desc, a.currency
+) guessed
+where guessed.owner_space_id = s.id and s.main_currency <> guessed.currency;
+
+-- A space that has budgets keeps their currency: nothing planned changes
+-- currency with this migration unless a space had planned in several.
+update public.spaces s
+set main_currency = planned.currency
+from (
+  select distinct on (b.space_id) b.space_id, b.currency
+  from public.budgets b
+  group by b.space_id, b.currency
+  order by b.space_id, count(*) desc, b.currency
+) planned
+where planned.space_id = s.id and s.main_currency <> planned.currency;
+
+-- The currency most current accounts of the space use, EUR without any. When
+-- several currencies have as many accounts, the main currency stays if it is
+-- one of them.
 create function private.majority_currency(p_space_id uuid)
 returns text
 language sql
@@ -36,17 +63,34 @@ set search_path = ''
 as $$
   select coalesce(
     (select a.currency from public.accounts a
+     join public.spaces s on s.id = a.owner_space_id
      where a.owner_space_id = p_space_id and a.kind = 'checking'
-     group by a.currency
-     order by count(*) desc, a.currency
+     group by a.currency, s.main_currency
+     order by count(*) desc, a.currency = s.main_currency desc, a.currency
      limit 1),
     'EUR'
   );
 $$;
 
-update public.spaces s
-set main_currency = private.majority_currency(s.id)
-where s.main_currency <> private.majority_currency(s.id);
+-- Whether a space planned something in its main currency.
+create function private.plans_in_main_currency(p_space_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+      select 1 from public.budgets b where b.space_id = p_space_id)
+    or exists (
+      select 1 from public.savings_goals g
+      where g.space_id = p_space_id and g.account_id is null)
+    or exists (
+      select 1 from public.provisions p where p.space_id = p_space_id)
+    or exists (
+      select 1 from public.contribution_plans c
+      where c.space_id = p_space_id);
+$$;
 
 -- What a space plans is in its main currency: the amounts stay, nothing is
 -- converted. A project keeps the currency of the account it follows.
@@ -76,7 +120,8 @@ for each row
 when (old.main_currency is distinct from new.main_currency)
 execute function private.plan_in_main_currency();
 
--- What was planned while the currency of a space was guessed at each call.
+-- What a space planned in another currency than its budgets, while its
+-- currency was guessed at each call.
 update public.budgets b set currency = s.main_currency
 from public.spaces s
 where s.id = b.space_id and b.currency <> s.main_currency;
@@ -91,7 +136,8 @@ update public.contribution_plans c set currency = s.main_currency
 from public.spaces s
 where s.id = c.space_id and c.currency <> s.main_currency;
 
--- A space nobody chose a currency for follows its current accounts.
+-- A space nobody chose a currency for follows its current accounts, as long
+-- as it planned nothing: a budget never changes currency by itself.
 create function private.follow_accounts_currency()
 returns trigger
 language plpgsql
@@ -112,7 +158,8 @@ begin
   set main_currency = private.majority_currency(s.id)
   where s.id = any (spaces)
     and not s.main_currency_chosen
-    and s.main_currency <> private.majority_currency(s.id);
+    and s.main_currency <> private.majority_currency(s.id)
+    and not private.plans_in_main_currency(s.id);
   return null;
 end;
 $$;
@@ -390,13 +437,57 @@ begin
 end;
 $$;
 
+-- Same contract; a plan is in the main currency of the space the day it is
+-- applied, whatever the currency it was proposed or replaced in.
+create or replace function private.set_contribution_plan_now(
+  p_space_id uuid,
+  p_payload jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  deleted boolean := coalesce((p_payload ->> 'deleted')::boolean, false);
+  starts date := private.contribution_start(
+    p_space_id, (p_payload ->> 'due_day')::integer, current_date);
+begin
+  delete from public.contribution_plans
+  where space_id = p_space_id and valid_from >= starts;
+
+  if deleted then
+    insert into public.contribution_plans (space_id, valid_from)
+    select p_space_id, starts
+    where exists (select 1 from private.contribution_plan_at(p_space_id, starts));
+  else
+    insert into public.contribution_plans (space_id, valid_from, mode,
+      need_cents, computed_cents, currency, due_day, shares)
+    values (
+      p_space_id, starts,
+      (p_payload ->> 'mode')::public.contribution_mode,
+      (p_payload ->> 'need_cents')::bigint,
+      (p_payload ->> 'computed_cents')::bigint,
+      private.space_currency(p_space_id),
+      (p_payload ->> 'due_day')::integer,
+      (
+        select coalesce(jsonb_object_agg(x.key, x.value), '{}')
+        from jsonb_each(p_payload -> 'shares') x
+        join public.space_members m
+          on m.space_id = p_space_id and m.user_id::text = x.key
+      )
+    );
+  end if;
+  perform private.match_contributions(p_space_id);
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- What the budgets leave out
 -- ---------------------------------------------------------------------------
 
 -- The expenses of a budget month in another currency than the main one, by
--- currency: no budget counts them. Those linked to a provision are left out
--- here as in the budgets: their provision stands for them.
+-- currency: no budget counts them, linked to a provision or not.
 create function public.uncounted_spending(p_space_id uuid, p_month date)
 returns table (currency text, spent_cents bigint)
 language sql
@@ -412,7 +503,6 @@ as $$
     and f.booked_at between b.starts_on and b.ends_on
   where s.id = p_space_id
     and f.flow = 'expense'
-    and f.provision_id is null
     and f.currency <> s.main_currency
   group by f.currency
   having sum(f.amount_cents) <> 0
@@ -630,6 +720,7 @@ $$;
 
 revoke execute on function
   private.majority_currency(uuid),
+  private.plans_in_main_currency(uuid),
   private.plan_in_main_currency(),
   private.follow_accounts_currency(),
   private.set_space_currency_now(uuid, text, boolean)
