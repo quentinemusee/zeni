@@ -107,6 +107,10 @@
             android:name=".widget.WidgetRefresh"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service
+            android:name=".ForgetPhone"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- Firebase only knows the phone from the moment its user signs in and
              lets the notifications show, until one or the other ends
              (Pushes.kt). -->
