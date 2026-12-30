@@ -5,3 +5,5 @@ main { max-width: 22rem; padding: 2rem; text-align: center; }
 .button { display: inline-block; margin-top: 1rem; padding: .9rem 1.5rem;
   border-radius: 999px; background: #2e6b5e; color: #fff; text-decoration: none;
   font-weight: 600; }
+.failed, .refused .worked { display: none; }
+.refused .failed { display: block; }
