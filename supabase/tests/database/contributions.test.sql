@@ -526,7 +526,7 @@ select results_eq(
     (pg_temp.this_month(), null, null, null, null, null)$$,
   'stopping changes nothing to the months behind'
 );
-select pg_temp.as_user('Alice', format(
+select pg_temp.as_user('Bob', format(
   'select public.revert_request(%L)', r.id))
 from public.space_requests r
 where r.status = 'applied' and r.payload ? 'deleted';
