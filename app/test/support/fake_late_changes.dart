@@ -1,14 +1,15 @@
 part of 'fake_supabase.dart';
 
 /// The changes made without a connection, by the rules of
-/// `20261230100000_offline_changes.sql`: each id is taken once, and answered
-/// with the same word ever after.
+/// `20261230100000_offline_changes.sql` and
+/// `20270102100000_offline_shared_expenses.sql`: each id is
+/// taken once, and answered with the same word ever after.
 extension _FakeLateChanges on FakeSupabase {
   Map<String, FakeFunction> get _lateChangeFunctions => {
     'offline_kinds': FakeFunction(
       const [],
       returns: 'array',
-      (p) => const ['sort', 'split', 'balance', 'read'],
+      (p) => const ['sort', 'split', 'balance', 'read', 'share', 'settle'],
     ),
     'sort_transaction_once': FakeFunction(
       const [
@@ -47,6 +48,33 @@ extension _FakeLateChanges on FakeSupabase {
       optional: const {'p_seen_cents', 'p_seen_at'},
       returns: 'string',
       (p) => _once(p, 'balance', () => _balanceOnce(p)),
+    ),
+    'share_expense_once': FakeFunction(
+      const [
+        'p_operation_id',
+        'p_made_by',
+        'p_transaction_id',
+        'p_sharing',
+        'p_seen',
+      ],
+      optional: const {'p_seen'},
+      returns: 'string',
+      (p) => _once(p, 'share', () => _shareOnce(p)),
+    ),
+    'record_settlement_once': FakeFunction(
+      const [
+        'p_operation_id',
+        'p_made_by',
+        'p_space_id',
+        'p_from',
+        'p_to',
+        'p_amount_cents',
+        'p_currency',
+        'p_seen',
+      ],
+      optional: const {'p_seen'},
+      returns: 'string',
+      (p) => _once(p, 'settle', () => _settleOnce(p)),
     ),
   };
 
@@ -168,6 +196,110 @@ extension _FakeLateChanges on FakeSupabase {
     final seen = p['p_seen_cents'];
     if (seen != null && account['balance_cents'] != seen) return 'kept';
     account['balance_cents'] = p['p_balance_cents'];
+    return 'applied';
+  }
+
+  bool _isMember(Object? space, Object? user) => data.members.any(
+    (row) => row['space_id'] == space && row['user_id'] == user,
+  );
+
+  /// `private.same_sharing`: the shares only count when [other] gives them.
+  static bool _sameSharing(Row current, Row other) {
+    List<String> sorted(Object? shares) => [
+      for (final share in _parts(shares) ?? const <Row>[])
+        if (share['amount_cents'] != 0)
+          '${share['user_id']} ${share['amount_cents']}',
+    ]..sort();
+    return current['space_id'] == other['space_id'] &&
+        current['amount_cents'] == other['amount_cents'] &&
+        (other['shares'] == null ||
+            sorted(current['shares']).join('\n') ==
+                sorted(other['shares']).join('\n'));
+  }
+
+  String _shareOnce(Row p) {
+    final id = p['p_transaction_id'];
+    final wanted = p['p_sharing']! as Row;
+    final seen = p['p_seen'] as Row?;
+    final transaction = data.transactions
+        .where((row) => row['id'] == id)
+        .firstOrNull;
+    if (transaction == null) return 'gone_transaction';
+    final expense = data.sharedExpenses
+        .where((row) => row['transaction_id'] == id)
+        .firstOrNull;
+    final current = <String, Object?>{
+      if (expense != null) ...{
+        'space_id': expense['space_id'],
+        'amount_cents': expense['amount_cents'],
+        'shares': expense['shared_expense_shares'],
+      },
+    };
+    final space = wanted['space_id'];
+    if (space == null) {
+      if (expense == null) return 'applied';
+      if (seen != null && !_sameSharing(current, seen)) return 'kept';
+      _expenseFunctions['unshare_expense']!.run({'p_transaction_id': id});
+      return 'applied';
+    }
+    if (!_isMember(space, user)) return 'gone_space';
+    final shares = _parts(wanted['shares']);
+    if (shares?.any((share) => !_isMember(space, share['user_id'])) ?? false) {
+      return 'gone_member';
+    }
+    final cents = wanted['amount_cents']! as int;
+    if (_sameSharing(current, {
+      ...wanted,
+      'shares': shares ?? DemoHousehold.equalShares(cents),
+    })) {
+      return 'applied';
+    }
+    if (seen != null && !_sameSharing(current, seen)) return 'kept';
+    if (wanted['currency'] != transaction['currency']) return 'refused';
+    if (expense != null) {
+      if (expense['space_id'] == space && expense['amount_cents'] == cents) {
+        _expenseFunctions['set_shared_expense_shares']!.run({
+          'p_transaction_id': id,
+          'p_shares': shares,
+        });
+        return 'applied';
+      }
+      _expenseFunctions['unshare_expense']!.run({'p_transaction_id': id});
+    }
+    _expenseFunctions['share_expense']!.run({
+      'p_transaction_id': id,
+      'p_space_id': space,
+      'p_amount_cents': cents,
+      'p_shares': shares,
+    });
+    return 'applied';
+  }
+
+  String _settleOnce(Row p) {
+    final space = p['p_space_id'];
+    if (!_isMember(space, user)) return 'gone_space';
+    if (!_isMember(space, p['p_from']) || !_isMember(space, p['p_to'])) {
+      return 'gone_member';
+    }
+    final seen = p['p_seen'] as List? ?? const <Object?>[];
+    final others = [
+      for (final row in data.settlements)
+        if (row['space_id'] == space &&
+            row['from_user'] == p['p_from'] &&
+            row['to_user'] == p['p_to'] &&
+            row['currency'] == p['p_currency'] &&
+            !seen.contains(row['id']))
+          row,
+    ];
+    if (others.any(
+      (row) =>
+          row['created_by'] == user &&
+          row['amount_cents'] == p['p_amount_cents'],
+    )) {
+      return 'applied';
+    }
+    if (others.isNotEmpty) return 'kept';
+    _expenseFunctions['record_settlement']!.run(p);
     return 'applied';
   }
 }
