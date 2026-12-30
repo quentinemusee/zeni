@@ -257,12 +257,10 @@ class TransactionSheet extends ConsumerWidget {
                   ContributionRow(transaction: transaction, account: account),
                 if (account != null)
                   ListTile(
-                    leading: _RowIcon(
-                      account.isCard ? Icons.credit_card : account.kind.icon,
-                    ),
+                    leading: _RowIcon(account.kind.icon),
                     title: Text(l10n.transactionAccount),
                     subtitle: Text(
-                      [account.name, ?account.institutionName].join(' · '),
+                      {account.shownName, ?account.institutionName}.join(' · '),
                     ),
                     trailing: accountShown
                         ? const Icon(Icons.chevron_right)

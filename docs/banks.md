@@ -105,8 +105,10 @@ Notes:
   neither shown nor counted.
 - Boursorama exposes each payment card as an account (cash account type
   `CARD`). Cards are stored with `is_card` for their transactions (detail of
-  deferred-debit payments) and hidden from the accounts list and the net
-  worth. PSD2 gives no link between a card and its current account.
+  deferred-debit payments) and shown nowhere as accounts: not in the list,
+  the net worth, the filters nor the number of accounts, and they have no
+  page. An operation paid by card names its bank. PSD2 gives no link between a
+  card and its current account.
 - Bank apps can claim the bank's web links (Android App Links) and take
   over the consent page. Some finish the consent (Crédit Agricole), others
   close without finishing (Boursorama). Zeni runs the provider's pages in a

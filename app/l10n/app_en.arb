@@ -837,8 +837,6 @@
   "@firstUseBody": {"description": "Text of the home screen before the first account"},
   "accountOptions": "Account options",
   "@accountOptions": {"description": "Tooltip of the button opening the actions of an account"},
-  "accountSpentThisMonth": "{amount} spent this month",
-  "@accountSpentThisMonth": {"description": "Under the name of an account", "placeholders": {"amount": {"type": "String"}}},
   "accountCurve": "Balance of the last {days} days: from {from} to {to}",
   "@accountCurve": {"description": "Describes the balance curve for screen readers", "placeholders": {"days": {"type": "int", "format": "decimalPattern"}, "from": {"type": "String"}, "to": {"type": "String"}}},
   "accountBookedHelp": "{amount} booked, the rest is pending",

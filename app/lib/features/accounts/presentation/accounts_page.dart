@@ -36,7 +36,6 @@ class AccountsPage extends ConsumerWidget {
     final loaded = ref.watch(accountsProvider).hasValue;
     final known = ref.watch(accountsKnownProvider).value ?? false;
     final accounts = ref.watch(accountsProvider).value ?? const [];
-    final cards = ref.watch(cardsProvider).value ?? const [];
     final connections = ref.watch(bankConnectionsProvider).value ?? const [];
     final now = ref.watch(clockProvider);
     final groups = groupAccountsByKind(accounts);
@@ -87,8 +86,6 @@ class AccountsPage extends ConsumerWidget {
                     children: [
                       for (final account in group)
                         AccountTile(account: account),
-                      for (final card in cards)
-                        if (card.kind == kind) AccountTile(account: card),
                     ],
                   ),
                 ),
@@ -150,9 +147,8 @@ void showAllTransactions(BuildContext context, WidgetRef ref) {
   const TransactionsRoute().go(context);
 }
 
-/// An account of the list, which opens its page; a payment card tells what
-/// it spent, as its balance means nothing.
-class AccountTile extends ConsumerWidget {
+/// An account of the list, which opens its page.
+class AccountTile extends StatelessWidget {
   /// Creates the tile.
   const new({required this.account, super.key});
 
@@ -160,50 +156,34 @@ class AccountTile extends ConsumerWidget {
   final Account account;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
     final updated = account.isManual ? account.balanceAt : null;
     final details = [
       ?account.institutionName,
       ?account.ibanEnd,
       if (updated != null) l10n.accountUpdatedOn(l10n.formatDate(updated)),
     ].join(' · ');
-    // A card has no balance of its own; its operations may all be on the
-    // account it debits.
-    final spent = account.isCard
-        ? ref.watch(accountSpentThisMonthProvider(account.id))
-        : null;
     return ListTile(
-      leading: Icon(account.isCard ? Icons.credit_card : account.kind.icon),
+      leading: Icon(account.kind.icon),
       title: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: details.isEmpty ? null : Text(details),
-      trailing: spent != null
-          ? spent.isZero
-                ? null
-                : Text(
-                    l10n.accountSpentThisMonth(context.money(spent)),
-                    style: muted,
-                  )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                WaitingMark(
-                  account.id,
-                  padding: const EdgeInsetsDirectional.only(end: 6),
-                ),
-                Text(
-                  context.money(account.expectedBalance ?? account.balance),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          WaitingMark(
+            account.id,
+            padding: const EdgeInsetsDirectional.only(end: 6),
+          ),
+          Text(
+            context.money(account.expectedBalance ?? account.balance),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
+          ),
+        ],
+      ),
       onTap: () => unawaited(openAccount(context, account.id)),
     );
   }
