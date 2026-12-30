@@ -11,6 +11,10 @@ import 'package:zeni/core/ui/confirm.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
+import 'package:zeni/features/late_changes/presentation/figures_without.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/entities/shared_expense.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 import 'package:zeni/features/shared_expenses/presentation/shared_expense_section.dart';
@@ -68,7 +72,7 @@ class BalancePage extends ConsumerWidget {
             32,
           ).aboveNavigationBar(context),
           children: [
-            _DebtsCard(debts: debts),
+            _DebtsCard(debts: debts, spaceId: space.id),
             // With two members, the debt already says it all.
             if (debts.isNotEmpty && balances.length > 2) ...[
               SectionHeader(title: l10n.balanceMembers),
@@ -112,7 +116,9 @@ class BalancePage extends ConsumerWidget {
 
 /// The payments that settle everything, those of the user as buttons.
 class _DebtsCard extends ConsumerWidget {
-  const new({required this.debts});
+  const new({required this.debts, required this.spaceId});
+
+  final String spaceId;
 
   final List<SettleTransfer> debts;
 
@@ -153,6 +159,7 @@ class _DebtsCard extends ConsumerWidget {
               const SizedBox(height: 16),
             ],
             if (debts.isEmpty) const SizedBox(height: 8),
+            FiguresWithout(spaceId: spaceId),
             Text(
               l10n.balanceHelp,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -267,10 +274,19 @@ class _ExpenseTile extends ConsumerWidget {
             l10n.balanceYourPart(context.money(_positive(part.amount))),
         ].join('\n'),
       ),
-      trailing: Text(
-        context.money(expense?.amount ?? transaction.amount, signed: true),
-        style: Theme.of(context).textTheme.bodyLarge
-            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          WaitingMark(
+            transaction.id,
+            padding: const EdgeInsetsDirectional.only(end: 6),
+          ),
+          Text(
+            context.money(expense?.amount ?? transaction.amount, signed: true),
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ],
       ),
       onTap: () =>
           unawaited(showTransactionSheet(context, ref, transaction.id)),
@@ -290,6 +306,11 @@ class _SettlementTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final busy = ref.watch(sharedExpensesControllerProvider).isLoading;
+    // Noted on this phone, and not on the server yet.
+    final waiting = ref
+        .watch(waitingListProvider)
+        .where((change) => change.id == settlement.id)
+        .firstOrNull;
     final Settlement(:spaceId, :fromUser, :toUser, :amount) = settlement;
     return ListTile(
       leading: Icon(Icons.handshake_outlined, color: context.zeniColors.jade),
@@ -305,25 +326,35 @@ class _SettlementTile extends ConsumerWidget {
         [
           l10n.formatShortDate(settlement.createdAt),
           if (settlement.transactionId != null) l10n.balanceFromTransfer,
+          if (waiting != null) l10n.waitingMark,
         ].join(' · '),
       ),
-      trailing: IconButton(
-        tooltip: l10n.delete,
-        icon: const Icon(Icons.delete_outline),
-        onPressed: busy
-            ? null
-            : () async {
-                final controller = ref.read(
-                  sharedExpensesControllerProvider.notifier,
-                );
-                if (await confirmDelete(
-                  context,
-                  l10n.balanceDeleteSettlement,
-                )) {
-                  await controller.deleteSettlement(settlement.id);
-                }
-              },
-      ),
+      trailing: waiting != null
+          ? waiting.left
+                ? null
+                : TextButton(
+                    onPressed: () => unawaited(
+                      ref.read(lateChangesProvider.notifier).undo(waiting.id),
+                    ),
+                    child: Text(l10n.undo),
+                  )
+          : IconButton(
+              tooltip: l10n.delete,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final controller = ref.read(
+                        sharedExpensesControllerProvider.notifier,
+                      );
+                      if (await confirmDelete(
+                        context,
+                        l10n.balanceDeleteSettlement,
+                      )) {
+                        await controller.deleteSettlement(settlement.id);
+                      }
+                    },
+            ),
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/late_changes/domain/usecases/group_returned.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_sheet.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -49,8 +50,13 @@ class ReturnedTile extends ConsumerWidget {
             .where((transaction) => transaction.id == id)
             .firstOrNull;
 
+    _Action see(String transactionId) => _Action(l10n.returnedSee, () {
+      dismiss();
+      unawaited(showTransactionSheet(context, ref, transactionId));
+    }, isMain: true);
+
     switch ((card.word, returned.change)) {
-      case (.goneTransaction, _):
+      case (.goneTransaction, PartsChange()):
         return _Card(
           text: l10n.returnedGone(card.changes.length),
           actions: [
@@ -135,15 +141,7 @@ class ReturnedTile extends ConsumerWidget {
         final now = transaction(change.transactionId);
         return _Card(
           text: l10n.returnedFailed(change.label),
-          actions: [
-            if (now == null)
-              gotIt
-            else
-              _Action(l10n.returnedSee, () {
-                dismiss();
-                unawaited(showTransactionSheet(context, ref, now.id));
-              }, isMain: true),
-          ],
+          actions: [if (now == null) gotIt else see(now.id)],
         );
 
       case (_, final BalanceChange change):
@@ -152,11 +150,82 @@ class ReturnedTile extends ConsumerWidget {
           actions: [gotIt],
         );
 
+      case (.kept, final ShareChange change):
+        return _Card(
+          text: l10n.returnedShared(change.label),
+          actions: [
+            leave(l10n.returnedLeave),
+            _Action(
+              l10n.returnedRetry,
+              () => unawaited(changes.putBack(returned)),
+              isMain: true,
+            ),
+          ],
+        );
+
+      case (.goneTransaction, final ShareChange change):
+        return _Card(
+          text: l10n.returnedShareGone(change.label),
+          actions: [gotIt],
+        );
+
+      case (.failed, final ShareChange change):
+        return _Card(text: l10n.returnedFailed(change.label), actions: again);
+
+      case (final word, final ShareChange change):
+        final now = transaction(change.transactionId);
+        return _Card(
+          text: _groupText(l10n, word, change.label, change.spaceName),
+          actions: [if (now == null) gotIt else see(now.id)],
+        );
+
+      case (.kept, final SettleChange change):
+        return _Card(
+          text: l10n.returnedSettled(settleText(context, ref, change)),
+          actions: [
+            leave(l10n.returnedLeave),
+            _Action(
+              l10n.returnedSettleAnyway,
+              () => unawaited(changes.putBack(returned)),
+              isMain: true,
+            ),
+          ],
+        );
+
+      case (.failed, final SettleChange change):
+        return _Card(
+          text: l10n.returnedFailed(settleText(context, ref, change)),
+          actions: again,
+        );
+
+      case (final word, final SettleChange change):
+        return _Card(
+          text: _groupText(
+            l10n,
+            word,
+            settleText(context, ref, change),
+            change.spaceName,
+          ),
+          actions: [gotIt],
+        );
+
       case (_, ReadChange() || LostChanges()):
         return _Card(text: l10n.returnedLost, actions: [gotIt]);
     }
   }
 }
+
+/// Why the group [space] did not get [what].
+String _groupText(
+  AppLocalizations l10n,
+  ChangeWord word,
+  String what,
+  String space,
+) => switch (word) {
+  .goneSpace => l10n.returnedSpaceGone(what, space),
+  .goneMember => l10n.returnedMemberGone(what, space),
+  _ => l10n.returnedFailed(what),
+};
 
 class _Action {
   const new(this.label, this.run, {this.isMain = false});

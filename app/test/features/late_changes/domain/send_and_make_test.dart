@@ -111,6 +111,27 @@ void main() {
       expect((changes['c2'].change as BalanceChange).seenCents, 100);
     });
 
+    test('a sharing that fails holds what follows, and hands over', () async {
+      final shared = sharedWith('g1', -1000);
+      final changes = MemoryChanges([
+        waiting('c1', share('t1', const Sharing.none(), seen: shared)),
+        waiting('c2', sort('t1', 'food')),
+        waiting('c3', share('t1', shared)),
+      ]);
+      final sender = ScriptedSender({
+        'c1': [down],
+      });
+      final send = SendWaitingChanges(changes, sender);
+      await send('me');
+      // The transaction is not back in the space of the user yet.
+      expect([for (final change in sender.sent) change.id], ['c1']);
+      await send('me');
+      await send('me');
+      expect(changes['c1'].word, ChangeWord.failed);
+      expect((changes['c3'].change as ShareChange).seen, same(shared));
+      expect(changes['c2'].state, ChangeState.sent);
+    });
+
     test('a change that left is handed over too', () async {
       final changes = MemoryChanges([
         waiting('c1', balance('a1', 200), attempts: 2),
@@ -308,6 +329,18 @@ void main() {
       expect(made.valueOrNull?.isKept, isFalse);
       // Nothing of that transaction is sent later, nor hides the new value.
       expect(changes.states, ['c2 waiting', 'c5 waiting']);
+    });
+
+    test('a repayment the server takes settles no other', () async {
+      final changes = MemoryChanges([
+        waiting('c1', settle(5000), state: .returned, word: .kept),
+      ]);
+      await MakeChange(changes)(
+        waiting('c2', settle(3000)),
+        offline: false,
+        attempt: () async => const Ok(null),
+      );
+      expect(changes.states, ['c1 returned']);
     });
 
     test('what never left can be taken back', () async {

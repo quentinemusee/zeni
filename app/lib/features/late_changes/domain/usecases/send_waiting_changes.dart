@@ -21,16 +21,16 @@ final class SendWaitingChanges {
   ///   server made of it.
   /// * Not taken: it comes back, for the user to be told.
   /// * No network: it waits, and so do those after it.
-  /// * The server fails: it waits, with the later changes of its target; the
-  ///   others go on. The third time, it comes back, and the next one of its
-  ///   target takes its place.
+  /// * The server fails: it waits, with the later changes about the same
+  ///   thing; the others go on. The third time, it comes back, and the next
+  ///   one of its target takes its place.
   ///
   /// Tells whether the server could be reached: `false` when a change waits
   /// for the network.
   Future<bool> call(String? userId) async {
     final held = <String>{};
     for (final listed in await _changes.all()) {
-      if (listed.state != .waiting || held.contains(listed.target)) continue;
+      if (listed.state != .waiting || held.contains(listed.about)) continue;
       // Kept by someone else: never sent as this user.
       if (listed.userId != userId) return true;
       final change = await _changes.leave(listed.id);
@@ -49,7 +49,7 @@ final class SendWaitingChanges {
           final attempts = change.attempts + 1;
           if (attempts < maxAttempts) {
             await _changes.mark(change.id, state: .waiting, attempts: attempts);
-            held.add(change.target);
+            held.add(change.about);
           } else if (change.isTold) {
             await _changes.mark(
               change.id,
@@ -80,6 +80,9 @@ final class SendWaitingChanges {
       (final BalanceChange failed, final BalanceChange next)
           when next.seenCents != null =>
         next.withSeen(failed.seenCents),
+      (final ShareChange failed, final ShareChange next)
+          when next.seen != null =>
+        next.withSeen(failed.seen),
       _ => null,
     };
     if (change == null) return;

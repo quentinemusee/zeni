@@ -51,6 +51,47 @@ BalanceChange balance(String account, int cents, {int? seen = 100}) =>
       name: 'Name of $account',
     );
 
+/// [cents] shared with [space], each member of [shares] with a part.
+Sharing sharedWith(String space, int cents, [Map<String, int>? shares]) =>
+    Sharing(
+      spaceId: space,
+      cents: cents,
+      shares: shares == null
+          ? null
+          : [
+              for (final MapEntry(:key, :value) in shares.entries)
+                (userId: key, cents: value),
+            ],
+    );
+
+ShareChange share(
+  String transaction,
+  Sharing wanted, {
+  Sharing? seen = const Sharing.none(),
+}) => ShareChange(
+  transactionId: transaction,
+  wanted: wanted,
+  seen: seen,
+  spaceId: 's1',
+  label: 'Label of $transaction',
+  currency: Currency.eur,
+  payerId: 'me',
+  balanced: true,
+  spaceName: 'Name of the group',
+);
+
+SettleChange settle(int cents, {String to = 'u2', List<String>? seen}) =>
+    SettleChange(
+      spaceId: 'g1',
+      fromUser: 'me',
+      toUser: to,
+      amount: Money.eur(cents),
+      seen: seen ?? const [],
+      spaceName: 'Name of the group',
+      fromName: 'Me',
+      toName: 'Name of $to',
+    );
+
 final madeAt = DateTime.utc(2026, 12, 16, 10);
 
 WaitingChange waiting(
