@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(66);
+select plan(68);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures. Alice's budget month starts on the 10th. She has Main (euros),
@@ -1009,6 +1009,25 @@ select throws_ok(
   $$select 1 from private.transaction_links$$,
   '42501', null,
   'nobody reaches the links by the name of the closed schema'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role": "authenticated"}', true);
+set local role authenticated;
+
+select is_empty(
+  $$select 1 from public.v_transaction_links$$,
+  'a token that names nobody reads no link'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+set local role service_role;
+
+select is(
+  (select count(*)::int from public.v_transaction_links),
+  (select count(*)::int from public.transactions),
+  'the server reads the links of every transaction'
 );
 
 reset role;

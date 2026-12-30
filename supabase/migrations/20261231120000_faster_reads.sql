@@ -91,6 +91,22 @@ as $$
     );
 $$;
 
+-- The transactions shared in a space of the caller (`sees_shared_expense`).
+create function public.shared_transaction_ids()
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(e.transaction_id), '{}'::uuid[])
+  from public.shared_expenses e
+  where e.space_id in (
+    select m.space_id from public.space_members m
+    where m.user_id = (select auth.uid())
+  );
+$$;
+
 -- The categories of the other spaces the caller reads: those of a space that
 -- shows them an account in full (`sees_space_details`) which name, by
 -- themselves or by a subcategory, a part of a transaction shown to them
@@ -123,6 +139,7 @@ revoke execute on function
   public.own_space_ids(),
   public.member_account_ids(),
   public.shown_account_ids(boolean),
+  public.shared_transaction_ids(),
   public.shown_category_ids()
 from public, anon;
 
@@ -130,6 +147,7 @@ grant execute on function
   public.own_space_ids(),
   public.member_account_ids(),
   public.shown_account_ids(boolean),
+  public.shared_transaction_ids(),
   public.shown_category_ids()
 to authenticated, service_role;
 
@@ -142,7 +160,7 @@ create index transaction_splits_space_id_idx
 -- ---------------------------------------------------------------------------
 
 -- For every transaction the caller reads (all of them for the server, which
--- has no caller), what the columns they cannot read say:
+-- has no caller; none for a token of the app that names nobody), what the columns they cannot read say:
 -- * is_mirror: `is_card_mirror`;
 -- * readable: `can_see_transaction`;
 -- * visible_pair_id: `visible_transfer_pair`;
@@ -196,17 +214,13 @@ select
   ) as shown_as_transfer
 from public.transactions t
 left join public.transactions p on p.id = t.transfer_pair_id
-where (select auth.uid()) is null
+where ((select auth.uid()) is null and current_user <> 'authenticated')
   or t.account_id = any ((select public.member_account_ids())::uuid[])
   or (
     t.mirror_of is null
     and t.account_id = any ((select public.shown_account_ids(true))::uuid[])
   )
-  or exists (
-    select 1 from public.shared_expenses e
-    where e.transaction_id = t.id
-      and e.space_id = any ((select public.own_space_ids())::uuid[])
-  );
+  or t.id = any ((select public.shared_transaction_ids())::uuid[]);
 
 revoke all on private.transaction_links from public, anon, authenticated;
 grant select on private.transaction_links to authenticated, service_role;
@@ -253,11 +267,7 @@ using (
     mirror_of is null
     and account_id = any ((select public.shown_account_ids(true))::uuid[])
   )
-  or exists (
-    select 1 from public.shared_expenses e
-    where e.transaction_id = transactions.id
-      and e.space_id = any ((select public.own_space_ids())::uuid[])
-  )
+  or id = any ((select public.shared_transaction_ids())::uuid[])
 );
 
 -- `can_see_transaction(transaction_id) or (is_space_member(space_id) and
