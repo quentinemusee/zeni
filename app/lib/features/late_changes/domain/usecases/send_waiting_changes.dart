@@ -37,28 +37,25 @@ final class SendWaitingChanges {
       if (change == null) continue;
       switch (await _sender.send(change)) {
         case Ok(value: .applied):
-          await _changes.replace(change.copyWith(state: .sent, word: .applied));
+          await _changes.mark(change.id, state: .sent, word: .applied);
         case Ok(value: .notYours):
           await _changes.remove([change.id]);
         case Ok(value: final word):
-          await _changes.replace(change.copyWith(state: .returned, word: word));
+          await _changes.mark(change.id, state: .returned, word: word);
         case Err(failure: NetworkFailure()):
-          await _changes.replace(change.copyWith(state: .waiting));
+          await _changes.mark(change.id, state: .waiting);
           return false;
         case Err():
           final attempts = change.attempts + 1;
           if (attempts < maxAttempts) {
-            await _changes.replace(
-              change.copyWith(state: .waiting, attempts: attempts),
-            );
+            await _changes.mark(change.id, state: .waiting, attempts: attempts);
             held.add(change.target);
           } else if (change.isTold) {
-            await _changes.replace(
-              change.copyWith(
-                state: .returned,
-                word: .failed,
-                attempts: attempts,
-              ),
+            await _changes.mark(
+              change.id,
+              state: .returned,
+              word: .failed,
+              attempts: attempts,
             );
             await _handOver(change);
           } else {
@@ -85,6 +82,14 @@ final class SendWaitingChanges {
         next.withSeen(failed.seenCents),
       _ => null,
     };
-    if (change != null) await _changes.replace(next.copyWith(change: change));
+    if (change == null) return;
+    final handed = next.copyWith(change: change);
+    // The user may be changing it right now: then it is merged, never
+    // rewritten behind them.
+    if (next.left) {
+      await _changes.replace(handed);
+    } else {
+      await _changes.replaceUnsent(handed);
+    }
   }
 }

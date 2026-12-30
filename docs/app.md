@@ -275,14 +275,23 @@ listed that kind; the explanation then names what still works.
   server holds the changes of that target only, and after three the change
   comes back. A change that waits for the network leaves the sync without a
   connection, whatever the fetch did.
+- **Once a change may have reached the server**, what it holds no longer
+  moves: a later choice follows it, an undo is refused
+  (`replaceUnsent`, `removeUnsent`), and the answer only writes its state
+  (`mark`). A change the server takes online settles everything that waited
+  for the same target.
 - **What comes back** is a card at the top of "To do" (`returned_cards.dart`),
   which stays until the user answers: put mine back (the change again, with
   nothing seen), keep theirs, sort again, try again.
 - **The file** (`WaitingFile`, `WaitingDatabase`) is not the cache: nothing
   else knows what it holds. It has its own key, bound to the user, and
   **migrations** (`drift_schemas/waiting/`): never throw it away for a new
-  version. It only exists while something waits. The file of someone else is
-  deleted unread; one that no key opens is lost work, and a card says so. It
+  version. It only exists while something waits. Beside it, a file names its
+  owner: the file of someone else is deleted unread, and nobody else is told
+  of a loss. One whose key is gone, or no longer opens it, is lost work, and
+  a card tells its owner. A Keystore that fails to answer is not a missing
+  key: the file is left alone, nothing is kept during that launch, and the
+  next one tries again. It
   stays when the server closes the session, and goes when the user signs out
   or deletes the account, after a question that tells how many changes go
   with it.

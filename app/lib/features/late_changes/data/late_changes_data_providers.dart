@@ -16,6 +16,7 @@ WaitingChangesRepository waitingChangesRepository(Ref ref) {
   final repository = DriftWaitingChangesRepository(
     ref.watch(waitingDatabaseProvider),
     ref.watch(localFlagsProvider),
+    lasts: ref.watch(waitingFileProvider).lasts,
   );
   ref.onDispose(() => unawaited(repository.close()));
   return repository;

@@ -110,6 +110,9 @@ class MemoryWaiting implements WaitingFile {
     return lost;
   }
 
+  @override
+  Future<bool> lasts() async => true;
+
   void _drop() {
     _file?.close();
     _file = null;

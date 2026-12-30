@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/repositories/waiting_changes_repository.dart';
 import 'package:zeni/features/late_changes/domain/usecases/make_change.dart';
 import 'package:zeni/features/late_changes/domain/usecases/send_waiting_changes.dart';
 
@@ -108,6 +109,39 @@ void main() {
         }),
       )('me');
       expect((changes['c2'].change as BalanceChange).seenCents, 100);
+    });
+
+    test('a change that left is handed over too', () async {
+      final changes = MemoryChanges([
+        waiting('c1', balance('a1', 200), attempts: 2),
+        waiting('c2', balance('a1', 300, seen: 200), left: true),
+        waiting('c3', balance('a2', 300), attempts: 2),
+      ]);
+      await SendWaitingChanges(
+        changes,
+        ScriptedSender({
+          'c1': [down],
+          'c2': [cut],
+          'c3': [down],
+        }),
+      )('me');
+      expect((changes['c2'].change as BalanceChange).seenCents, 100);
+      expect(changes['c2'].left, isTrue);
+    });
+
+    test('what a change holds no longer moves once it left', () async {
+      final changes = MemoryChanges([waiting('c1', sort('t1', 'food'))]);
+      final make = MakeChange(changes);
+      // While the server answers, the user chooses again, then takes back.
+      final sender = _Meanwhile(() async {
+        expect(await make.undo('c1'), isFalse);
+        await make.keep(waiting('c2', sort('t1', 'gifts', seen: ['food'])));
+      });
+      await SendWaitingChanges(changes, sender)('me');
+      expect(changes.states, ['c1 sent', 'c2 waiting']);
+      expect((changes['c1'].change as SortChange).categoryId, 'food');
+      expect(changes['c1'].word, ChangeWord.applied);
+      expect((changes['c2'].change as SortChange).categoryId, 'gifts');
     });
 
     test('what was put above everything stays so after a failure', () async {
@@ -235,6 +269,47 @@ void main() {
       expect(changes.states, ['c3 waiting']);
     });
 
+    test('a choice that leaves meanwhile is followed, not rewritten', () async {
+      final changes = _Leaving([
+        waiting('c1', sort('t1', 'food', seen: ['misc'])),
+      ]);
+      final made = await MakeChange(changes)
+          .keep(waiting('c2', sort('t1', 'gifts', seen: ['food'])));
+      expect(made.keptId, 'c2');
+      expect(changes.states, ['c1 sending', 'c2 waiting']);
+      expect((changes['c1'].change as SortChange).categoryId, 'food');
+      expect((changes['c2'].change as SortChange).seen, seenIn(['food']));
+    });
+
+    test('a choice that leaves meanwhile is not taken back', () async {
+      final changes = _Leaving([
+        waiting('c1', sort('t1', 'food', seen: ['misc'])),
+      ]);
+      // Back to what the screen showed first: the server has to be told.
+      final made = await MakeChange(changes)
+          .keep(waiting('c2', sort('t1', 'misc', seen: ['food'])));
+      expect(made.keptId, 'c2');
+      expect(changes.states, ['c1 sending', 'c2 waiting']);
+    });
+
+    test('what the server takes settles what waited for it', () async {
+      final changes = MemoryChanges([
+        waiting('c1', sort('t1', 'food')),
+        waiting('c2', sort('t2', 'food')),
+        waiting('c3', sort('t1', 'gifts'), state: .sent, left: true),
+        waiting('c4', sort('t1', 'misc'), state: .returned, word: .kept),
+        waiting('c5', sort('t1', 'misc'), userId: 'someone'),
+      ]);
+      final made = await MakeChange(changes)(
+        waiting('c6', sort('t1', 'sport')),
+        offline: false,
+        attempt: () async => const Ok(null),
+      );
+      expect(made.valueOrNull?.isKept, isFalse);
+      // Nothing of that transaction is sent later, nor hides the new value.
+      expect(changes.states, ['c2 waiting', 'c5 waiting']);
+    });
+
     test('what never left can be taken back', () async {
       final changes = MemoryChanges([
         waiting('c1', sort('t1', 'food')),
@@ -247,6 +322,40 @@ void main() {
       expect(changes.states, ['c2 waiting']);
     });
   });
+}
+
+/// Changes whose first one leaves for the server right after they are read.
+class _Leaving extends MemoryChanges {
+  new(super.changes);
+
+  bool _left = false;
+
+  @override
+  Future<List<WaitingChange>> all() async {
+    final read = await super.all();
+    if (!_left) {
+      _left = true;
+      await leave(read.first.id);
+    }
+    return read;
+  }
+}
+
+/// A server during whose answer something happens.
+class _Meanwhile implements ChangeSender {
+  new(this._happens);
+
+  final Future<void> Function() _happens;
+  bool _happened = false;
+
+  @override
+  Future<Result<ChangeWord, Failure>> send(WaitingChange change) async {
+    if (!_happened) {
+      _happened = true;
+      await _happens();
+    }
+    return const Ok(.applied);
+  }
 }
 
 /// Changes that are gone when they are about to leave.

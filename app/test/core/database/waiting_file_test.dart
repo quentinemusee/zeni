@@ -115,6 +115,83 @@ void main() {
     await next.close(database);
   });
 
+  test('tells nobody else when the key is gone', () async {
+    await keep();
+    FlutterSecureStorage.setMockInitialValues({});
+    final next = waitingFile();
+    final database = WaitingDatabase(next.open('alex'));
+    expect(await changes(database).all(), isEmpty);
+    expect(await next.takeLost(), isFalse);
+    await next.close(database);
+  });
+
+  test('a phone that fails to give the key once loses nothing', () async {
+    await keep();
+    final phone = _FlakyKeys()..isDown = true;
+
+    final next = WaitingFile(storage: phone, directory: () async => folder);
+    final database = WaitingDatabase(next.open('camille'));
+    final repository = DriftWaitingChangesRepository(
+      database,
+      const LocalFlags(),
+      lasts: next.lasts,
+    );
+    await repository.saveKinds({ChangeKind.sort});
+    // Nothing is shown, nothing is told as lost, and nothing more is kept:
+    // it would not outlive the app.
+    expect(await repository.all(), isEmpty);
+    expect(await next.takeLost(), isFalse);
+    expect(await next.lasts(), isFalse);
+    expect(await repository.kinds(), isEmpty);
+    await repository.close();
+    await next.close(database);
+    expect(file.existsSync(), isTrue);
+
+    // The phone answers again: everything is there.
+    phone.isDown = false;
+    final last = WaitingFile(storage: phone, directory: () async => folder);
+    final again = WaitingDatabase(last.open('camille'));
+    expect((await changes(again).all()).single.id, 'c1');
+    expect(await last.lasts(), isTrue);
+    expect(await changes(again).kinds(), {ChangeKind.sort});
+    await last.close(again);
+  });
+
+  test('a change written while the file closes is not deleted', () async {
+    // The write goes a little later each time: before the close looks at
+    // what waits, right after, or once all is closed.
+    for (var turns = 0; turns < 40; turns++) {
+      final first = waitingFile();
+      final database = WaitingDatabase(first.open('camille'));
+      final repository = changes(database);
+      expect(await repository.all(), isEmpty);
+      final closing = first.close(database);
+      for (var i = 0; i < turns; i++) {
+        await (i < 20
+            ? Future<void>.microtask(() {})
+            : Future<void>.delayed(Duration.zero));
+      }
+      var isWritten = true;
+      try {
+        await repository.add(sort('c1'));
+      } on Object {
+        isWritten = false;
+      }
+      await closing;
+
+      final next = waitingFile();
+      final again = WaitingDatabase(next.open('camille'));
+      expect(
+        await changes(again).all(),
+        hasLength(isWritten ? 1 : 0),
+        reason: 'written after $turns turns',
+      );
+      expect(await next.takeLost(), isFalse);
+      await changes(again).remove(['c1']);
+      await next.close(again);
+    }
+  });
+
   test('tells its owner when the file is damaged', () async {
     await keep();
     final bytes = file.readAsBytesSync();
@@ -199,6 +276,45 @@ void main() {
     await only.close(database);
   });
 
+  test(
+    'what left for the server is neither rewritten nor taken back',
+    () async {
+      final only = waitingFile();
+      final database = WaitingDatabase(only.open('camille'));
+      final repository = changes(database);
+      await repository.add(sort('c1'));
+      await repository.add(sort('c2'));
+      final other = sort('c1').copyWith(
+        change: const BalanceChange(
+          accountId: 'a1',
+          balance: Money.eur(500),
+          seenCents: 100,
+          spaceId: 's1',
+          name: 'PEA',
+        ),
+      );
+      expect(await repository.replaceUnsent(other), isTrue);
+      expect((await repository.all()).first.change, isA<BalanceChange>());
+      expect(await repository.removeUnsent('c2'), isTrue);
+      expect(await repository.removeUnsent('c2'), isFalse);
+
+      await repository.leave('c1');
+      expect(await repository.replaceUnsent(sort('c1')), isFalse);
+      expect(await repository.removeUnsent('c1'), isFalse);
+      // The answer only says what became of it.
+      await repository.mark('c1', state: .waiting, attempts: 1);
+      expect(await repository.replaceUnsent(sort('c1')), isFalse);
+      await repository.mark('c1', state: .returned, word: .kept);
+      final kept = (await repository.all()).single;
+      expect(kept.change, isA<BalanceChange>());
+      expect(kept.state, ChangeState.returned);
+      expect(kept.word, ChangeWord.kept);
+      expect(kept.attempts, 1);
+      expect(kept.left, isTrue);
+      await only.close(database);
+    },
+  );
+
   test('the kinds the server takes are remembered beside it', () async {
     final only = waitingFile();
     final database = WaitingDatabase(only.open('camille'));
@@ -229,4 +345,22 @@ void main() {
     await other.close(database);
     expect(file.existsSync(), isTrue);
   });
+}
+
+/// A phone whose Keystore sometimes does not answer.
+class _FlakyKeys extends FlutterSecureStorage {
+  bool isDown = false;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) => isDown
+      ? Future.error(StateError('The Keystore does not answer.'))
+      : super.read(key: key);
 }

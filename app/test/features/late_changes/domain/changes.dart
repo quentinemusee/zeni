@@ -105,6 +105,38 @@ class MemoryChanges implements WaitingChangesRepository {
       queue.removeWhere((change) => ids.contains(change.id));
 
   @override
+  Future<bool> replaceUnsent(WaitingChange change) async {
+    final index = queue.indexWhere((kept) => kept.id == change.id);
+    if (index < 0 || queue[index].left) return false;
+    queue[index] = change;
+    return true;
+  }
+
+  @override
+  Future<bool> removeUnsent(String id) async {
+    final index = queue.indexWhere((kept) => kept.id == id);
+    if (index < 0 || queue[index].left) return false;
+    queue.removeAt(index);
+    return true;
+  }
+
+  @override
+  Future<void> mark(
+    String id, {
+    required ChangeState state,
+    ChangeWord? word,
+    int? attempts,
+  }) async {
+    final index = queue.indexWhere((kept) => kept.id == id);
+    if (index < 0) return;
+    queue[index] = queue[index].copyWith(
+      state: state,
+      word: word,
+      attempts: attempts ?? queue[index].attempts,
+    );
+  }
+
+  @override
   Future<WaitingChange?> leave(String id) async {
     final index = queue.indexWhere((change) => change.id == id);
     if (index < 0) return null;

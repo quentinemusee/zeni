@@ -20,6 +20,24 @@ abstract interface class WaitingChangesRepository {
   /// Forgets the changes with [ids].
   Future<void> remove(Iterable<String> ids);
 
+  /// Puts [change] in the place of the one with its id, as long as that one
+  /// never left the phone; tells whether it did. Once it may have reached
+  /// the server, what it holds no longer moves.
+  Future<bool> replaceUnsent(WaitingChange change);
+
+  /// Forgets the change with [id], as long as it never left the phone; tells
+  /// whether it did.
+  Future<bool> removeUnsent(String id);
+
+  /// Notes what became of the change with [id] once sent, and nothing else:
+  /// what it holds stays as it left.
+  Future<void> mark(
+    String id, {
+    required ChangeState state,
+    ChangeWord? word,
+    int? attempts,
+  });
+
   /// Marks the change with [id] as on its way, before anything is sent: it
   /// may reach the server from now on. Returns it as it is kept, `null` when
   /// it no longer waits.

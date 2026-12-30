@@ -42,7 +42,9 @@ final class MakeChange {
   }) async {
     final keeps = (await _changes.kinds()).contains(change.change.kind);
     if (offline && keeps) return Ok(await keep(change));
-    return switch (await attempt()) {
+    final result = await attempt();
+    if (result is Ok) await _settle(change);
+    return switch (result) {
       Ok() => const Ok(Made.saved()),
       // It may have reached the server: sent again under its id, a value
       // that is already there changes nothing.
@@ -53,19 +55,37 @@ final class MakeChange {
     };
   }
 
+  /// The server has [change], made on what it holds now: what the phone
+  /// kept for the same target is behind it. Sent later, it would come back as
+  /// a choice made meanwhile; left above the cache, it would hide the new
+  /// value.
+  Future<void> _settle(WaitingChange change) async {
+    await _changes.remove([
+      for (final kept in await _changes.all())
+        if (kept.target == change.target && kept.userId == change.userId)
+          kept.id,
+    ]);
+  }
+
   /// Keeps [change] with the others, and forgets what it makes pointless.
   Future<Made> keep(WaitingChange change) async {
-    final Made made;
-    switch (mergeChange(await _changes.all(), change)) {
-      case Added(:final change):
-        await _changes.add(change);
-        made = Made.kept(change.id, canUndo: !change.left);
-      case Replaced(:final change):
-        await _changes.replace(change);
-        made = Made.kept(change.id, canUndo: !change.left);
-      case Removed(:final id):
-        await _changes.remove([id]);
-        made = Made.kept(id, canUndo: false);
+    Made? made;
+    while (made == null) {
+      switch (mergeChange(await _changes.all(), change)) {
+        case Added(:final change):
+          await _changes.add(change);
+          made = Made.kept(change.id, canUndo: !change.left);
+        // The earlier one may leave for the server meanwhile: it is then
+        // followed, not rewritten.
+        case Replaced(:final change):
+          if (await _changes.replaceUnsent(change)) {
+            made = Made.kept(change.id, canUndo: !change.left);
+          }
+        case Removed(:final id):
+          if (await _changes.removeUnsent(id)) {
+            made = Made.kept(id, canUndo: false);
+          }
+      }
     }
     await _changes.remove(staleReturned(await _changes.all()));
     return made;
@@ -73,12 +93,5 @@ final class MakeChange {
 
   /// Takes back the change kept under [id], unless it may have reached the
   /// server; tells whether it did.
-  Future<bool> undo(String id) async {
-    final change = (await _changes.all())
-        .where((change) => change.id == id)
-        .firstOrNull;
-    if (change == null || change.left) return false;
-    await _changes.remove([id]);
-    return true;
-  }
+  Future<bool> undo(String id) => _changes.removeUnsent(id);
 }

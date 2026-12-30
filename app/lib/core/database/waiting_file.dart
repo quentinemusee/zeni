@@ -38,15 +38,25 @@ class WaitingFile {
 
   bool _lost = false;
 
+  /// The key of the file that is open, `null` while none is.
+  String? _key;
+
+  /// Whether the phone could not say which key opens the file: it is left
+  /// alone until the phone answers again.
+  bool _held = false;
+
   /// Opens the changes of [userId]. Those of someone else are gone first.
   DatabaseConnection open(String userId) =>
       DatabaseConnection.delayed(_inTurn(() => _open(userId)));
 
   /// Closes [database], and leaves no file when nothing waits in it.
   Future<void> close(WaitingDatabase database) => _inTurn(() async {
-    final empty = await _isEmpty(database);
+    // Closed first: nothing can be written between the look and the
+    // deletion.
     await database.close();
-    if (empty) await _delete();
+    final key = _key;
+    _key = null;
+    if (key != null && await _isEmpty(await _path, key)) await _delete();
   });
 
   /// Leaves nothing on the phone, neither the file nor its key.
@@ -60,6 +70,10 @@ class WaitingFile {
     return lost;
   });
 
+  /// Whether what is kept here outlives the app. It does not while the phone
+  /// fails to give the key: nothing may then be kept for later.
+  Future<bool> lasts() => _inTurn(() async => !_held);
+
   Future<T> _inTurn<T>(Future<T> Function() action) {
     final done = _last.then((_) => action());
     _last = done.then((_) {}, onError: (_) {});
@@ -68,36 +82,63 @@ class WaitingFile {
 
   Future<DatabaseConnection> _open(String userId) async {
     final path = await _path;
-    final (:owner, :key) = await _entry();
-    var mine = owner == userId ? key : null;
-    if (File(path).existsSync() &&
-        (mine == null || !await _isReadable(path, mine))) {
-      // Nobody's key, or a key that no longer opens it: work is lost. The
-      // file of someone else goes in silence.
-      _lost = owner == null || owner == userId;
-      await _delete();
-      mine = null;
+    final entry = await _entry();
+    final owner = _ownerOf(path);
+    var mine = entry?.owner == userId ? entry?.key : null;
+    _held = false;
+    if (File(path).existsSync()) {
+      if (owner != null && owner != userId) {
+        // The file of someone else goes in silence.
+        await _delete();
+        mine = null;
+      } else if (entry == null) {
+        // The phone did not answer: it may the next time. The file stays as
+        // it is, and nothing is kept until then.
+        _held = true;
+        return DatabaseConnection(NativeDatabase.memory());
+      } else if (mine == null || !await _isReadable(path, mine)) {
+        // No key any more, or a key that no longer opens it: work is lost.
+        _lost = owner == userId;
+        await _delete();
+        mine = null;
+      }
     }
+    final key = _key = mine ?? await _newKey(userId);
+    // Who it belongs to is no secret, and must be known without the key.
+    await File('$path$_ownerSuffix').writeAsString(userId);
     return NativeDatabase.createBackgroundConnection(
       File(path),
-      setup: _unlock(mine ?? await _newKey(userId)),
+      setup: _unlock(key),
     );
+  }
+
+  static const _ownerSuffix = '.owner';
+
+  static String? _ownerOf(String path) {
+    final file = File('$path$_ownerSuffix');
+    try {
+      return file.existsSync() ? file.readAsStringSync() : null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   Future<String> get _path async =>
       p.join((await _directory()).path, 'waiting');
 
-  /// Who the file belongs to, and its key.
-  Future<({String? owner, String? key})> _entry() async {
+  /// Who the key belongs to, and the key: both `null` when the phone keeps
+  /// none. `null` when the phone could not tell, which says nothing about
+  /// the key.
+  Future<({String? owner, String? key})?> _entry() async {
     try {
       final entry = await _storage.read(key: _keyName);
       if (entry?.split(' ') case [final owner, final key]) {
         return (owner: owner, key: key);
       }
+      return (owner: null, key: null);
     } on Object {
-      // The Keystore no longer gives what it was given.
+      return null;
     }
-    return (owner: null, key: null);
   }
 
   Future<String> _newKey(String userId) async {
@@ -114,21 +155,9 @@ class WaitingFile {
     return key;
   }
 
-  static Future<bool> _isEmpty(WaitingDatabase database) async {
-    try {
-      final count = database.waitingChangesTable.id.count();
-      final query = database.selectOnly(database.waitingChangesTable)
-        ..addColumns([count]);
-      return await query.map((row) => row.read(count)).getSingle() == 0;
-    } on Object {
-      // Already closed, or never readable: what it holds is not known.
-      return false;
-    }
-  }
-
   Future<void> _delete() async {
     final path = await _path;
-    for (final suffix in ['', '-journal', '-wal', '-shm']) {
+    for (final suffix in ['', '-journal', '-wal', '-shm', _ownerSuffix]) {
       final file = File('$path$suffix');
       if (file.existsSync()) await file.delete();
     }
@@ -155,6 +184,9 @@ class WaitingInMemory extends WaitingFile {
 
   @override
   Future<bool> takeLost() async => false;
+
+  @override
+  Future<bool> lasts() async => true;
 }
 
 /// Gives [key] to SQLite, which encrypts every page with it.
@@ -176,6 +208,25 @@ Future<bool> _isReadable(String path, String key) => Isolate.run(() {
   try {
     _unlock(key)(database);
     return database.select('PRAGMA quick_check(1)').single.columnAt(0) == 'ok';
+  } on SqliteException {
+    return false;
+  } finally {
+    database.close();
+  }
+});
+
+/// Whether the file at [path], closed, holds no change. What cannot be
+/// read is not known to be empty.
+Future<bool> _isEmpty(String path, String key) => Isolate.run(() {
+  if (!File(path).existsSync()) return true;
+  final database = sqlite3.open(path);
+  try {
+    _unlock(key)(database);
+    final isMade = database
+        .select("select 1 from sqlite_master where name = 'waiting_changes'")
+        .isNotEmpty;
+    return !isMade ||
+        database.select('select 1 from waiting_changes limit 1').isEmpty;
   } on SqliteException {
     return false;
   } finally {

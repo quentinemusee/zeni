@@ -10,7 +10,9 @@ import 'package:zeni/features/late_changes/domain/repositories/waiting_changes_r
 /// [WaitingChangesRepository] in the encrypted file of [WaitingDatabase].
 class DriftWaitingChangesRepository implements WaitingChangesRepository {
   /// Creates the repository.
-  new(this._database, this._flags);
+  new(this._database, this._flags, {this._lasts = _always});
+
+  static Future<bool> _always() async => true;
 
   final WaitingDatabase _database;
 
@@ -18,6 +20,10 @@ class DriftWaitingChangesRepository implements WaitingChangesRepository {
   /// user: it is remembered beside the file, which only exists while
   /// something waits.
   final LocalFlags _flags;
+
+  /// Whether what is kept outlives the app: when it does not, nothing is
+  /// taken late, whatever the server says.
+  final Future<bool> Function() _lasts;
   final _kindsSaved = StreamController<Set<ChangeKind>>.broadcast();
 
   $WaitingChangesTableTable get _table => _database.waitingChangesTable;
@@ -92,6 +98,41 @@ class DriftWaitingChangesRepository implements WaitingChangesRepository {
   }
 
   @override
+  Future<bool> replaceUnsent(WaitingChange change) async {
+    final written =
+        await (_database.update(_table)
+              ..where((row) => row.id.equals(change.id) & _isUnsent(row)))
+            .write(_row(change));
+    return written > 0;
+  }
+
+  @override
+  Future<bool> removeUnsent(String id) async {
+    final gone = await (_database.delete(
+      _table,
+    )..where((row) => row.id.equals(id) & _isUnsent(row))).go();
+    return gone > 0;
+  }
+
+  /// One statement decides and writes: nothing leaves in between.
+  static Expression<bool> _isUnsent($WaitingChangesTableTable row) =>
+      row.left.equals(false) & row.state.equals(ChangeState.waiting.name);
+
+  @override
+  Future<void> mark(
+    String id, {
+    required ChangeState state,
+    ChangeWord? word,
+    int? attempts,
+  }) => (_database.update(_table)..where((row) => row.id.equals(id))).write(
+    WaitingChangesTableCompanion(
+      state: Value(state.name),
+      word: Value(word?.wire),
+      attempts: attempts == null ? const Value.absent() : Value(attempts),
+    ),
+  );
+
+  @override
   Future<WaitingChange?> leave(String id) => _database.transaction(() async {
     final left =
         await (_database.update(_table)..where(
@@ -120,20 +161,23 @@ class DriftWaitingChangesRepository implements WaitingChangesRepository {
   }
 
   @override
-  Future<Set<ChangeKind>> kinds() async => {
+  Future<Set<ChangeKind>> kinds() async =>
+      await _lasts() ? await _saved() : const {};
+
+  Future<Set<ChangeKind>> _saved() async => {
     for (final kind in ChangeKind.values)
       if (await _flags.read(flag(kind))) kind,
   };
 
   @override
   Future<void> saveKinds(Set<ChangeKind> kinds) async {
-    final known = await this.kinds();
+    final known = await _saved();
     // Told at every sync: nothing to say when nothing moved.
     if (known.length == kinds.length && known.containsAll(kinds)) return;
     for (final kind in ChangeKind.values) {
       await _flags.write(flag(kind), value: kinds.contains(kind));
     }
-    _kindsSaved.add(kinds);
+    _kindsSaved.add(await this.kinds());
   }
 
   /// Stops telling what the server takes.
