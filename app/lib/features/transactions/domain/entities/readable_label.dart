@@ -6,12 +6,35 @@ import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 /// [counterparty] wins when the bank names it. For display only: the rules
 /// and the server work on the normalized label.
 String readableLabel(String rawLabel, {String? counterparty}) {
-  final source = (counterparty ?? '').trim().isEmpty ? rawLabel : counterparty!;
+  final source = (counterparty ?? '').trim().isEmpty
+      ? _shopAndTown(rawLabel)
+      : counterparty!;
   final words = source.split(_spaces).where((word) => word.isNotEmpty).toList();
   final kept = _withoutNoise(words);
   return _capitalized(kept.isEmpty ? words : kept);
 }
 
+/// The [label] of a bank without the backslashes some put between its parts.
+String withoutSeparators(String label) =>
+    label.contains(r'\') ? label.replaceAll(_separators, ' ').trim() : label;
+
+/// The shop and its town when [label] is that of a card payment not booked
+/// yet, `ESCOTA\MANDELIEU LA\ FR`: the country goes, a website too, and so
+/// does the small word that a town cut at 13 characters may end with.
+String _shopAndTown(String label) {
+  final match = _shop.firstMatch(label);
+  if (match == null) return withoutSeparators(label);
+  final town = match.group(2)!.trim().split(_spaces);
+  while (town.isNotEmpty &&
+      (_small.contains(_fold(town.last)) ||
+          _website.hasMatch(_fold(town.last)))) {
+    town.removeLast();
+  }
+  return [match.group(1)!.trim(), ...town].join(' ');
+}
+
+final _separators = RegExp(r'[\\\s]+');
+final _shop = RegExp(r'^([^\\]+)\\([^\\]*)\\\s*[A-Za-z]{2,3}$');
 final _spaces = RegExp(r'[\s_]+');
 final _date = RegExp(r'^\d{1,2}[/.\-]\d{1,2}([/.\-]\d{2,4})?$');
 final _number = RegExp(r'^\d{3,}$');
