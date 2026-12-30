@@ -28,7 +28,7 @@ class ProjectPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(currentBudgetOverviewProvider).value;
-    final currency = overview?.summaries.firstOrNull?.currency ?? Currency.eur;
+    final currency = ref.watch(mainCurrencyProvider);
     if (projectId == null) return _ProjectForm(defaultCurrency: currency);
     return EditedItem(
       loaded: overview != null,

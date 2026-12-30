@@ -78,3 +78,19 @@ class SavingsGoalProgressTable extends Table {
   @override
   Set<Column<Object>> get primaryKey => {spaceId, month, goalId};
 }
+
+/// Cached `public.uncounted_spending` rows: what a budget month spent in
+/// another currency than the main one of the space.
+@DataClassName('UncountedSpendingRow')
+class UncountedSpendingTable extends Table {
+  @override
+  String get tableName => 'uncounted_spending';
+
+  TextColumn get spaceId => text()();
+  DateTimeColumn get month => dateTime()();
+  TextColumn get currency => text()();
+  IntColumn get spentCents => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {spaceId, month, currency};
+}

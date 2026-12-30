@@ -32,7 +32,8 @@ sealed class UpcomingItem {
           UpcomingProvision(provision, upcoming.dueOn),
     ]..sort((a, b) {
       final byDate = a.dueOn.compareTo(b.dueOn);
-      return byDate != 0 ? byDate : a.amount.compareTo(b.amount);
+      // By the figures alone: two of them may be in two currencies.
+      return byDate != 0 ? byDate : a.amount.cents.compareTo(b.amount.cents);
     });
   }
 }

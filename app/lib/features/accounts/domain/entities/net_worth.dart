@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 
@@ -53,30 +54,32 @@ final class NetWorth {
   /// Whether no account is counted.
   bool get isEmpty => lines.isEmpty;
 
-  /// The line of [kind] in euros, or `null` when there is none.
-  NetWorthLine? line(AccountKind kind) => lines
-      .where(
-        (line) => line.kind == kind && line.balance.currency == Currency.eur,
-      )
+  /// The currencies it holds, [main] first when it is one of them, then by
+  /// code: they are never added together.
+  List<Currency> currencies(Currency main) =>
+      mainFirst(lines.map((line) => line.balance.currency), main);
+
+  /// The line of [kind] in [currency], or `null` when there is none.
+  NetWorthLine? line(AccountKind kind, Currency currency) => lines
+      .where((line) => line.kind == kind && line.balance.currency == currency)
       .firstOrNull;
 
-  /// The euro total over every kind (V1 is single-currency).
-  Money get total => _euroLines.fold(
-    const Money.zero(Currency.eur),
-    (sum, line) => sum + line.balance,
-  );
+  /// The total in [currency] over every kind.
+  Money total(Currency currency) =>
+      _linesIn(currency)
+          .fold(Money.zero(currency), (sum, line) => sum + line.balance);
 
-  /// The euro expected total, the booked balance standing in for lines
-  /// without an expected one; `null` when no line has one.
-  Money? get expectedTotal {
-    final lines = _euroLines.toList();
+  /// The expected total in [currency], the booked balance standing in for
+  /// lines without an expected one; `null` when no line has one.
+  Money? expectedTotal(Currency currency) {
+    final lines = _linesIn(currency).toList();
     if (lines.every((line) => line.expectedBalance == null)) return null;
     return lines.fold<Money>(
-      const Money.zero(Currency.eur),
+      Money.zero(currency),
       (sum, line) => sum + (line.expectedBalance ?? line.balance),
     );
   }
 
-  Iterable<NetWorthLine> get _euroLines =>
-      lines.where((line) => line.balance.currency == Currency.eur);
+  Iterable<NetWorthLine> _linesIn(Currency currency) =>
+      lines.where((line) => line.balance.currency == currency);
 }

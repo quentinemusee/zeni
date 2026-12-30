@@ -888,5 +888,16 @@
   "signOutWaitingBody": "{count, plural, =1{1 changement n'est pas encore enregistré. Si vous vous déconnectez, il est perdu.} other{{count} changements ne sont pas encore enregistrés. Si vous vous déconnectez, ils sont perdus.}}",
   "signOutStay": "Rester connecté",
   "deleteWaitingNote": "{count, plural, =1{1 changement pas encore enregistré} other{{count} changements pas encore enregistrés}}",
-  "deleteWaitingHint": "Faits sans connexion, ils sont perdus avec le compte."
+  "deleteWaitingHint": "Faits sans connexion, ils sont perdus avec le compte.",
+  "mainCurrency": "Devise principale",
+  "mainCurrencyAutomatic": "Automatique : {currency}",
+  "mainCurrencyFollow": "Automatique",
+  "mainCurrencyFollowHint": "La devise de la plupart des comptes courants",
+  "mainCurrencyWarning": "Les budgets, les objectifs, les dépenses annuelles et les contributions gardent leurs montants et changent de devise : 400 reste 400. Rien n'est converti.",
+  "mainCurrencyChange": "Changer de devise",
+  "requestMainCurrency": "Devise principale : {currency}",
+  "requestMainCurrencyAutomatic": "Devise principale : automatique ({currency})",
+  "uncountedSpending": "Non compté dans les budgets : {amounts} dépensés dans une autre devise.",
+  "fieldCurrency": "Devise",
+  "figuresCurrency": "Devise des chiffres"
 }

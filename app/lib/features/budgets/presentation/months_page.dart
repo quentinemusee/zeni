@@ -18,6 +18,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/months_story.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
+import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/months_providers.dart';
 import 'package:zeni/features/files/presentation/imports_providers.dart';
@@ -102,6 +103,7 @@ class _MonthsPageState extends ConsumerState<MonthsPage> {
             32,
           ).aboveNavigationBar(context),
           children: [
+            const CurrencySwitch(),
             if (story == null)
               const WaitingForSync()
             else if (!story.isEnough)

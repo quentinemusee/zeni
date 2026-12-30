@@ -114,7 +114,11 @@ class _MonthStoryState extends ConsumerState<MonthStory> {
     final only = references.length == 1
         ? _nameOf(l10n, references.single)
         : null;
-    final limits = widget.overview.budgets;
+    // The limits are in the main currency: they say nothing of another one.
+    final limits = [
+      for (final budget in widget.overview.budgets)
+        if (budget.amount.currency == currency) budget,
+    ];
     final exceeded = limits.where((b) => b.remaining.isNegative).length;
     final lines = [
       if (references.isNotEmpty)
@@ -380,14 +384,17 @@ class _ChangeTile extends StatelessWidget {
 /// The expenses unlike the others of their category.
 class UnusualExpenses extends ConsumerWidget {
   /// Creates the list of those of [recap].
-  const new({required this.recap, super.key});
+  const new({required this.recap, required this.currency, super.key});
 
   /// The month against the ones before it.
   final MonthRecap recap;
 
+  /// The currency the month is told in.
+  final Currency currency;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final spent = ref.watch(spentCentsProvider);
+    final spent = ref.watch(spentCentsProvider(currency));
     return Card(
       child: Column(
         children: [

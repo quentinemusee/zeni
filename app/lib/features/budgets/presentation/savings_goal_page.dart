@@ -11,6 +11,7 @@ import 'package:zeni/features/budgets/domain/entities/savings_goal_progress.dart
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// Sets the amount to put aside every month.
 class SavingsGoalPage extends ConsumerWidget {
@@ -20,15 +21,13 @@ class SavingsGoalPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(currentBudgetOverviewProvider).value;
+    final main = ref.watch(mainCurrencyProvider);
     return EditedItem(
       loaded: overview != null,
       item: overview == null ? null : (goal: overview.monthlyGoal),
       builder: (context, item) => _SavingsGoalForm(
         goal: item.goal,
-        currency:
-            item.goal?.target.currency ??
-            overview?.summaries.firstOrNull?.currency ??
-            Currency.eur,
+        currency: item.goal?.target.currency ?? main,
       ),
     );
   }

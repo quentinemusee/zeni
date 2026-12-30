@@ -124,8 +124,11 @@ List<AccountTransaction> accountTransactions(
 @riverpod
 Money accountSpentThisMonth(Ref ref, String accountId) {
   final month = ref.watch(currentBudgetMonthProvider);
-  final startDay = ref.watch(currentSpaceProvider).value?.budgetMonthStartDay;
-  if (month == null || startDay == null) return const Money.eur(0);
+  final space = ref.watch(currentSpaceProvider).value;
+  final startDay = space?.budgetMonthStartDay;
+  if (month == null || space == null || startDay == null) {
+    return const Money.eur(0);
+  }
   return MoneyFlow.of(
     ref
         .watch(accountTransactionsProvider(accountId))
@@ -138,6 +141,10 @@ Money accountSpentThisMonth(Ref ref, String accountId) {
               month,
         ),
     transfers: true,
+    // A card or an account is in one currency, told even without operations.
+    main:
+        ref.watch(accountsByIdProvider)[accountId]?.balance.currency ??
+        space.mainCurrency,
   ).outgoing;
 }
 
@@ -419,6 +426,7 @@ List<MonthFlow> transactionMonths(Ref ref) {
     last: current,
     startDay: space.budgetMonthStartDay,
     count: 36,
+    main: space.mainCurrency,
   );
 }
 

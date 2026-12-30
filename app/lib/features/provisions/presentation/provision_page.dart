@@ -47,9 +47,7 @@ class ProvisionPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final provisions = ref.watch(provisionsProvider).value;
     if (provisionId == null) {
-      return _ProvisionForm(
-        currency: provisions?.firstOrNull?.amount.currency ?? Currency.eur,
-      );
+      return _ProvisionForm(currency: ref.watch(mainCurrencyProvider));
     }
     return EditedItem(
       loaded: provisions != null,

@@ -9,9 +9,18 @@ class SpacesRemoteDataSource {
 
   final SupabaseClient _client;
 
-  /// Fetches every space visible to the signed-in user.
+  /// Fetches every space visible to the signed-in user. A server that has no
+  /// main currency yet (`42703`) gives them without one.
   Future<List<SpaceDto>> fetchAll() async {
-    final rows = await _client.from('spaces').select(SpaceDto.columns);
-    return rows.map(SpaceDto.fromJson).toList();
+    try {
+      final rows = await _client.from('spaces').select(SpaceDto.columns);
+      return rows.map(SpaceDto.fromJson).toList();
+    } on PostgrestException catch (error) {
+      if (error.code != '42703') rethrow;
+      final rows = await _client
+          .from('spaces')
+          .select(SpaceDto.columnsBeforeCurrencies);
+      return rows.map(SpaceDto.fromJson).toList();
+    }
   }
 }

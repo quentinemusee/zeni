@@ -14,6 +14,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
@@ -238,6 +239,7 @@ class _QueryChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final query = ref.watch(transactionQueryProvider);
     if (query.parts.isEmpty) return const SizedBox.shrink();
+    final currency = ref.watch(mainCurrencyProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Wrap(
@@ -245,7 +247,7 @@ class _QueryChips extends ConsumerWidget {
         children: [
           for (final part in query.parts)
             InputChip(
-              label: Text(queryPartLabel(context, part)),
+              label: Text(queryPartLabel(context, part, currency)),
               onDeleted: () => ref
                   .read(transactionFilterStateProvider.notifier)
                   .search(query.without(part)),
@@ -371,7 +373,7 @@ class _PeriodHeader extends ConsumerWidget {
     final filter = ref.watch(transactionFilterStateProvider);
     final period = ref.watch(shownTransactionPeriodProvider);
     final shown = ref.watch(transactionsInViewProvider);
-    final flow = MoneyFlow.of(shown);
+    final flows = MoneyFlow.each(shown, main: ref.watch(mainCurrencyProvider));
     final state = ref.read(transactionFilterStateProvider.notifier);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
@@ -436,7 +438,8 @@ class _PeriodHeader extends ConsumerWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                FlowTotals(incoming: flow.incoming, outgoing: flow.outgoing),
+                for (final flow in flows)
+                  FlowTotals(incoming: flow.incoming, outgoing: flow.outgoing),
                 Text(
                   l10n.transactionsCount(shown.length),
                   style: theme.textTheme.bodySmall?.copyWith(

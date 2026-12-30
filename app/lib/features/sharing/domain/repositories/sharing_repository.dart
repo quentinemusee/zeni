@@ -1,3 +1,4 @@
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
@@ -92,6 +93,15 @@ abstract interface class SharingRepository {
   Future<Result<void, Failure>> setExpenseSplit(
     String spaceId,
     Map<String, int>? split,
+  );
+
+  /// Chooses the main currency of [spaceId], or lets it follow its current
+  /// accounts again when null. A personal space changes at once; a shared one
+  /// asks its members. What the space plans keeps its amounts and takes the
+  /// new currency: nothing is converted.
+  Future<Result<void, Failure>> setMainCurrency(
+    String spaceId,
+    Currency? currency,
   );
 
   /// Accepts or refuses a request.

@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
@@ -12,16 +13,24 @@ final class MoneyFlow {
   /// Creates a flow.
   const new({required this.incoming, required this.outgoing});
 
-  /// Sums the euro [transactions]; transfers between two accounts of the
-  /// space neither come in nor go out, unless [transfers].
+  /// Sums the [transactions] in one currency: [main], or when none of them
+  /// is in it the currency of the first one, as on the page of an account in
+  /// another currency. Amounts of two currencies are never added. Transfers
+  /// between two accounts of the space neither come in nor go out, unless
+  /// [transfers].
   factory of(
     Iterable<AccountTransaction> transactions, {
     bool transfers = false,
+    Currency main = Currency.eur,
   }) {
+    final currency =
+        transactions.any((transaction) => transaction.amount.currency == main)
+        ? main
+        : transactions.firstOrNull?.amount.currency ?? main;
     var incoming = 0;
     var outgoing = 0;
     for (final AccountTransaction(:amount, :isTransfer) in transactions) {
-      if (amount.currency != Currency.eur || (isTransfer && !transfers)) {
+      if (amount.currency != currency || (isTransfer && !transfers)) {
         continue;
       }
       if (amount.isNegative) {
@@ -31,9 +40,37 @@ final class MoneyFlow {
       }
     }
     return MoneyFlow(
-      incoming: Money.eur(incoming),
-      outgoing: Money.eur(outgoing),
+      incoming: Money(incoming, currency),
+      outgoing: Money(outgoing, currency),
     );
+  }
+
+  /// One flow per currency of the [transactions], [main] first, then by code:
+  /// what a list tells leaves none of them out. Those in which nothing moved
+  /// are skipped, unless nothing moved at all.
+  static List<MoneyFlow> each(
+    Iterable<AccountTransaction> transactions, {
+    required Currency main,
+    bool transfers = false,
+  }) {
+    final flows = [
+      for (final currency in mainFirst(
+        transactions.map((transaction) => transaction.amount.currency),
+        main,
+      ))
+        MoneyFlow.of(
+          transactions.where((t) => t.amount.currency == currency),
+          transfers: transfers,
+          main: currency,
+        ),
+    ];
+    final moved = [
+      for (final flow in flows)
+        if (!flow.isZero) flow,
+    ];
+    return moved.isNotEmpty
+        ? moved
+        : [flows.firstOrNull ?? MoneyFlow.of(const [], main: main)];
   }
 
   /// What came in.
@@ -62,13 +99,16 @@ final class MonthFlow {
   final MoneyFlow flow;
 
   /// The flows of the [count] budget months up to [last], oldest first;
-  /// the months before the first transaction are left out.
+  /// the months before the first transaction are left out. All of them are
+  /// in one currency, as they are compared: [main], or that of the first
+  /// transaction when none is in it.
   static List<MonthFlow> series(
     Iterable<AccountTransaction> transactions, {
     required BudgetMonth last,
     required int startDay,
     int count = 12,
     bool transfers = false,
+    Currency main = Currency.eur,
   }) {
     final byMonth = <BudgetMonth, List<AccountTransaction>>{};
     for (final transaction in transactions) {
@@ -79,6 +119,7 @@ final class MonthFlow {
       (byMonth[month] ??= []).add(transaction);
     }
     if (byMonth.isEmpty) return const [];
+    final currency = MoneyFlow.of(transactions, main: main).net.currency;
     final first = byMonth.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
     final months = <BudgetMonth>[];
     var month = last;
@@ -90,7 +131,13 @@ final class MonthFlow {
       for (final month in months)
         MonthFlow(
           month,
-          MoneyFlow.of(byMonth[month] ?? const [], transfers: transfers),
+          MoneyFlow.of(
+            (byMonth[month] ?? const []).where(
+              (transaction) => transaction.amount.currency == currency,
+            ),
+            transfers: transfers,
+            main: currency,
+          ),
         ),
     ];
   }

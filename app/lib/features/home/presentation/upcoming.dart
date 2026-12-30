@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
@@ -12,6 +13,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/home/domain/entities/upcoming_item.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/domain/entities/readable_label.dart';
@@ -131,9 +133,16 @@ class UpcomingSection extends ConsumerWidget {
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final total = items
-        .where((item) => item.amount.currency == Currency.eur)
-        .fold(const Money.eur(0), (sum, item) => sum + item.amount);
+    // One total per currency, the main one first: nothing is added to it.
+    final totals = [
+      for (final currency in mainFirst(
+        items.map((item) => item.amount.currency),
+        ref.watch(mainCurrencyProvider),
+      ))
+        items
+            .where((item) => item.amount.currency == currency)
+            .fold(Money.zero(currency), (sum, item) => sum + item.amount),
+    ];
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: ExpansionTile(
@@ -144,7 +153,11 @@ class UpcomingSection extends ConsumerWidget {
         leading: const Icon(Icons.schedule),
         title: Text(l10n.upcomingTitle),
         subtitle: Text(
-          l10n.ringExpected(context.money(total, signed: true)),
+          l10n.ringExpected(
+            totals
+                .map((total) => context.money(total, signed: true))
+                .join(', '),
+          ),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

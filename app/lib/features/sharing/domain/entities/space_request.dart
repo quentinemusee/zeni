@@ -22,6 +22,9 @@ enum SpaceRequestKind {
 
   /// The contributions to the joint account.
   contributionPlan,
+
+  /// The main currency of the space.
+  mainCurrency,
 }
 
 /// Where a request stands.

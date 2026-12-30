@@ -7,6 +7,7 @@ import 'package:zeni/features/notifications/domain/entities/app_notification.dar
 import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
 import 'package:zeni/features/notifications/domain/usecases/without_old_reminders.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/spending_rules.dart';
@@ -60,6 +61,7 @@ LargeExpenses largeExpenses(Ref ref) {
   return LargeExpenses.of(
     ref.watch(everyTransactionProvider).value ?? const [],
     today: ref.watch(clockProvider),
+    currency: ref.watch(mainCurrencyProvider),
     isExpense: (transaction) {
       final account = accounts[transaction.accountId];
       final sharedWith = transaction.sharedSpaceId;

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -36,16 +37,19 @@ typedef SpentByCategory = Map<String, int> Function(
 );
 
 /// How each transaction counts as spending in the current space (see
-/// [SpendingRules]).
+/// [SpendingRules]), in [currency]: an expense in another one counts for
+/// nothing, as for the budgets of the server.
 @riverpod
-SpentCents spentCents(Ref ref) {
+SpentCents spentCents(Ref ref, Currency currency) {
   final (:counts, :rules) = ref.watch(_spendingProvider);
-  return (transaction, {categoryId}) => counts(transaction)
+  return (transaction, {categoryId}) =>
+      transaction.amount.currency == currency && counts(transaction)
       ? rules.spentCents(transaction, categoryId: categoryId)
       : 0;
 }
 
-/// The same, one category at a time.
+/// The same, one category at a time and in the currency of the transaction:
+/// who adds them up keeps to one currency.
 @riverpod
 SpentByCategory spentByCategory(Ref ref) {
   final (:counts, :rules) = ref.watch(_spendingProvider);

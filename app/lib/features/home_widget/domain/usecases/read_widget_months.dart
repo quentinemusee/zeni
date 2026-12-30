@@ -26,7 +26,10 @@ final class ReadWidgetMonths {
         startDay: space.budgetMonthStartDay,
       );
       final overview = await _budgets.watchOverview(space.id, month).first;
-      final header = mainHeader(await _provisions.watchHeader(space.id).first);
+      final header = mainHeader(
+        await _provisions.watchHeader(space.id).first,
+        space.mainCurrency,
+      );
       if (overview == null || header == null) continue;
       months.add(
         WidgetMonth.build(
