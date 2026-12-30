@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yet_another_json_isolate/yet_another_json_isolate.dart';
@@ -12,9 +13,55 @@ import 'package:zeni/features/contributions/domain/usecases/split_need.dart';
 import 'demo_household.dart';
 import 'fake_postgrest.dart';
 
+part 'fake_auth.dart';
 part 'fake_contributions.dart';
 part 'fake_imports.dart';
 part 'fake_late_changes.dart';
+
+/// Where the client keeps what proves that a link was asked for from here.
+class _MemoryStorage extends GotrueAsyncStorage {
+  final _items = <String, String>{};
+
+  @override
+  Future<String?> getItem({required String key}) async => _items[key];
+
+  @override
+  Future<void> removeItem({required String key}) async => _items.remove(key);
+
+  @override
+  Future<void> setItem({required String key, required String value}) async =>
+      _items[key] = value;
+}
+
+/// An account that signs in with a password.
+class FakeEmailAccount {
+  new({required this.password, this.name = 'Camille', this.isConfirmed = true});
+
+  String password;
+
+  /// The name typed when the account was created.
+  final String name;
+
+  /// Whether the link of the first mail was opened.
+  bool isConfirmed;
+}
+
+/// A mail of the server, with the link it carries.
+class FakeMail {
+  const new({required this.to, required this.kind, required this.link});
+
+  final String to;
+
+  /// `signup` or `recovery`.
+  final String kind;
+
+  /// Where the reader arrives once the server has checked the link of the
+  /// mail: the page of the website that hands it to the app.
+  final Uri link;
+
+  /// What Android gives the app when the link is opened on the phone.
+  String get appLink => '${link.path}?${link.query}';
+}
 
 /// Decodes on the spot: a real isolate never answers under fake time.
 class _InlineJson implements YAJsonIsolate {
@@ -155,6 +202,21 @@ class FakeSupabase {
   /// Whether the server still knows the session of the phone.
   bool knowsSession = true;
 
+  /// How the session of the phone was opened: `google` or `email`.
+  String provider = 'google';
+
+  /// The address of the account the session belongs to.
+  String email = 'camille@example.org';
+
+  /// The accounts that sign in with a password, by address.
+  final Map<String, FakeEmailAccount> emailAccounts = {};
+
+  /// The mails the server has sent, the last one at the end.
+  final List<FakeMail> mails = [];
+
+  /// What the links of the mails stand for, until they are used.
+  final Map<String, ({String email, String challenge})> _authCodes = {};
+
   /// What a sync with any bank ends with: `ok`, `expired`, `rate_limited`
   /// or `failed`.
   String bankOutcome = 'ok';
@@ -190,7 +252,10 @@ class FakeSupabase {
     'publishable-key',
     httpClient: _FakeHttp(this),
     isolate: _InlineJson(),
-    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    authOptions: AuthClientOptions(
+      autoRefreshToken: false,
+      pkceAsyncStorage: _MemoryStorage(),
+    ),
     postgrestOptions: const PostgrestClientOptions(retryEnabled: false),
   );
 
@@ -210,7 +275,7 @@ class FakeSupabase {
       if (failures[name] case final failure?) throw failure;
       final json =
           (body.isEmpty ? null : jsonDecode(body)) ?? const <String, Object?>{};
-      if (area == 'auth') return _auth(name, request);
+      if (area == 'auth') return _auth(name, request, json as Row);
       if (area == 'functions') {
         return jsonResponse(_edge(name, json as Row), request: request);
       }
@@ -243,7 +308,11 @@ class FakeSupabase {
         surprises.add('$name: ${error.message}');
       }
       return jsonResponse(
-        area == 'functions' ? {'error': error.code} : error.toJson(),
+        switch (area) {
+          'functions' => {'error': error.code},
+          'auth' => {'error_code': error.code, 'msg': error.message},
+          _ => error.toJson(),
+        },
         request: request,
         status: error.status,
       );
@@ -297,6 +366,8 @@ class FakeSupabase {
   static String session({
     bool expired = false,
     String user = DemoHousehold.me,
+    String email = 'camille@example.org',
+    String provider = 'google',
   }) {
     String encode(Object value) =>
         base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
@@ -306,22 +377,37 @@ class FakeSupabase {
       'access_token': '${encode({'alg': 'none'})}.${encode(claims)}.signature',
       'token_type': 'bearer',
       'refresh_token': 'refresh-token',
-      'user': {
-        'id': user,
-        'aud': 'authenticated',
-        'email': 'camille@example.org',
-      },
+      'user': _userJson(user: user, email: email, provider: provider),
     });
   }
 
-  http.Response _auth(String name, http.BaseRequest request) {
+  static Row _userJson({
+    required String user,
+    required String email,
+    required String provider,
+  }) => {
+    'id': user,
+    'aud': 'authenticated',
+    'email': email,
+    'app_metadata': {
+      'provider': provider,
+      'providers': [provider],
+    },
+  };
+
+  Object? get _session =>
+      jsonDecode(session(user: user, email: email, provider: provider));
+
+  http.Response _auth(String name, http.BaseRequest request, Row body) {
     switch ((name, request.url.queryParameters['grant_type'])) {
       case ('token', 'id_token'):
         knowsSession = true;
+        provider = 'google';
+        email = 'camille@example.org';
         if (data.profiles.isEmpty) data.welcomeCamille();
-        return jsonResponse(jsonDecode(session(user: user)), request: request);
+        return jsonResponse(_session, request: request);
       case ('token', 'refresh_token') when knowsSession:
-        return jsonResponse(jsonDecode(session(user: user)), request: request);
+        return jsonResponse(_session, request: request);
       case ('token', 'refresh_token'):
         return jsonResponse(
           {'error_code': 'refresh_token_not_found', 'msg': 'Not found'},
@@ -338,7 +424,10 @@ class FakeSupabase {
           status: 403,
         );
       default:
-        return _unknown(name);
+        return jsonResponse(
+          _emailAuth(name, request.url.queryParameters, body),
+          request: request,
+        );
     }
   }
 
@@ -407,6 +496,7 @@ class FakeSupabase {
           throw const FakePostgrestError('invalid_request', '');
         }
         data.forgetCamille();
+        emailAccounts.remove(email);
         knowsSession = false;
         return {'deleted': true};
       default:

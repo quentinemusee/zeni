@@ -37,6 +37,28 @@ void main() {
       }
     });
 
+    test('leaves the links of the mails to their page', () {
+      for (final link in [
+        '/auth/confirm?code=1',
+        '/auth/reset?code=1',
+        '/dev/auth/confirm?code=1',
+        '/dev/auth/reset?error=access_denied',
+      ]) {
+        for (final signedIn in [true, false]) {
+          expect(redirect(link, signedIn: signedIn), isNull);
+        }
+      }
+    });
+
+    test('keeps the link through the sign-in with an address', () {
+      final signIn = Uri(
+        path: '/sign-in/email',
+        queryParameters: {'from': '/invite?t=abc'},
+      );
+      expect(redirect('$signIn', signedIn: false), isNull);
+      expect(redirect('$signIn', signedIn: true), '/invite?t=abc');
+    });
+
     test('only follows the links of the app', () {
       for (final other in ['https://evil.test/invite?t=1', '/settings', '::']) {
         final signIn = Uri(path: '/sign-in', queryParameters: {'from': other});

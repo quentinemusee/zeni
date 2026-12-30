@@ -48,6 +48,30 @@ void main() {
     expect(failureFromError(StateError('x')), isA<UnexpectedFailure>());
   });
 
+  test('failureFromError tells what Supabase Auth refused', () {
+    Failure of(String code, {String status = '400'}) =>
+        failureFromError(AuthApiException('', statusCode: status, code: code));
+
+    expect(of('invalid_credentials'), isA<WrongCredentialsFailure>());
+    expect(of('user_already_exists'), isA<EmailTakenFailure>());
+    expect(of('weak_password'), isA<WeakPasswordFailure>());
+    expect(of('same_password'), isA<WeakPasswordFailure>());
+    expect(
+      failureFromError(
+        AuthWeakPasswordException(message: '', statusCode: '422', reasons: []),
+      ),
+      isA<WeakPasswordFailure>(),
+    );
+    expect(of('email_not_confirmed'), isA<EmailNotConfirmedFailure>());
+    expect(of('over_email_send_rate_limit'), isA<TooManyAttemptsFailure>());
+    expect(of('other', status: '429'), isA<TooManyAttemptsFailure>());
+    expect(of('flow_state_not_found'), isA<LinkExpiredFailure>());
+    expect(of('email_address_invalid'), isA<InvalidInputFailure>());
+    expect(of('signup_disabled'), isA<UnexpectedFailure>());
+    expect(of('unexpected_failure', status: '500'), isA<UnexpectedFailure>());
+    expect(of('session_not_found', status: '403'), isA<UnauthorizedFailure>());
+  });
+
   test('guardRemote tells why calls made together failed', () async {
     Future<int> ok() async => 1;
     Future<int> offline() async => throw const SocketException('offline');
