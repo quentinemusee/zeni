@@ -105,22 +105,32 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
 - `spaces.main_currency` (ISO 4217) comes with the space, and
   `spaces.main_currency_chosen` tells whether a member chose it. While nobody
   did, and while the space has no budget, goal without an account, provision
-  or contribution plan, triggers on `accounts` keep it on the currency of most
-  current accounts of the space (a tie keeps the present one). `private.space_currency` reads it: budgets, the goal of the
-  month, provisions, `contribution_need` and the `month_ended` push follow.
+  or contribution plan (`private.planned_currency` is `null`), triggers on
+  `accounts` keep it on the currency of most current accounts of the space (a
+  tie keeps the present one). The migration itself reads the same function: a
+  space that had planned something took the currency of its plans, the others
+  that of their accounts. `private.space_currency` reads it: budgets, the goal
+  of the month, provisions, `contribution_need` and the `month_ended` push
+  follow.
 - `set_space_currency(p_space_id, p_currency)` chooses it; `null` gives the
   choice back to the accounts. A personal space changes at once. A shared
   space gets a request of kind `main_currency`, payload
   `{"currency": "CHF", "chosen": true}`, `previous` in the same shape.
+  Undoing it gives back both exactly, whatever the accounts became since.
 - A change of `main_currency` gives its currency to the budgets, the goals
   without an account, the provisions and the contribution plans of the space,
-  amounts untouched: what a space plans is always in its main currency.
+  amounts untouched: what a space plans is always in its main currency. Only a
+  goal that was in another currency, that of an account it no longer follows,
+  keeps it.
 - `budget_progress` did not change: it counts the expenses in the currency of
   the budgets. `uncounted_spending(p_space_id, p_month)` returns
   `(currency, spent_cents)` for the expenses of the budget month in every
   other currency, attached to a provision or not; no row when there is none.
 - A contribution plan is written in the main currency of the day it is
-  applied, not in the one its request was made in.
+  applied, not in the one its request was made in. Only a transfer in that
+  currency pays a part: `contribution_transfers` gives the others the status
+  `uncounted`, with their sender and their own month, and `contribution_months`
+  has a row for whoever sent nothing else.
 - `match_transfers` and `match_provisions` only pair within one currency. No
   function pairs two transactions by hand: a member gives the "Internal transfer"
   category to each side. `link_provision` stays open to every currency.
@@ -151,6 +161,15 @@ In the app, one rule: the main currency first, the others after it by code
   what is expected one total per currency, "Where does this amount come
   from?" one block per currency, the Budget tab one line of figures per
   currency (`BudgetOverview.currencies`, `summaryIn`).
+- What is left out is said beside the figure: under the bars of the
+  transactions, the currency of the bars and what moved in the others
+  (`MonthFlow.leftOut`); under a member, what they paid in another currency
+  than their part (`TransferOrigin.uncounted`), and on that transfer that it
+  is not counted; above the past payments a yearly expense may start from,
+  that only those in its currency are offered.
+- An amount in a search is looked for in the currency typed with it
+  (`> 50 €`, `100 CHF`), and in every currency when there is none: its chip
+  then shows the number alone (`AmountPart.currency`).
 - "Not counted in the budgets" under the figures of the Budget tab, and under the
   detail of the ring, is `uncounted_spending`, kept in `UncountedSpendingTable`
   with the rest of the month (`BudgetOverview.uncounted`), so it is there
@@ -174,7 +193,8 @@ In the app, one rule: the main currency first, the others after it by code
   one first. As the accounts may change the main currency of a space, a change
   of an account reads the spaces again.
 - Tests: `DemoHousehold.addSwissAccount()` gives Camille an account in
-  francs with a year of transactions; the usual household stays in euros.
+  francs with a year of transactions, and `addSwissContribution()` a transfer
+  in francs to the group; the usual household stays in euros.
   `FakeSupabase.missing` takes `FakeSupabase.mainCurrency`,
   `set_space_currency` and `uncounted_spending` for an older server
   (`test/journeys/currencies_test.dart`).
