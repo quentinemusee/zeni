@@ -243,3 +243,26 @@ Deno.test("a run out of time gives back what it has not started", async () => {
   assertEquals(outbox.claims, 1);
   assertEquals(errors, ["Push run out of time: 2 notifications wait for the next one"]);
 });
+
+Deno.test("a cleaning that fails gives back what has not started all the same", async () => {
+  const outbox = new FakeOutbox([[
+    subscription("n1", [{ token: "gone", locale: "fr" }]),
+    subscription("n2", [{ token: "late", locale: "fr" }]),
+  ]]);
+  outbox.forgetDevices = () => Promise.reject(new Error("no database"));
+  const sender = new FakeSender({ gone: "gone" });
+  let clock = 0;
+  const send = sender.send.bind(sender);
+  sender.send = (message) => {
+    clock += 1000;
+    return send(message);
+  };
+  await logsOf(() =>
+    assertRejects(
+      () => pushNotifications(outbox, sender, { budgetMs: 500, now: () => clock }),
+      Error,
+      "no database",
+    )
+  );
+  assertEquals(outbox.released, [["n2"]]);
+});

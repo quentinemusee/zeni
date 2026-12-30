@@ -75,6 +75,11 @@ void main() {
     await check('group');
     await zeni.tap('Balance');
     await check('balance');
+    zeni.server.data.debtPaidOn = '2026-12-10';
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see(RegExp('a transfer of this amount'));
+    await check('debt a transfer may have paid');
   }
 
   /// Opens the sheets, the dialogs and the forms, and checks each.

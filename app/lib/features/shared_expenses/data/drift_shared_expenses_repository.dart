@@ -140,14 +140,36 @@ class DriftSharedExpensesRepository implements SharedExpensesRepository {
           );
 
   @override
+  Stream<List<DebtPayment>> watchPayments(String spaceId) =>
+      (_database.select(
+        _database.settleTransfersTable,
+      )..where((row) => row.spaceId.equals(spaceId))).watch().map(
+        (rows) => [
+          for (final row in rows)
+            if (row.paidOn case final paidOn?)
+              (
+                fromUser: row.fromUser,
+                toUser: row.toUser,
+                currency: Currency.fromCode(row.currency),
+                on: paidOn,
+              ),
+        ],
+      );
+
+  @override
   Future<Result<void, Failure>> refresh(String spaceId) =>
       guardRemote(() async {
-        final (expenses, settlements, balances, plan) = await (
+        final (expenses, settlements, balances, plan, payments) = await (
           _remote.fetchExpenses(),
           _remote.fetchSettlements(),
           _remote.fetchBalances(spaceId),
           _remote.fetchPlan(spaceId),
+          _remote.fetchPayments(spaceId),
         ).wait;
+        final paidOn = {
+          for (final dto in payments)
+            (dto.currency, dto.fromUser, dto.toUser): dto.bookedOn,
+        };
         await _database.transaction(() async {
           // Expenses and settlements: the whole visible set, so the ones
           // taken back or of a space left disappear.
@@ -212,6 +234,9 @@ class DriftSharedExpensesRepository implements SharedExpensesRepository {
                     fromUser: dto.fromUser,
                     toUser: dto.toUser,
                     amountCents: dto.amountCents,
+                    paidOn: Value(
+                      paidOn[(dto.currency, dto.fromUser, dto.toUser)],
+                    ),
                   ),
               ]),
           );

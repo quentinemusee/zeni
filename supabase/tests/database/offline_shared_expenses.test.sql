@@ -556,12 +556,16 @@ select is(
 -- A transfer the server recognised: nobody noted it.
 reset role;
 delete from public.settlements;
-insert into public.settlements
-  (space_id, from_user, to_user, amount_cents, currency, transaction_id)
-values (current_setting('test.home')::uuid,
-  '22222222-2222-2222-2222-222222222222',
-  '11111111-1111-1111-1111-111111111111', 1500, 'EUR',
-  current_setting('test.taxi')::uuid);
+with recognised as (
+  insert into public.settlements
+    (space_id, from_user, to_user, amount_cents, currency)
+  values (current_setting('test.home')::uuid,
+    '22222222-2222-2222-2222-222222222222',
+    '11111111-1111-1111-1111-111111111111', 1500, 'EUR')
+  returning id
+)
+insert into public.settlement_transfers (settlement_id, transaction_id)
+select id, current_setting('test.taxi')::uuid from recognised;
 set local role authenticated;
 select is(
   pg_temp.settle('10', 'home', 1500), 'kept',

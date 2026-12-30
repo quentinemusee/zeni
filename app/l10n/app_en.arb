@@ -717,6 +717,8 @@
   "@balanceSettlements": {"description": "Section: payments between members."},
   "balanceFromTransfer": "Recognized from a transfer",
   "@balanceFromTransfer": {"description": "A settlement found from bank transfers."},
+  "balanceMaybePaid": "{side, select, to{On {date}, a transfer of this amount reached your account. If it paid this debt, record it.} other{On {date}, a transfer of this amount left your account. If it paid this debt, record it.}}",
+  "@balanceMaybePaid": {"description": "Under a debt, only for the owner of the transfer; side is to when the user is owed, from when they owe", "placeholders": {"side": {"type": "String"}, "date": {"type": "String"}}},
   "balanceDeleteSettlement": "Delete this settlement? The debt it settled comes back.",
   "@balanceDeleteSettlement": {"description": "Asks before deleting a settlement."},
   "spaceExpenseSplit": "Default split of shared expenses",

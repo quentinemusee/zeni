@@ -143,6 +143,7 @@ class FakeSupabase {
     mainCurrency,
     'set_space_currency',
     'uncounted_spending',
+    'settle_plan_payments',
   };
 
   /// In [missing]: the spaces have no main currency yet, and a `select` that
@@ -1953,6 +1954,23 @@ class FakeSupabase {
           },
       ];
     }),
+    'settle_plan_payments': FakeFunction(
+      const ['p_space_id'],
+      returns: 'rows',
+      (p) {
+        final plan = _expenseFunctions['space_settle_plan']!.run(p)!;
+        return [
+          if (data.debtPaidOn case final day?)
+            for (final debt in (plan as List<Object?>).cast<Row>())
+              {
+                'currency': debt['currency'],
+                'from_user': debt['from_user'],
+                'to_user': debt['to_user'],
+                'booked_on': day,
+              },
+        ];
+      },
+    ),
     'share_expense': FakeFunction(
       const ['p_transaction_id', 'p_space_id', 'p_amount_cents', 'p_shares'],
       (p) {

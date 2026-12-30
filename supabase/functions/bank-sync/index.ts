@@ -3,8 +3,10 @@
  * - From the app (user JWT): the user's active connections, or one of them.
  * - From pg_cron (`x-cron-secret` header): every active connection. Everyone
  *   sleeps then: the alerts are pushed later, by the job of the morning.
+ *   The consents that could not be closed are tried again.
  */
 
+import { closeOpenSessions } from "../_shared/bank/consent.ts";
 import { type PsuHeaders, psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
 import {
@@ -80,5 +82,6 @@ Deno.serve(handler(async (request) => {
     trigger === "scheduled" ? () => null : pushSender,
     results.filter(({ outcome }) => outcome === "ok").map((result) => result.connection_id),
   ));
+  if (trigger === "scheduled") await inBackground(closeOpenSessions(provider, store));
   return json({ results });
 }));

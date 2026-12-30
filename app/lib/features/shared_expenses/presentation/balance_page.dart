@@ -153,6 +153,7 @@ class _DebtsCard extends ConsumerWidget {
                 debtText(context, ref, debt),
                 style: theme.textTheme.titleLarge,
               ),
+              _PaymentHint(debt: debt),
               const SizedBox(height: 12),
               SettleButton(debt: debt, filled: true),
               const SizedBox(height: 16),
@@ -166,6 +167,42 @@ class _DebtsCard extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells the user that one of their transfers may have paid [debt]: they
+/// alone know, since the group may not see the account it is on.
+class _PaymentHint extends ConsumerWidget {
+  const new({required this.debt});
+
+  final SettleTransfer debt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final payments =
+        ref.watch(debtPaymentsProvider(debt.spaceId)).value ?? const [];
+    final payment = payments
+        .where(
+          (payment) =>
+              payment.fromUser == debt.fromUser &&
+              payment.toUser == debt.toUser &&
+              payment.currency == debt.amount.currency,
+        )
+        .firstOrNull;
+    if (payment == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        context.l10n.balanceMaybePaid(
+          paymentSide(ref, from: debt.fromUser, to: debt.toUser),
+          context.l10n.formatShortDate(payment.on),
+        ),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );
