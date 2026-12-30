@@ -59,11 +59,11 @@ A personal expense marked as shared (see the section Shared expenses) becomes vi
 
 ### Agreements between members and global authorization
 
-Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
+Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, two common accounts that are the same one, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
 
 - Each member can **give their authorization for everything** in a shared space: the changes proposed by the other members then apply immediately, without waiting for their confirmation.
 - If all the members except the author of the change have given this authorization, the change applies as soon as it is made.
-- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there.
+- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there. Accounts that became one are the exception: they do not come apart.
 - The authorization is off by default and can be withdrawn at any time.
 - It never covers what belongs to one person alone: the visibility of their personal accounts, their declared income, their personal categories. Only their owner changes them.
 

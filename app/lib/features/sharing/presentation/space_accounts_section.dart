@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
@@ -8,6 +9,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/sharing/domain/entities/account_visibility.dart';
 import 'package:zeni/features/sharing/domain/entities/common_account.dart';
+import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/presentation/account_sharing_tiles.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -182,7 +184,8 @@ class SpaceAccountsSection extends ConsumerWidget {
     }
   }
 
-  /// Asks whether [account] is one of [candidates], and merges it if so.
+  /// Asks whether [account] is one of [candidates]; if so they become one,
+  /// once the other members agree.
   Future<void> _askSame(
     BuildContext context,
     WidgetRef ref,
@@ -213,10 +216,15 @@ class SpaceAccountsSection extends ConsumerWidget {
       ),
     );
     if (same == null) return;
-    final merged = await ref
+    final done = await ref
         .read(sharingControllerProvider.notifier)
         .mergeAccount(account.id, same.id);
-    if (merged && context.mounted) {
+    if (!done || !context.mounted) return;
+    final me = ref.read(authUserIdProvider);
+    final members = ref.read(spaceMembersProvider(space.id)).value ?? const [];
+    if (me != null && changeNeedsAgreement(members, me)) {
+      showMessage(context, l10n.agreementSent);
+    } else {
       showMessage(context, l10n.spaceAccountMerged);
     }
   }

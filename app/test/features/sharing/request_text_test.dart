@@ -36,6 +36,16 @@ void main() {
     replaced: replaced,
   );
 
+  test('accounts that become one are both named', () {
+    expect(
+      read(SpaceRequestKind.accountMerge, const {
+        'account_name': 'Savings',
+        'into_name': 'Livret A',
+      }),
+      'Join “Savings” with “Livret A”: one account, for good',
+    );
+  });
+
   test('a budget is set, changed or removed', () {
     const kind = SpaceRequestKind.budget;
     const food = {'category_id': 'c-food', 'amount_cents': 30000};

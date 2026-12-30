@@ -1654,6 +1654,8 @@ class FakeSupabase {
         _space(space)['expense_split'] = payload['split'];
       case 'combined_view':
         _space(space)['combined_view'] = true;
+      case 'account_merge':
+        data.accounts.removeWhere((row) => row['id'] == payload['account_id']);
       case 'main_currency':
         _setCurrency(
           space,
@@ -1822,8 +1824,14 @@ class FakeSupabase {
       },
     ),
     'merge_common_account': FakeFunction(const ['p_account_id', 'p_into'], (p) {
-      data.accounts.removeWhere((row) => row['id'] == p['p_account_id']);
-      return const _Nothing();
+      final account = _account(p['p_account_id']);
+      final into = _account(p['p_into']);
+      return _changeShared(account['owner_space_id'], 'account_merge', {
+        'account_id': account['id'],
+        'account_name': account['name'],
+        'into_id': into['id'],
+        'into_name': into['name'],
+      }, () => data.accounts.remove(account));
     }),
     'unshare_account': FakeFunction(const ['p_account_id'], (p) {
       _account(p['p_account_id'])['owner_space_id'] = DemoHousehold.meSpace;
