@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/domain/usecases/watch_personal_space.dart';
@@ -54,3 +56,12 @@ Stream<Space?> currentSpace(Ref ref) {
       .watchSpaces()
       .map((spaces) => shownSpace(spaces, selected));
 }
+
+/// The main currency of the space shown: the one of what it plans, and of the
+/// figures that come first; the euro until it is synced.
+@riverpod
+Currency mainCurrency(Ref ref) => ref.watch(
+  currentSpaceProvider.select(
+    (space) => space.value?.mainCurrency ?? Currency.eur,
+  ),
+);

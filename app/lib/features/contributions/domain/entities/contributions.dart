@@ -33,6 +33,9 @@ enum TransferOrigin {
 
   /// One of several members, who has to say.
   unknown,
+
+  /// A member, in another currency than the parts: it pays none.
+  uncounted,
 }
 
 /// What is known of a transfer to a joint account: who sent it, the month it
@@ -155,6 +158,21 @@ final class Contributions {
     }
     return null;
   }
+
+  /// The transfers of the member and the month of [part]: those that pay it,
+  /// or when not [counted] those in another currency.
+  Iterable<String> transfersOf(
+    MemberContribution part, {
+    bool counted = true,
+  }) => transfers.values
+      .where(
+        (transfer) =>
+            transfer.origin ==
+                (counted ? TransferOrigin.member : TransferOrigin.uncounted) &&
+            transfer.userId == part.userId &&
+            transfer.month == part.month,
+      )
+      .map((transfer) => transfer.transactionId);
 
   /// The transfers that several members may have sent.
   Iterable<String> get unknownTransfers => transfers.values

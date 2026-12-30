@@ -18,3 +18,7 @@ service-account*.json
 # Supabase local state
 supabase/.branches/
 supabase/.temp/
+
+# Claude Code: what is local to one machine
+.claude/settings.local.json
+.claude/worktrees/

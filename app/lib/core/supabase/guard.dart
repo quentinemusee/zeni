@@ -90,6 +90,14 @@ AsyncError? _firstOf(Object? errors) => switch (errors) {
     final AsyncError? d,
   ) =>
     a ?? b ?? c ?? d,
+  (
+    final AsyncError? a,
+    final AsyncError? b,
+    final AsyncError? c,
+    final AsyncError? d,
+    final AsyncError? e,
+  ) =>
+    a ?? b ?? c ?? d ?? e,
   final List<AsyncError?> all => all.nonNulls.firstOrNull,
   _ => null,
 };

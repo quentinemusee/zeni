@@ -47,9 +47,7 @@ class ProvisionPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final provisions = ref.watch(provisionsProvider).value;
     if (provisionId == null) {
-      return _ProvisionForm(
-        currency: provisions?.firstOrNull?.amount.currency ?? Currency.eur,
-      );
+      return _ProvisionForm(currency: ref.watch(mainCurrencyProvider));
     }
     return EditedItem(
       loaded: provisions != null,
@@ -117,7 +115,11 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
   }
 
   Future<void> _pickSource(String spaceId) async {
-    final picked = await pickPastPayment(context, spaceId);
+    final picked = await pickPastPayment(
+      context,
+      spaceId,
+      currency: widget.currency,
+    );
     if (picked == null || !mounted) return;
     final category = ref.read(categoriesByIdProvider)[picked.categoryId];
     setState(() {

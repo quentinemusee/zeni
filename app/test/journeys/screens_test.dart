@@ -232,6 +232,48 @@ void main() {
     await zeni.screenshot('month_over_shared');
   });
 
+  screens('two currencies', server: FakeSupabase()..data.addSwissAccount(), (
+    zeni,
+  ) async {
+    await zeni.tap(RegExp('^Disponible'));
+    await zeni.see(RegExp('^Non compté'));
+    await zeni.screenshot('currencies_available');
+    await zeni.back();
+    await zeni.openTab('Comptes');
+    await zeni.screenshot('currencies_accounts');
+    await zeni.openTab('Opérations');
+    await zeni.screenshot('currencies_transactions');
+    await zeni.openTab('Budget');
+    await zeni.screenshot('currencies_budgets');
+    await zeni.tapIcon('Mois précédent');
+    await zeni.screenshot('currencies_month_over');
+    await zeni.tap(RegExp('^Un mois vous coûte'));
+    await zeni.tap('CHF');
+    await zeni.screenshot('currencies_months');
+  });
+
+  screens(
+    'contribution in another currency',
+    server: FakeSupabase()..data.addSwissContribution(),
+    (zeni) async {
+      await zeni.tap('Maison');
+      await zeni.tap('Espace partagé');
+      await zeni.tap('Contributions');
+      await zeni.see(RegExp('Non compté'));
+      await zeni.screenshot('currencies_contributions');
+    },
+  );
+
+  screens('main currency', (zeni) async {
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.tap('Devise principale');
+    await zeni.screenshot('currency_choice');
+    await zeni.tap('CHF');
+    await zeni.screenshot('currency_warning');
+    await zeni.tap('Changer de devise');
+    await zeni.screenshot('currency_chosen');
+  });
+
   screens('first days of a month', today: DateTime(2027, 1, 2), (zeni) async {
     await zeni.see('Décembre est terminé');
     await zeni.screenshot('month_over_home');

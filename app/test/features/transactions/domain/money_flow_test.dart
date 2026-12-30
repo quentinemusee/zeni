@@ -46,6 +46,51 @@ void main() {
       expect(MoneyFlow.of(const []).isZero, isTrue);
     });
 
+    test('sums one currency: the main one, or that of the list', () {
+      final usd = Currency('USD');
+      final dollars = MoneyFlow.of(moves, main: usd);
+      expect(dollars.outgoing, Money(900, usd));
+      expect(dollars.incoming, Money.zero(usd));
+      // Nothing in the main one, as on an account in another currency.
+      final chf = Currency('CHF');
+      expect(
+        MoneyFlow.of([transaction(-900, currency: usd)], main: chf).outgoing,
+        Money(900, usd),
+      );
+      expect(MoneyFlow.of(const [], main: chf).net, Money.zero(chf));
+    });
+
+    test('gives one flow per currency, the main one first', () {
+      final chf = Currency('CHF');
+      final usd = Currency('USD');
+      final mixed = [
+        transaction(-900, currency: usd),
+        transaction(-300, currency: chf),
+        transaction(700, currency: chf),
+        transaction(-1000),
+        transaction(-50, currency: Currency('GBP'), transfer: true),
+      ];
+      expect(
+        [
+          for (final flow in MoneyFlow.each(mixed, main: Currency.eur))
+            (flow.incoming, flow.outgoing),
+        ],
+        [
+          (const Money.eur(0), const Money.eur(1000)),
+          (Money(700, chf), Money(300, chf)),
+          (Money.zero(usd), Money(900, usd)),
+        ],
+      );
+      // Nothing moved: one empty flow, in the currency of the list.
+      expect(MoneyFlow.each(const [], main: chf).single.net, Money.zero(chf));
+      expect(
+        MoneyFlow.each([
+          transaction(-50, currency: usd, transfer: true),
+        ], main: chf).single.net,
+        Money.zero(usd),
+      );
+    });
+
     test('counts transfers for a single account', () {
       expect(
         MoneyFlow.of(moves, transfers: true).outgoing,
@@ -74,6 +119,64 @@ void main() {
           (BudgetMonth(2026, 11), 4000),
         ],
       );
+    });
+
+    test('compares the months in one currency', () {
+      final chf = Currency('CHF');
+      List<Money> spent(Currency main) => [
+        for (final month in MonthFlow.series(
+          [
+            transaction(-1000, bookedAt: DateTime(2026, 11, 5)),
+            transaction(-9000, bookedAt: DateTime(2026, 12, 5), currency: chf),
+          ],
+          last: BudgetMonth(2026, 12),
+          startDay: 1,
+          main: main,
+        ))
+          month.flow.outgoing,
+      ];
+      expect(spent(Currency.eur), const [Money.eur(1000), Money.eur(0)]);
+      expect(spent(chf), [Money.zero(chf), Money(9000, chf)]);
+      // Neither is the main one: the first by code.
+      expect(spent(Currency('USD')), [Money.zero(chf), Money(9000, chf)]);
+    });
+
+    test('tells what the months leave out', () {
+      final chf = Currency('CHF');
+      final usd = Currency('USD');
+      final all = [
+        transaction(-1000, bookedAt: DateTime(2026, 11, 5)),
+        transaction(-2000, bookedAt: DateTime(2026, 12, 5), currency: usd),
+        transaction(900, bookedAt: DateTime(2026, 12, 6), currency: chf),
+        // Before the months shown, or only moved.
+        transaction(-7000, bookedAt: DateTime(2026, 10, 5), currency: chf),
+        transaction(
+          -50,
+          bookedAt: DateTime(2026, 12, 5),
+          currency: Currency('GBP'),
+          transfer: true,
+        ),
+      ];
+      List<MoneyFlow> leftOut(Iterable<AccountTransaction> transactions) =>
+          MonthFlow.leftOut(
+            MonthFlow.series(
+              transactions,
+              last: BudgetMonth(2026, 12),
+              startDay: 1,
+              count: 2,
+            ),
+            transactions,
+            startDay: 1,
+          );
+      expect(
+        [for (final flow in leftOut(all)) (flow.incoming, flow.outgoing)],
+        [
+          (Money(900, chf), Money.zero(chf)),
+          (Money.zero(usd), Money(2000, usd)),
+        ],
+      );
+      expect(leftOut(all.take(1)), isEmpty);
+      expect(leftOut(const []), isEmpty);
     });
 
     test('keeps the latest months, and nothing without transactions', () {

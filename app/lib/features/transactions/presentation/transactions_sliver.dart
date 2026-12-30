@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
@@ -42,17 +43,17 @@ sealed class _Row {
 }
 
 class _MonthRow extends _Row {
-  const new(this.month, this.flow);
+  const new(this.month, this.flows);
 
   final BudgetMonth month;
-  final MoneyFlow flow;
+  final List<MoneyFlow> flows;
 }
 
 class _DayRow extends _Row {
-  const new(this.day, this.flow);
+  const new(this.day, this.flows);
 
   final TransactionDay day;
-  final MoneyFlow flow;
+  final List<MoneyFlow> flows;
 }
 
 class _TransactionRow extends _Row {
@@ -64,16 +65,20 @@ class _TransactionRow extends _Row {
 class _TransactionsSliverState extends ConsumerState<TransactionsSliver> {
   List<AccountTransaction>? _laidOut;
   int? _startDay;
+  Currency? _main;
   List<_Row> _rows = const [];
 
-  List<_Row> _layOut(int startDay) {
-    if (identical(_laidOut, widget.transactions) && _startDay == startDay) {
+  List<_Row> _layOut(int startDay, Currency main) {
+    if (identical(_laidOut, widget.transactions) &&
+        _startDay == startDay &&
+        _main == main) {
       return _rows;
     }
     _laidOut = widget.transactions;
     _startDay = startDay;
-    MoneyFlow flow(Iterable<AccountTransaction> transactions) =>
-        MoneyFlow.of(transactions, transfers: widget.transfers);
+    _main = main;
+    List<MoneyFlow> flows(Iterable<AccountTransaction> transactions) =>
+        MoneyFlow.each(transactions, transfers: widget.transfers, main: main);
     final months = <BudgetMonth, List<TransactionDay>>{};
     for (final day in TransactionDay.group(widget.transactions)) {
       final month = BudgetMonth.containing(day.date, startDay: startDay);
@@ -82,9 +87,9 @@ class _TransactionsSliverState extends ConsumerState<TransactionsSliver> {
     return _rows = [
       for (final MapEntry(key: month, value: days) in months.entries) ...[
         if (months.length > 1)
-          _MonthRow(month, flow(days.expand((day) => day.transactions))),
+          _MonthRow(month, flows(days.expand((day) => day.transactions))),
         for (final day in days) ...[
-          _DayRow(day, flow(day.transactions)),
+          _DayRow(day, flows(day.transactions)),
           for (final transaction in day.transactions)
             _TransactionRow(transaction),
         ],
@@ -101,18 +106,19 @@ class _TransactionsSliverState extends ConsumerState<TransactionsSliver> {
           (space) => space.value?.budgetMonthStartDay ?? 1,
         ),
       ),
+      ref.watch(mainCurrencyProvider),
     );
     return SliverList.builder(
       itemCount: rows.length,
       itemBuilder: (context, index) => switch (rows[index]) {
-        _MonthRow(:final month, :final flow) => _MonthHeader(
+        _MonthRow(:final month, :final flows) => _MonthHeader(
           title: context.l10n.formatMonth(month.key, today).capitalized,
-          flow: flow,
+          flows: flows,
         ),
-        _DayRow(:final day, :final flow) => _DayHeader(
+        _DayRow(:final day, :final flows) => _DayHeader(
           title: context.l10n.formatDay(day.date, today).capitalized,
           // Alone, a transaction already tells the total of its day.
-          flow: day.transactions.length > 1 ? flow : null,
+          flows: day.transactions.length > 1 ? flows : const [],
         ),
         _TransactionRow(:final transaction) => TransactionTile(
           key: ValueKey(transaction.id),
@@ -125,10 +131,12 @@ class _TransactionsSliverState extends ConsumerState<TransactionsSliver> {
 }
 
 class _MonthHeader extends StatelessWidget {
-  const new({required this.title, required this.flow});
+  const new({required this.title, required this.flows});
 
   final String title;
-  final MoneyFlow flow;
+
+  /// What moved, one line per currency.
+  final List<MoneyFlow> flows;
 
   @override
   Widget build(BuildContext context) {
@@ -147,21 +155,37 @@ class _MonthHeader extends StatelessWidget {
               child: Text(title, style: theme.textTheme.titleLarge),
             ),
           ),
-          if (!flow.incoming.isZero) ...[
-            Semantics(
-              label: l10n.flowIn,
-              child: Text(
-                '+${context.roundMoney(flow.incoming)}',
-                style: style?.copyWith(color: context.zeniColors.income),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          if (!flow.outgoing.isZero)
-            Semantics(
-              label: l10n.flowOut,
-              child: Text(context.roundMoney(-flow.outgoing), style: style),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final flow in flows)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!flow.incoming.isZero) ...[
+                      Semantics(
+                        label: l10n.flowIn,
+                        child: Text(
+                          '+${context.roundMoney(flow.incoming)}',
+                          style: style?.copyWith(
+                            color: context.zeniColors.income,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    if (!flow.outgoing.isZero)
+                      Semantics(
+                        label: l10n.flowOut,
+                        child: Text(
+                          context.roundMoney(-flow.outgoing),
+                          style: style,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -169,10 +193,12 @@ class _MonthHeader extends StatelessWidget {
 }
 
 class _DayHeader extends StatelessWidget {
-  const new({required this.title, this.flow});
+  const new({required this.title, required this.flows});
 
   final String title;
-  final MoneyFlow? flow;
+
+  /// What moved, one line per currency.
+  final List<MoneyFlow> flows;
 
   @override
   Widget build(BuildContext context) {
@@ -187,14 +213,20 @@ class _DayHeader extends StatelessWidget {
           Expanded(
             child: Semantics(header: true, child: Text(title, style: style)),
           ),
-          if (flow case final flow? when !flow.net.isZero)
-            Text(
-              context.money(flow.net, signed: true),
-              style: style?.copyWith(
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final flow in flows)
+                if (!flow.net.isZero)
+                  Text(
+                    context.money(flow.net, signed: true),
+                    style: style?.copyWith(
+                      fontWeight: FontWeight.w400,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+            ],
+          ),
         ],
       ),
     );

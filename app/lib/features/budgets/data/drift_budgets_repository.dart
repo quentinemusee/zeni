@@ -31,6 +31,7 @@ class DriftBudgetsRepository implements BudgetsRepository {
               _database.monthSummariesTable,
               _database.budgetProgressTable,
               _database.savingsGoalProgressTable,
+              _database.uncountedSpendingTable,
             },
           )
           .watch()
@@ -73,6 +74,14 @@ class DriftBudgetsRepository implements BudgetsRepository {
                 (table) => OrderingTerm.asc(table.goalId),
               ]))
             .get();
+    final uncounted =
+        await (_database.select(_database.uncountedSpendingTable)
+              ..where(
+                (table) =>
+                    table.spaceId.equals(spaceId) & table.month.equals(key),
+              )
+              ..orderBy([(table) => OrderingTerm.asc(table.currency)]))
+            .get();
     return BudgetOverview(
       spaceId: spaceId,
       month: month,
@@ -97,6 +106,9 @@ class DriftBudgetsRepository implements BudgetsRepository {
             spent: _money(row.spentCents, row.currency),
             rollover: row.rollover,
           ),
+      ],
+      uncounted: [
+        for (final row in uncounted) _money(row.spentCents, row.currency),
       ],
       goals: [
         for (final row in goals)
@@ -124,11 +136,12 @@ class DriftBudgetsRepository implements BudgetsRepository {
   Future<Result<void, Failure>> refresh(String spaceId, BudgetMonth month) =>
       guardRemote(() async {
         final key = month.key;
-        final (bounds, summaries, budgets, goals) = await (
+        final (bounds, summaries, budgets, goals, uncounted) = await (
           _remote.fetchBounds(spaceId, key),
           _remote.fetchSummaries(spaceId, key),
           _remote.fetchBudgets(spaceId, key),
           _remote.fetchGoals(spaceId, key),
+          _remote.fetchUncounted(spaceId, key),
         ).wait;
         await _database.transaction(() async {
           await (_database.delete(_database.budgetMonthsTable)..where(
@@ -147,6 +160,11 @@ class DriftBudgetsRepository implements BudgetsRepository {
               ))
               .go();
           await (_database.delete(_database.savingsGoalProgressTable)..where(
+                (table) =>
+                    table.spaceId.equals(spaceId) & table.month.equals(key),
+              ))
+              .go();
+          await (_database.delete(_database.uncountedSpendingTable)..where(
                 (table) =>
                     table.spaceId.equals(spaceId) & table.month.equals(key),
               ))
@@ -172,6 +190,15 @@ class DriftBudgetsRepository implements BudgetsRepository {
                     incomeCents: dto.incomeCents,
                     spentCents: dto.spentCents,
                     savedCents: dto.savedCents,
+                  ),
+              ])
+              ..insertAll(_database.uncountedSpendingTable, [
+                for (final row in uncounted)
+                  UncountedSpendingTableCompanion.insert(
+                    spaceId: spaceId,
+                    month: key,
+                    currency: row.currency,
+                    spentCents: row.spentCents,
                   ),
               ])
               ..insertAll(_database.budgetProgressTable, [

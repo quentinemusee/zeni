@@ -48,8 +48,9 @@ final class ExportBook {
   late final Map<String, String> _accountNames = {
     for (final account in accounts)
       account.id:
-          accounts.where((other) => other.name == account.name).length == 1
-          ? account.name
+          account.isCard ||
+              accounts.where((other) => other.name == account.name).length == 1
+          ? account.shownName
           : [
               account.name,
               ?account.institutionName,
@@ -110,11 +111,11 @@ final class ExportBook {
     ];
   }
 
-  /// The [accounts].
+  /// The [accounts]; a payment card is none.
   ExportTable accountsTable() => ExportTable(
     columns: _l10n.exportColumnsAccounts.split(', '),
     rows: [
-      for (final account in accounts)
+      for (final account in accounts.where((account) => !account.isCard))
         [
           account.name,
           account.kind.label(_l10n),

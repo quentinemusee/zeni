@@ -149,6 +149,109 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   computes them from the transactions, anchored on the figures of the server.
   They follow the rules of the server (`SpendingRules`).
 
+### Several currencies
+
+The server converts nothing (migration `20270101100000_currencies.sql`,
+`docs/SPECS.md`, "Several currencies").
+
+- `spaces.main_currency` (ISO 4217) comes with the space, and
+  `spaces.main_currency_chosen` tells whether a member chose it. While nobody
+  did, and while the space has no budget, goal of the month, provision or
+  contribution plan (`private.planned_currency` is `null`), triggers on
+  `accounts` keep it on the currency of most current accounts of the space (a
+  tie keeps the present one). The migration itself reads the same function: a
+  space that had planned something took the currency of its plans, the others
+  that of their accounts. `private.space_currency` reads it: budgets, the goal
+  of the month, provisions, `contribution_need` and the `month_ended` push
+  follow.
+- `set_space_currency(p_space_id, p_currency)` chooses it; `null` gives the
+  choice back to the accounts. A personal space changes at once. A shared
+  space gets a request of kind `main_currency`, payload
+  `{"currency": "CHF", "chosen": true}`, `previous` in the same shape.
+  Undoing it gives back both exactly, whatever the accounts became since.
+- A change of `main_currency` gives its currency to the budgets, the goal of
+  the month and the provisions of the space, amounts untouched. The
+  contributions follow from the next budget month, with a new version of the
+  plan: the months until this one keep the currency they were asked in, or
+  what was paid would become missing. A project keeps its currency for good,
+  even edited (`update_project`), unless it starts following an account.
+- `budget_progress` did not change: it counts the expenses in the currency of
+  the budgets. `uncounted_spending(p_space_id, p_month)` returns
+  `(currency, spent_cents)` for the expenses of the budget month in every
+  other currency, attached to a provision or not; no row when there is none.
+- A contribution plan is written in the main currency of the day it is
+  applied, not in the one its request was made in. Only a transfer in the
+  currency of the plan of a month pays a part of it: `contribution_transfers`
+  gives the others the status `uncounted`, with their sender and their own
+  month, and `contribution_months` has a row for whoever sent nothing else.
+- `match_transfers` and `match_provisions` only pair within one currency. No
+  function pairs two transactions by hand: a member gives the "Internal transfer"
+  category to each side. `link_provision` stays open to every currency.
+- `notify_large_expenses` only compares an expense in the main currency of the
+  space of its account with the ceiling.
+- A server that does not have the migration yet has no `main_currency` column
+  (a `select` that names it fails with `42703`), no `uncounted_spending` and
+  no `set_space_currency` (`PGRST202`).
+
+In the app, one rule: the main currency first, the others after it by code
+(`mainFirst`, `lib/core/money/currencies.dart`), and never a sum of two.
+
+- `Space.mainCurrency` is what the server gave, euros while an older server
+  gives nothing (`Space.givenCurrency` is then `null`, and nothing offers to
+  change it). A widget reads `mainCurrencyProvider`, the one of the space
+  shown. `SpacesRemoteDataSource` asks again without the two columns after a
+  `42703`.
+- What takes one figure takes the one of the main currency: `mainHeader` (the
+  ring of the home screen, the timeline, the widget), `MoneyFlow.of` and the
+  bars of `MonthFlow`, `LargeExpenses` and its choices of a ceiling, and the
+  forms of a budget, a goal, a provision. When nothing is in the main
+  currency, `mainHeader` and `MoneyFlow` take the first currency there is
+  rather than nothing; the ring then has no budget, as the budgets are in the
+  main one.
+- What can tell several does: `NetWorth` and its card give one total per
+  currency (`currencies`, `total`, `line`), `MoneyFlow.each` one flow per
+  currency (the period, the months and the days of the list of transactions),
+  what is expected one total per currency, "Where does this amount come
+  from?" one block per currency, the Budget tab one line of figures per
+  currency (`BudgetOverview.currencies`, `summaryIn`).
+- What is left out is said beside the figure: under the bars of the
+  transactions, the currency of the bars and what moved in the others
+  (`MonthFlow.leftOut`); under a member, what they paid in another currency
+  than their part (`TransferOrigin.uncounted`), and on that transfer that it
+  is not counted; above the past payments a yearly expense may start from,
+  that only those in its currency are offered.
+- An amount in a search is looked for in the currency typed with it
+  (`> 50 €`, `100 CHF`), and in every currency when there is none: its chip
+  then shows the number alone (`AmountPart.currency`).
+- "Not counted in the budgets" under the figures of the Budget tab, and under the
+  detail of the ring, is `uncounted_spending`, kept in `UncountedSpendingTable`
+  with the rest of the month (`BudgetOverview.uncounted`), so it is there
+  offline and `TotalsRefresher` brings it again. An older server gives no row.
+- The months side by side and how a month went tell one currency at a time:
+  `figuresCurrencyProvider` (`figures_currency.dart`), the main one until
+  `CurrencySwitch` chooses another. The switch only shows with two currencies
+  or more, on the months page and above the recap of a month that is over; the
+  limits of a recap are only those written in its currency. A month without
+  figures in the currency chosen is told in the first it has
+  (`shownMonthCurrencyProvider`). The page of a category follows the switch;
+  that of a budget stays in the main currency.
+- The income a member declares has no currency on the server: it stays in
+  euros, and only what comes in regularly in euros is suggested for it.
+- `MainCurrencyTile` (settings for the personal space, the page of a group)
+  tells "Automatic: EUR" or the chosen code, and changes it: a choice among
+  `offeredCurrencies`, a warning that the amounts are kept as they are, then
+  `set_space_currency`. A group tells that the others must agree
+  (`SpaceRequestKind.mainCurrency`).
+- An account kept by hand chooses its currency when it is created, the main
+  one first. As the accounts may change the main currency of a space, a change
+  of an account reads the spaces again.
+- Tests: `DemoHousehold.addSwissAccount()` gives Camille an account in
+  francs with a year of transactions, and `addSwissContribution()` a transfer
+  in francs to the group; the usual household stays in euros.
+  `FakeSupabase.missing` takes `FakeSupabase.mainCurrency`,
+  `set_space_currency` and `uncounted_spending` for an older server
+  (`test/journeys/currencies_test.dart`).
+
 ### A month that is over
 
 The budgets page tells how it went; `month_ended` and the tile of the home page

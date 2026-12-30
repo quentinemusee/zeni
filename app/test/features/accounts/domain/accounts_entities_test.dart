@@ -66,6 +66,21 @@ void main() {
       expect(a.toString(), contains('Livret A'));
     });
 
+    test('a payment card goes by its bank', () {
+      String shown({required bool isCard, String? bank}) => Account(
+        id: 'a',
+        spaceId: 's',
+        kind: AccountKind.checking,
+        name: 'Visa',
+        institutionName: bank,
+        balance: const Money.eur(0),
+        isCard: isCard,
+      ).shownName;
+      expect(shown(isCard: true, bank: 'BoursoBank'), 'BoursoBank');
+      expect(shown(isCard: true), 'Visa');
+      expect(shown(isCard: false, bank: 'BoursoBank'), 'Visa');
+    });
+
     test('shows the end of its IBAN', () {
       String? end(String? iban) => Account(
         id: 'a',
@@ -178,17 +193,26 @@ void main() {
       ),
     ]);
 
-    test('reads lines and totals euros', () {
+    test('reads lines and totals each currency on its own', () {
       expect(netWorth.isEmpty, isFalse);
-      expect(netWorth.line(AccountKind.savings)?.accountCount, 1);
-      expect(netWorth.line(AccountKind.investment), isNull);
-      expect(netWorth.total, const Money.eur(950000));
+      expect(netWorth.line(AccountKind.savings, Currency.eur)?.accountCount, 1);
+      expect(netWorth.line(AccountKind.investment, Currency.eur), isNull);
+      expect(netWorth.line(AccountKind.investment, usd)?.accountCount, 1);
+      expect(netWorth.total(Currency.eur), const Money.eur(950000));
+      expect(netWorth.total(usd), Money(5000, usd));
       expect(const NetWorth([]).isEmpty, isTrue);
-      expect(const NetWorth([]).total, const Money.eur(0));
+      expect(const NetWorth([]).total(Currency.eur), const Money.eur(0));
+    });
+
+    test('lists its currencies, the main one first', () {
+      expect(netWorth.currencies(Currency.eur), [Currency.eur, usd]);
+      expect(netWorth.currencies(usd), [usd, Currency.eur]);
+      expect(netWorth.currencies(Currency('CHF')), [Currency.eur, usd]);
+      expect(const NetWorth([]).currencies(Currency.eur), isEmpty);
     });
 
     test('totals the expected balances when a line has one', () {
-      expect(netWorth.expectedTotal, isNull);
+      expect(netWorth.expectedTotal(Currency.eur), isNull);
       const withExpected = NetWorth([
         NetWorthLine(
           kind: AccountKind.checking,
@@ -202,7 +226,8 @@ void main() {
           accountCount: 1,
         ),
       ]);
-      expect(withExpected.expectedTotal, const Money.eur(940000));
+      expect(withExpected.expectedTotal(Currency.eur), const Money.eur(940000));
+      expect(withExpected.expectedTotal(usd), isNull);
       expect(
         withExpected.lines.first,
         isNot(

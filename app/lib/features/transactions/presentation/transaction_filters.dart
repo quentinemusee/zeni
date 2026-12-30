@@ -59,11 +59,17 @@ String periodLabel(
             .capitalized;
 }
 
-/// How the app read [part] of a search.
+/// How the app read [part] of a search. An amount has the currency it was
+/// typed with, and none when it is looked for in all of them.
 String queryPartLabel(BuildContext context, QueryPart part) {
   final l10n = context.l10n;
   // What the user typed is no secret, even with the amounts hidden.
-  String money(int cents) => l10n.formatMoney(Money.eur(cents));
+  String money(int cents) => switch (part) {
+    AmountPart(:final currency?) => l10n.formatMoney(
+      Money(currency.decimalDigits == 0 ? cents ~/ 100 : cents, currency),
+    ),
+    _ => l10n.formatHundredths(cents),
+  };
   return switch (part) {
     AmountPart(:final int minCents, :final int maxCents)
         when minCents == maxCents =>

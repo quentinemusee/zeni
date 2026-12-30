@@ -63,6 +63,8 @@ void main() {
         }),
       ],
     );
+    when(() => remote.fetchUncounted('s1', key))
+        .thenAnswer((_) async => [(currency: 'CHF', spentCents: 12000)]);
     when(() => remote.fetchGoals('s1', key)).thenAnswer(
       (_) async => [
         SavingsGoalProgressDto.fromJson(const {
@@ -101,6 +103,7 @@ void main() {
     final overview = (await repository.watchOverview('s1', month).first)!;
 
     expect(overview.month, month);
+    expect(overview.uncounted, [Money(12000, Currency('CHF'))]);
     expect(overview.startsOn, DateTime(2026, 12));
     expect(overview.endsOn, DateTime(2026, 12, 31));
     expect(overview.summaries, const [
@@ -158,6 +161,7 @@ void main() {
     when(() => remote.fetchSummaries(any(), any())).thenAnswer((_) async => []);
     when(() => remote.fetchBudgets(any(), any())).thenAnswer((_) async => []);
     when(() => remote.fetchGoals(any(), any())).thenAnswer((_) async => []);
+    when(() => remote.fetchUncounted(any(), any())).thenAnswer((_) async => []);
 
     expect(
       (await repository.refresh('s1', month)).failureOrNull,

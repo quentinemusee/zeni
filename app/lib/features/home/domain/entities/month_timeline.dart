@@ -55,7 +55,8 @@ final class MonthTimeline {
   /// Builds the timeline of the month from [startsOn] to [endsOn].
   ///
   /// [header] and [spent] are the server's figures of [today]; [budget] is
-  /// what the total budget allows, if there is one. The days take their
+  /// what the total budget allows, if there is one: in another currency than
+  /// the [header], it says nothing of this month. The days take their
   /// detail from [transactions], those of the space, and from [series], what
   /// comes back: [spentCents] tells what a transaction adds to the spending
   /// and [movesBalance] whether the balance of [header] includes it; both are
@@ -75,6 +76,7 @@ final class MonthTimeline {
     bool balanceIsComplete = true,
   }) {
     final currency = header.balance.currency;
+    final allowed = budget?.currency == currency ? budget : null;
     final first = _utc(startsOn);
     final length = max(1, _utc(endsOn).difference(first).inDays + 1);
     final now = _utc(today).difference(first).inDays.clamp(0, length - 1);
@@ -135,10 +137,10 @@ final class MonthTimeline {
       ],
       todayIndex: now,
       limit:
-          budget ??
+          allowed ??
           Money(spent.cents + max(0, header.available.cents), currency),
       available: header.available,
-      hasBudget: budget != null,
+      hasBudget: allowed != null,
     );
   }
 

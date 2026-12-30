@@ -6,22 +6,25 @@ import 'package:zeni/features/transactions/domain/entities/account_transaction.d
 /// expense is a large one with real examples.
 @immutable
 final class LargeExpenses {
-  const new _(this._largestFirst);
+  const new _(this.currency, this._largestFirst);
 
-  /// Keeps the euro [transactions] booked during the [days] before [today]
-  /// for which [isExpense] holds.
+  /// Keeps the [transactions] in [currency] booked during the [days] before
+  /// [today] for which [isExpense] holds: the limit is an amount in the main
+  /// currency of a space, and nothing in another one is compared with it.
   factory of(
     Iterable<AccountTransaction> transactions, {
     required DateTime today,
     required bool Function(AccountTransaction transaction) isExpense,
+    Currency currency = Currency.eur,
     int days = 90,
   }) {
     final since = DateTime(today.year, today.month, today.day - days);
     return LargeExpenses._(
+      currency,
       [
         for (final transaction in transactions)
           if (transaction.amount.isNegative &&
-              transaction.amount.currency == Currency.eur &&
+              transaction.amount.currency == currency &&
               !transaction.isPending &&
               !transaction.bookedAt.isBefore(since) &&
               isExpense(transaction))
@@ -33,13 +36,16 @@ final class LargeExpenses {
     );
   }
 
-  /// The amounts offered.
-  static const choices = [
-    Money.eur(100_00),
-    Money.eur(200_00),
-    Money.eur(500_00),
-    Money.eur(1000_00),
-  ];
+  /// The currency of the limit: the main one of the space shown.
+  final Currency currency;
+
+  /// The amounts offered, in [currency].
+  List<Money> get choices {
+    final unit = Money.tryParse('1', currency)!.cents;
+    return [for (final amount in _amounts) Money(amount * unit, currency)];
+  }
+
+  static const _amounts = [100, 200, 500, 1000];
 
   /// How many alerts a month are still welcome.
   static const _perMonth = 2;

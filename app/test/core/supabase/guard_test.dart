@@ -113,6 +113,10 @@ void main() {
       isA<NetworkFailure>(),
     );
     expect(
+      await failureOf(() => (ok(), ok(), ok(), ok(), offline()).wait),
+      isA<NetworkFailure>(),
+    );
+    expect(
       await failureOf(() => [ok(), offline()].wait),
       isA<NetworkFailure>(),
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
@@ -134,6 +135,18 @@ class SharingController extends _$SharingController {
     if (space == null || _isBusy) return false;
     final result = await _change(
       () => ref.read(sharingChangesProvider).inSpace(space.id, change),
+    );
+    return result.isOk;
+  }
+
+  /// Chooses the main currency of [space], or lets it follow its current
+  /// accounts again when null; a shared space asks its members first.
+  Future<bool> setMainCurrency(Space space, Currency? currency) async {
+    if (_isBusy) return false;
+    final result = await _change(
+      () => ref
+          .read(sharingRepositoryProvider)
+          .setMainCurrency(space.id, currency),
     );
     return result.isOk;
   }

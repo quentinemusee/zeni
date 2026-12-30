@@ -180,6 +180,10 @@ String requestText(
             ),
         ].join(', '),
       );
+    case SpaceRequestKind.mainCurrency:
+      return payload['chosen'] == false
+          ? l10n.requestMainCurrencyAutomatic(currency.code)
+          : l10n.requestMainCurrency(currency.code);
     case SpaceRequestKind.rule:
       final pattern =
           (payload['pattern'] ?? previous?['pattern'] ?? '') as String;

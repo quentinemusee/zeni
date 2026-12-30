@@ -159,7 +159,8 @@ Stream<Money?> regularIncome(Ref ref) {
       .map(incomeOf);
 }
 
-/// What comes in with [series] each month, in euros.
+/// What comes in with [series] each month, in euros: the income a member
+/// declares has no other currency.
 Money? incomeOf(List<RecurringSeries> series) {
   final incomes = [
     for (final RecurringSeries(:amount) in series)

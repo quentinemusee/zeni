@@ -77,6 +77,7 @@ void main() {
     bankLink = MockBankLinkRepository();
     spaces = MockSpacesRepository();
     when(accounts.refresh).thenAnswer((_) async => const Ok(null));
+    when(spaces.refresh).thenAnswer((_) async => const Ok(null));
     when(accounts.watchAccounts)
         .thenAnswer((_) => Stream.value([checking, livret, card]));
     when(accounts.watchConnections).thenAnswer(
@@ -140,8 +141,8 @@ void main() {
       expect(find.text('Investments'), findsNothing);
       expect(find.text('Compte de dépôt'), findsOneWidget);
       expect(find.text('Livret A'), findsOneWidget);
-      // A payment card is next to the current accounts, without a balance.
-      expect(find.text('Visa Premier'), findsOneWidget);
+      // A payment card is not an account.
+      expect(find.text('Visa Premier'), findsNothing);
       expect(find.textContaining('42.00'), findsNothing);
       expect(
         find.text('BNP Paribas: the link expires in 3 days'),
@@ -226,15 +227,12 @@ void main() {
       );
       expect(find.textContaining('Link valid until'), findsOneWidget);
 
-      // The other accounts are one tap away, the card included.
+      // The other accounts are one tap away, without the card.
       await tester.tap(find.text('Livret A'));
       await tester.pumpAndSettle();
       expect(find.text('€8,000.00'), findsOneWidget);
       expect(find.text('Update the balance'), findsOneWidget);
-      await tester.tap(find.text('Visa Premier'));
-      await tester.pumpAndSettle();
-      expect(find.text('€0.00 spent this month'), findsOneWidget);
-      expect(find.byTooltip('Account options'), findsNothing);
+      expect(find.text('Visa Premier'), findsNothing);
     });
 
     testWidgets('changes the kind of an account', (tester) async {

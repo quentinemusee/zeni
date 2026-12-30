@@ -30,6 +30,7 @@ import 'package:zeni/features/sharing/domain/entities/space_member.dart';
 import 'package:zeni/features/sharing/domain/entities/space_request.dart';
 import 'package:zeni/features/sharing/domain/repositories/sharing_repository.dart';
 import 'package:zeni/features/sharing/domain/usecases/sharing_changes.dart';
+import 'package:zeni/features/sharing/presentation/main_currency.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
 import 'package:zeni/features/sharing/presentation/request_tile.dart';
@@ -250,6 +251,7 @@ class SpacePage extends ConsumerWidget {
                     trailing: const Icon(Icons.edit_outlined),
                     onTap: () => chooseMonthStart(context, ref, space),
                   ),
+                  MainCurrencyTile(space: space),
                   ListTile(
                     title: Text(l10n.spaceExpenseSplit),
                     subtitle: Text(splitText(l10n, space.expenseSplit, names)),

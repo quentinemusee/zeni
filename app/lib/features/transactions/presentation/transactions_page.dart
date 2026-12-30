@@ -14,6 +14,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
@@ -333,28 +334,55 @@ class _Months extends ConsumerWidget {
         (filter.isSearching && earned > spent);
     Money amount(MonthFlow month) =>
         income ? month.flow.incoming : month.flow.outgoing;
+    final others = [
+      for (final flow in ref.watch(uncountedMonthFlowsProvider))
+        if (income ? flow.incoming : flow.outgoing case final amount
+            when !amount.isZero)
+          context.money(amount),
+    ];
+    final theme = Theme.of(context);
+    final bars = MonthBars(
+      months: [
+        for (final month in months)
+          MonthBar(
+            label: l10n.formatShortMonth(month.month.key),
+            value: amount(month).cents,
+            semanticLabel: income
+                ? '${l10n.formatMonth(month.month.key, today).capitalized}, '
+                      '${l10n.flowIn} ${context.money(amount(month))}'
+                : l10n.transactionsMonthSpent(
+                    l10n.formatMonth(month.month.key, today).capitalized,
+                    context.money(amount(month)),
+                  ),
+            selected: period?.contains(month.month) ?? filter.span == null,
+          ),
+      ],
+      onTap: (index) => ref
+          .read(transactionFilterStateProvider.notifier)
+          .showMonth(months[index].month),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: MonthBars(
-        months: [
-          for (final month in months)
-            MonthBar(
-              label: l10n.formatShortMonth(month.month.key),
-              value: amount(month).cents,
-              semanticLabel: income
-                  ? '${l10n.formatMonth(month.month.key, today).capitalized}, '
-                        '${l10n.flowIn} ${context.money(amount(month))}'
-                  : l10n.transactionsMonthSpent(
-                      l10n.formatMonth(month.month.key, today).capitalized,
-                      context.money(amount(month)),
+      child: others.isEmpty
+          ? bars
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                bars,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text(
+                    l10n.monthsInOneCurrency(
+                      amount(months.first).currency.code,
+                      others.join(', '),
                     ),
-              selected: period?.contains(month.month) ?? filter.span == null,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-        ],
-        onTap: (index) => ref
-            .read(transactionFilterStateProvider.notifier)
-            .showMonth(months[index].month),
-      ),
     );
   }
 }
@@ -371,7 +399,7 @@ class _PeriodHeader extends ConsumerWidget {
     final filter = ref.watch(transactionFilterStateProvider);
     final period = ref.watch(shownTransactionPeriodProvider);
     final shown = ref.watch(transactionsInViewProvider);
-    final flow = MoneyFlow.of(shown);
+    final flows = MoneyFlow.each(shown, main: ref.watch(mainCurrencyProvider));
     final state = ref.read(transactionFilterStateProvider.notifier);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
@@ -436,7 +464,8 @@ class _PeriodHeader extends ConsumerWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                FlowTotals(incoming: flow.incoming, outgoing: flow.outgoing),
+                for (final flow in flows)
+                  FlowTotals(incoming: flow.incoming, outgoing: flow.outgoing),
                 Text(
                   l10n.transactionsCount(shown.length),
                   style: theme.textTheme.bodySmall?.copyWith(

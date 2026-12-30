@@ -3,6 +3,14 @@
     "dart": {
       "command": "dart",
       "args": ["mcp-server"]
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=srdcaelwempircdyrcil&read_only=true"
+    },
+    "firebase": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "firebase-tools@latest", "mcp", "--dir", "hosting"]
     }
   }
 }

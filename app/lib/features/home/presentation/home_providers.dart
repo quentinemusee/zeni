@@ -18,11 +18,13 @@ import 'package:zeni/features/transactions/presentation/transactions_providers.d
 
 part 'home_providers.g.dart';
 
-/// The balance header in the currency of the budgets, or in the only one
-/// there is.
+/// The balance header in the main currency of the space, or in the first one
+/// there is when it holds nothing in it.
 @riverpod
-BalanceHeader? mainBalanceHeader(Ref ref) =>
-    mainHeader(ref.watch(balanceHeaderProvider).value ?? const []);
+BalanceHeader? mainBalanceHeader(Ref ref) => mainHeader(
+  ref.watch(balanceHeaderProvider).value ?? const [],
+  ref.watch(mainCurrencyProvider),
+);
 
 /// The accounts, by id, whose balance the server counts in the balance header.
 /// A space without any has nothing available.
@@ -58,7 +60,7 @@ MonthTimeline? monthTimeline(Ref ref) {
     budget: overview.totalBudget?.available,
     transactions: ref.watch(savedTransactionsProvider).value ?? const [],
     series: ref.watch(recurringSeriesProvider).value ?? const [],
-    spentCents: ref.watch(spentCentsProvider),
+    spentCents: ref.watch(spentCentsProvider(header.balance.currency)),
     movesBalance: (transaction) {
       final account = counted[transaction.accountId];
       return account != null &&

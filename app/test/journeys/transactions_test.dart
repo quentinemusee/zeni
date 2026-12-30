@@ -38,7 +38,7 @@ void main() {
     expect(shown(tester).every((t) => t.rawLabel.contains('LIDL')), isTrue);
 
     await zeni.type('lidl', '> 700');
-    await zeni.see('€700.00 or more');
+    await zeni.see('700.00 or more');
     expect(shown(tester), isNotEmpty);
     expect(shown(tester).every((t) => t.amount.cents.abs() >= 70000), isTrue);
 

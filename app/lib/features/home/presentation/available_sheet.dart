@@ -8,10 +8,11 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/action_tile.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
-import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// Shows how what is available is computed. Each part leads to what it is
 /// made of.
@@ -55,8 +56,17 @@ class AvailableSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final headers =
-        ref.watch(balanceHeaderProvider).value ?? const <BalanceHeader>[];
+    // The main currency first: it is the one of the ring.
+    final main = ref.watch(mainCurrencyProvider);
+    final headers = [...?ref.watch(balanceHeaderProvider).value]
+      ..sort((a, b) {
+        final (first, second) = (a.balance.currency, b.balance.currency);
+        if ((first == main) != (second == main)) return first == main ? -1 : 1;
+        return first.code.compareTo(second.code);
+      });
+    final uncounted =
+        ref.watch(currentBudgetOverviewProvider).value?.uncounted ??
+        const <Money>[];
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -110,6 +120,18 @@ class AvailableSheet extends ConsumerWidget {
               amount: header.monthEnd,
             ),
           ],
+          if (uncounted.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+              child: Text(
+                l10n.uncountedSpending(
+                  uncounted.map((amount) => context.money(amount)).join(', '),
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (!(ref.watch(homeWidgetUpdatesProvider).value ?? true)) ...[
             const Divider(indent: 24, endIndent: 24),
             ListTile(

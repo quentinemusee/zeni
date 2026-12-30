@@ -22,6 +22,12 @@ and nothing is sent: a test can look at `cron.job` and at
 PGlite is pinned to 0.4.x, the last version built on Postgres 17
 (`major_version` in `supabase/config.jsonc`).
 
+`backfill.mjs` checks what a migration does to the rows that were there before
+it: it applies the migrations before it, writes rows, applies the rest and looks
+at what became of them. A pgTAP file cannot, it only sees the database once
+everything is applied; CI does not run it either, so run it after a change of a
+migration that rewrites rows.
+
 `bench.mjs` times what the app reads at every refresh, on a database the size
 of a real one, as a signed-in member (its header lists the options). Run it
 after a change of a policy, of a view or of a figure: `authenticated` gets 8

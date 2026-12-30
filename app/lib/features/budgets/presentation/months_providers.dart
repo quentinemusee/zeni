@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/month_summary.dart';
 import 'package:zeni/features/budgets/domain/entities/months_story.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/presentation/spending_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
@@ -26,8 +26,8 @@ Stream<Map<BudgetMonth, List<MonthSummary>>?> monthSummaries(Ref ref) {
       .watchSummaries(spaceId, until: month, months: MonthsStory.fetched);
 }
 
-/// The months of the space shown side by side, in the currency of its
-/// figures; `null` until synced.
+/// The months of the space shown side by side, in the currency the figures
+/// are told in ([figuresCurrencyProvider]); `null` until synced.
 @riverpod
 MonthsStory? monthsStory(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
@@ -40,9 +40,7 @@ MonthsStory? monthsStory(Ref ref) {
       summaries == null) {
     return null;
   }
-  // The first currency of the latest month, as the budgets show it.
-  final currency =
-      summaries.values.lastOrNull?.firstOrNull?.currency ?? Currency.eur;
+  final currency = ref.watch(figuresCurrencyProvider);
   return MonthsStory.of(
     summaries: {
       for (final MapEntry(key: month, value: all) in summaries.entries)

@@ -38,7 +38,7 @@ class BudgetPage extends ConsumerWidget {
     if (budgetId == null) {
       return _BudgetForm(
         categoryId: categoryId,
-        currency: overview?.summaries.firstOrNull?.currency ?? Currency.eur,
+        currency: ref.watch(mainCurrencyProvider),
       );
     }
     return EditedItem(
@@ -204,7 +204,9 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final usual = target == null
         ? null
         : SpendingMonth.usual(
-            ref.watch(spendingMonthsProvider(target.categoryId)),
+            ref.watch(
+              spendingMonthsProvider(target.categoryId, widget.currency),
+            ),
           );
 
     return Scaffold(

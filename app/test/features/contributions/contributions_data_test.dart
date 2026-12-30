@@ -108,6 +108,13 @@ void main() {
         'month': null,
         'exceptional': false,
       },
+      {
+        'transaction_id': 't5',
+        'status': 'uncounted',
+        'user_id': 'u1',
+        'month': '2026-12-01',
+        'exceptional': false,
+      },
     ],
   });
 
@@ -148,7 +155,7 @@ void main() {
     expect(former.expected, isNull);
     expect(former.received, const Money.eur(1000));
 
-    expect(contributions.transfers.keys, ['t1', 't2', 't3']);
+    expect(contributions.transfers.keys, ['t1', 't2', 't3', 't5']);
     expect(contributions.transfers['t1'], (
       transactionId: 't1',
       origin: TransferOrigin.member,
@@ -158,6 +165,9 @@ void main() {
     ));
     expect(contributions.unknownTransfers, ['t2']);
     expect(contributions.transfers['t3']?.origin, TransferOrigin.elsewhere);
+    expect(contributions.transfersOf(mine), ['t1']);
+    expect(contributions.transfersOf(mine, counted: false), ['t5']);
+    expect(contributions.transfersOf(former, counted: false), isEmpty);
     expect(await repository.watch('other').first, isNull);
   });
 
