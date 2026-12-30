@@ -325,7 +325,7 @@ Statistics are not a dashboard: a page of the Budget tab answers "how much does 
 - **Where the money goes**: the categories that weigh the most in a usual month, with their share.
 - **When the history is short**, the page says so ("your accounts are known since September") and offers to import the bank's file.
 
-The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
+The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. A new account whose spending stays under that gap does not count against the older months; one that spends more does, and the Budget tab then says which account is waited for. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
 
 ### The widget of the phone's home screen
 

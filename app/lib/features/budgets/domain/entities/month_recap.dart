@@ -78,9 +78,12 @@ final class MonthRecap {
 
     final own = expenses[month] ?? const [];
     final cents = own.fold(0, (sum, expense) => sum + expense.cents);
-    final references = _references(month, firsts, {
-      for (final expense in own) expense.transaction.accountId,
-    });
+    final spent = <String, int>{};
+    for (final expense in own) {
+      final account = expense.transaction.accountId;
+      spent[account] = (spent[account] ?? 0) + expense.cents;
+    }
+    final references = _references(month, firsts, accountsThatWeigh(spent));
     if (references.isEmpty) return MonthRecap(month: month, cents: cents);
 
     final others = [for (final before in references) ...?expenses[before]];
