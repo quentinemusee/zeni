@@ -89,11 +89,28 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   signing out forgets it.
 - Passwords and codes only go through: never in a log, a provider that stays,
   the cache or a crash report.
-- Nothing tells whether an address has an account: creating one twice or asking
-  for a new password looks the same either way, as in Supabase.
-- Supabase keeps the first password given to an address that is not confirmed
-  yet, even when a second person creates the account and confirms it. That
-  person's password is then refused: "Forgot password?" replaces it.
+- The app never says whether an address has an account: creating one twice or
+  asking for a new password looks the same either way. The server is not that
+  discreet: a second mail asked for within its minimum interval is refused
+  (429) only when the address has an account that gets mails. Do not promise
+  more.
+- **A password only counts once the address is proven.** Supabase keeps the
+  first one given to an address that is not confirmed yet, whoever gave it. So
+  the trigger `on_auth_user_confirmed` forgets it when the address is
+  confirmed (link of a mail, or Google), and the app does not ask for one to
+  create an account: it sends a random one that nobody sees, and
+  `AuthLinkPage` asks for the real one once the link has opened the session.
+  Deploy that migration before a version of the app that creates accounts.
+- Whoever leaves before choosing one, or confirms on another device, has an
+  account without a password: "Forgot password?" gives it one, and the texts
+  say so. The app cannot tell such an account from another:
+  `hasPasswordProvider` is true, and "Change password" explains to sign out
+  and ask for a link. The same goes for a user created in the dashboard with a
+  password: it is forgotten.
+- A mail that the server cannot send is a `MailNotSentFailure`. While the
+  project has no SMTP of its own, that is every address outside its team.
+- A link is only called dead when the server refused it: without a network, or
+  when the server is busy or down, the page offers to try again.
 - `PasswordRule` and `minimum_password_length` (`supabase/config.jsonc`, and
   the dashboard of the remote project) say the same length.
 

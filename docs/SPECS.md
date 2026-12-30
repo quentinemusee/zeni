@@ -26,7 +26,7 @@ Each user has a personal space; a shared space brings N members together around 
 ### User accounts
 
 - Sign-in with Google (Supabase Auth, Google provider, through Android's Credential Manager), or with an email address and a password. Sign in with Apple comes with iOS.
-- An account with a password opens once its address is confirmed by the link of a mail. A forgotten password is replaced through such a link; a known one in the settings, by who types the current one. At least 10 characters. The app never tells whether an address has an account.
+- An account with an address opens once that address is confirmed by the link of a mail; its password is chosen then, never before, so that nobody can prepare one for the address of someone else. A forgotten password is replaced through such a link; a known one in the settings, by who types the current one. At least 10 characters. The app itself never says whether an address has an account.
 - Profile: display name, avatar, language, declared monthly income (optional, used for the split of the contributions).
 
 ### Shared spaces
