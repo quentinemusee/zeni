@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(67);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has two current accounts in EUR and one in CHF; she shares
@@ -639,7 +639,24 @@ select results_eq(
   $$select name, currency from public.savings_goals
     where space_id = '50000000-0000-0000-0000-000000000001' order by 1$$,
   $$values ('Boat', 'EUR'), ('Fjords', 'NOK')$$,
-  'and every plan its currency, one that was in another currency too'
+  'and the projects never changed theirs'
+);
+select pg_temp.agree('NOK');
+select pg_temp.undo();
+select results_eq(
+  $$select name, currency from public.savings_goals
+    where space_id = '50000000-0000-0000-0000-000000000001' order by 1$$,
+  $$values ('Boat', 'EUR'), ('Fjords', 'NOK')$$,
+  'nor when one was already in the currency tried'
+);
+select pg_temp.as_user('alice', format(
+  'select public.update_project(%L, %L, 100000, %L)', g.id, 'Fjords',
+  current_date + 100))
+from public.savings_goals g where g.name = 'Fjords';
+select results_eq(
+  $$select currency, due_on from public.savings_goals where name = 'Fjords'$$,
+  $$select 'NOK', current_date + 100$$,
+  'nor when a member edits it'
 );
 
 select pg_temp.agree(null);
@@ -782,6 +799,64 @@ select results_eq(
   $$select * from pg_temp.paid('alice')$$,
   $$values ('USD', true, 40000::bigint, 0::bigint, true)$$,
   'a transfer in USD does'
+);
+
+-- Another main currency: what was asked and paid this month stays, the next
+-- months are asked in the new one. Undoing it gives USD back.
+create function pg_temp.asked()
+returns table (month date, currency text)
+language sql
+as $$
+  select distinct x.month, x.currency
+  from private.contribution_months_at(
+    '50000000-0000-0000-0000-000000000001', current_date) x
+  where x.month >= current_setting('test.m')::date
+  order by 1
+$$;
+select set_config('test.next',
+  (current_setting('test.m')::date + interval '1 month')::date::text, true);
+
+update public.spaces set main_currency = 'CHF'
+where id = '50000000-0000-0000-0000-000000000001';
+select results_eq(
+  $$select * from pg_temp.paid('alice')$$,
+  $$values ('USD', true, 40000::bigint, 0::bigint, true)$$,
+  'a share that was paid stays paid when the space changes currency'
+);
+select results_eq(
+  'select * from pg_temp.asked()',
+  $$values (current_setting('test.m')::date, 'USD'),
+    (current_setting('test.next')::date, 'CHF')$$,
+  'the next month is asked in the new currency'
+);
+select is_empty(
+  $$select 1 from private.contribution_months_at(
+      '50000000-0000-0000-0000-000000000001',
+      (current_setting('test.next')::date - 1)) x
+    join auth.users u on u.id = x.user_id
+    where u.email = 'alice@example.com' and x.is_late
+      and x.month = current_setting('test.m')::date$$,
+  'and nobody who paid is late'
+);
+select private.set_contribution_plan_now(
+  '50000000-0000-0000-0000-000000000001', jsonb_build_object(
+    'mode', 'equal', 'need_cents', 90000, 'computed_cents', 0, 'due_day', 28,
+    'shares', p.shares))
+from public.contribution_plans p
+where p.valid_from = current_setting('test.m')::date;
+select results_eq(
+  'select * from pg_temp.asked()',
+  $$values (current_setting('test.m')::date, 'USD'),
+    (current_setting('test.next')::date, 'CHF')$$,
+  'a plan agreed since waits for the next month too'
+);
+update public.spaces set main_currency = 'USD'
+where id = '50000000-0000-0000-0000-000000000001';
+select results_eq(
+  'select * from pg_temp.asked()',
+  $$values (current_setting('test.m')::date, 'USD'),
+    (current_setting('test.next')::date, 'USD')$$,
+  'going back leaves every month in the first currency'
 );
 
 -- Before the plan, a month where money only came in another currency.

@@ -123,8 +123,8 @@ final class MonthFlow {
 
   /// The flows of the [count] budget months up to [last], oldest first;
   /// the months before the first transaction are left out. All of them are
-  /// in one currency, as they are compared: [main], or that of the first
-  /// transaction when none is in it.
+  /// in one currency, as they are compared: [main], or the first by code in
+  /// which something moved when nothing did in it.
   static List<MonthFlow> series(
     Iterable<AccountTransaction> transactions, {
     required BudgetMonth last,
@@ -142,7 +142,11 @@ final class MonthFlow {
       (byMonth[month] ??= []).add(transaction);
     }
     if (byMonth.isEmpty) return const [];
-    final currency = MoneyFlow.of(transactions, main: main).net.currency;
+    final currency = MoneyFlow.each(
+      transactions,
+      main: main,
+      transfers: transfers,
+    ).first.net.currency;
     final first = byMonth.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
     final months = <BudgetMonth>[];
     var month = last;

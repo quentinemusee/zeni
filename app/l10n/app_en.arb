@@ -1821,7 +1821,7 @@
   "@mainCurrencyFollow": {"description": "Choice of mainCurrency that lets it follow the accounts"},
   "mainCurrencyFollowHint": "The currency of most of the current accounts",
   "@mainCurrencyFollowHint": {"description": "Under mainCurrencyFollow"},
-  "mainCurrencyWarning": "Budgets, goals, yearly expenses and contributions keep their amounts and change currency: 400 stays 400. Nothing is converted.",
+  "mainCurrencyWarning": "Budgets, the goal of the month and yearly expenses keep their amounts and change currency: 400 stays 400. Contributions do the same from next month. Projects keep their currency. Nothing is converted.",
   "@mainCurrencyWarning": {"description": "Warning shown before the main currency of a space changes"},
   "mainCurrencyChange": "Change the currency",
   "@mainCurrencyChange": {"description": "Button that confirms mainCurrencyWarning"},

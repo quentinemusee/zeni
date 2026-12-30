@@ -11,7 +11,7 @@ import { migrate } from "./run.mjs";
 
 const CURRENCIES = "20270101100000_currencies.sql";
 
-const user = (n) => `${n}`.repeat(8) + "-1111-1111-1111-111111111111";
+const user = (n) => n.toString(16).repeat(8) + "-1111-1111-1111-111111111111";
 
 /** One user by case, so that each has a personal space of their own. */
 const PEOPLE = [
@@ -23,6 +23,8 @@ const PEOPLE = [
   "even", // a plan in each of the two currencies
   "empty", // no account, no plan
   "savings", // the same accounts, with a project on a savings account in EUR
+  "alone", // a project in USD, whose account is gone, and nothing else
+  "beside", // the same, with a budget in EUR
 ];
 
 const BEFORE = `
@@ -55,7 +57,7 @@ from home h where h.name in ('goal', 'mixed', 'even');
 
 insert into public.budgets (space_id, category_id, currency)
 select h.id, null, case h.name when 'mixed' then 'CHF' else 'EUR' end
-from home h where h.name in ('budget', 'mixed');
+from home h where h.name in ('budget', 'mixed', 'beside');
 
 insert into public.contribution_plans
   (space_id, valid_from, mode, need_cents, computed_cents, currency, due_day,
@@ -75,6 +77,11 @@ insert into public.savings_goals
   (space_id, kind, name, target_cents, currency, due_on, account_id)
 select f.owner_space_id, 'project', 'Boat', 500000, 'EUR', '2028-01-01', f.id
 from followed f;
+
+insert into public.savings_goals
+  (space_id, kind, name, target_cents, currency, due_on)
+select h.id, 'project', 'Boat', 500000, 'USD', '2028-01-01' from home h
+where h.name in ('alone', 'beside');
 `;
 
 const AFTER = `
@@ -106,6 +113,8 @@ const EXPECTED = {
   even: ["CHF", "monthly CHF, provision CHF"],
   empty: ["EUR", ""],
   savings: ["CHF", "project EUR"],
+  alone: ["CHF", "project USD"],
+  beside: ["EUR", "budget EUR, project USD"],
 };
 
 const db = await createSupabase();

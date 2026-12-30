@@ -488,6 +488,24 @@ void main() {
     await zeni.see('Alex Martin, not counted: in another currency');
   });
 
+  testWidgets('what was paid stays paid when the group changes currency', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    final zeni = await openHome(tester, server: server);
+    await zeni.tap('Shared space');
+    await zeni.tap('Main currency');
+    await zeni.tap('CHF');
+    await zeni.tap('Change the currency');
+    server.answerAsAlex(accept: true);
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    zeni.dontSee('Automatic: EUR');
+    await zeni.tap('Contributions');
+    await zeni.see('€1,000.00 of €1,000.00');
+    expect(server.data.contributionPlans.last['currency'], 'CHF');
+  });
+
   group('an account kept by hand', () {
     FakeSupabase byHand() {
       final server = FakeSupabase();

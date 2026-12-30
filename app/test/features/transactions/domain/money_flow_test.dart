@@ -137,8 +137,8 @@ void main() {
       ];
       expect(spent(Currency.eur), const [Money.eur(1000), Money.eur(0)]);
       expect(spent(chf), [Money.zero(chf), Money(9000, chf)]);
-      // Neither is the main one: that of the first transaction.
-      expect(spent(Currency('USD')), const [Money.eur(1000), Money.eur(0)]);
+      // Neither is the main one: the first by code.
+      expect(spent(Currency('USD')), [Money.zero(chf), Money(9000, chf)]);
     });
 
     test('tells what the months leave out', () {

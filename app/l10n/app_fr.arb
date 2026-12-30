@@ -897,7 +897,7 @@
   "mainCurrencyAutomatic": "Automatique : {currency}",
   "mainCurrencyFollow": "Automatique",
   "mainCurrencyFollowHint": "La devise de la plupart des comptes courants",
-  "mainCurrencyWarning": "Les budgets, les objectifs, les dépenses annuelles et les contributions gardent leurs montants et changent de devise : 400 reste 400. Rien n'est converti.",
+  "mainCurrencyWarning": "Les budgets, l'objectif du mois et les dépenses annuelles gardent leurs montants et changent de devise : 400 reste 400. Les contributions font de même dès le mois prochain. Les projets gardent leur devise. Rien n'est converti.",
   "mainCurrencyChange": "Changer de devise",
   "requestMainCurrency": "Devise principale : {currency}",
   "requestMainCurrencyAutomatic": "Devise principale : automatique ({currency})",

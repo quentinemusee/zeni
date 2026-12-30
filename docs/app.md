@@ -104,8 +104,8 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
 
 - `spaces.main_currency` (ISO 4217) comes with the space, and
   `spaces.main_currency_chosen` tells whether a member chose it. While nobody
-  did, and while the space has no budget, goal without an account, provision
-  or contribution plan (`private.planned_currency` is `null`), triggers on
+  did, and while the space has no budget, goal of the month, provision or
+  contribution plan (`private.planned_currency` is `null`), triggers on
   `accounts` keep it on the currency of most current accounts of the space (a
   tie keeps the present one). The migration itself reads the same function: a
   space that had planned something took the currency of its plans, the others
@@ -117,20 +117,21 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
   space gets a request of kind `main_currency`, payload
   `{"currency": "CHF", "chosen": true}`, `previous` in the same shape.
   Undoing it gives back both exactly, whatever the accounts became since.
-- A change of `main_currency` gives its currency to the budgets, the goals
-  without an account, the provisions and the contribution plans of the space,
-  amounts untouched: what a space plans is always in its main currency. Only a
-  goal that was in another currency, that of an account it no longer follows,
-  keeps it.
+- A change of `main_currency` gives its currency to the budgets, the goal of
+  the month and the provisions of the space, amounts untouched. The
+  contributions follow from the next budget month, with a new version of the
+  plan: the months until this one keep the currency they were asked in, or
+  what was paid would become missing. A project keeps its currency for good,
+  even edited (`update_project`), unless it starts following an account.
 - `budget_progress` did not change: it counts the expenses in the currency of
   the budgets. `uncounted_spending(p_space_id, p_month)` returns
   `(currency, spent_cents)` for the expenses of the budget month in every
   other currency, attached to a provision or not; no row when there is none.
 - A contribution plan is written in the main currency of the day it is
-  applied, not in the one its request was made in. Only a transfer in that
-  currency pays a part: `contribution_transfers` gives the others the status
-  `uncounted`, with their sender and their own month, and `contribution_months`
-  has a row for whoever sent nothing else.
+  applied, not in the one its request was made in. Only a transfer in the
+  currency of the plan of a month pays a part of it: `contribution_transfers`
+  gives the others the status `uncounted`, with their sender and their own
+  month, and `contribution_months` has a row for whoever sent nothing else.
 - `match_transfers` and `match_provisions` only pair within one currency. No
   function pairs two transactions by hand: a member gives the "Internal transfer"
   category to each side. `link_provision` stays open to every currency.

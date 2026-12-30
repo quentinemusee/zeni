@@ -897,7 +897,7 @@ class FakeSupabase {
   /// Whether [space] planned something in its main currency.
   bool _plans(Object? space) =>
       data.goals.any(
-        (row) => row['space_id'] == space && row['account_id'] == null,
+        (row) => row['space_id'] == space && row['kind'] == 'monthly',
       ) ||
       [
         data.budgets,
@@ -915,15 +915,34 @@ class FakeSupabase {
     }
   }
 
-  /// What [space] plans follows, amounts untouched.
+  /// What [space] plans follows, amounts untouched: its projects keep their
+  /// currency, and its contributions change from the next month.
   void _setCurrency(Object? space, Object? currency, {required bool chosen}) {
+    for (final goal in data.goals) {
+      if (goal['space_id'] == space) goal['currency'] ??= _currency(space);
+    }
     _space(space)
       ..['main_currency'] = currency ?? _majority(space)
       ..['main_currency_chosen'] = chosen;
-    for (final plan in data.contributionPlans) {
-      if (plan['space_id'] == space && plan['currency'] != null) {
-        plan['currency'] = _currency(space);
-      }
+    final current = _current(space);
+    final inForce = _planAt(space, current);
+    final later = [
+      for (final plan in data.contributionPlans)
+        if (plan['space_id'] == space &&
+            _month(plan['valid_from']).compareTo(current) > 0)
+          plan,
+    ];
+    for (final plan in later) {
+      if (plan['currency'] != null) plan['currency'] = _currency(space);
+    }
+    if (later.isEmpty &&
+        inForce != null &&
+        inForce['currency'] != _currency(space)) {
+      data.contributionPlans.add({
+        ...inForce,
+        'valid_from': DemoHousehold.day(current.next.key),
+        'currency': _currency(space),
+      });
     }
   }
 
@@ -1056,9 +1075,9 @@ class FakeSupabase {
       'goal_id': goal['goal_id'],
       'kind': 'project',
       'name': goal['name'],
-      // A project keeps the currency of the account it follows.
+      // A project keeps its currency, or that of the account it follows.
       'currency': account == null
-          ? _currency(goal['space_id'])
+          ? goal['currency'] ?? _currency(goal['space_id'])
           : _account(account)['currency'],
       'target_cents': target,
       'due_on': goal['due_on'],

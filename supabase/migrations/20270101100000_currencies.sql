@@ -6,7 +6,9 @@
 --   chooses one, or until the space plans something: what is planned never
 --   changes currency by itself. In a shared space the choice is a shared
 --   setting, agreed like the others. Choosing another one keeps every amount
---   and changes its currency: nothing is converted.
+--   and changes its currency: nothing is converted. Contributions change from
+--   the next month, what was asked and paid until then stays; a project keeps
+--   its currency for good.
 -- * What the month spent in another currency is no longer left out silently:
 --   `uncounted_spending` gives it, by currency.
 -- * A transfer to a joint account in another currency pays no share:
@@ -42,10 +44,9 @@ from (
 where guessed.owner_space_id = s.id and s.main_currency <> guessed.currency;
 
 -- The currency a space planned in, null when it planned nothing: its budgets,
--- its savings goals without an account, its provisions and its contributions,
--- even stopped since. When it planned in several, the one most plans are in,
--- its main currency first. A project that follows an account has the currency
--- of that account and tells nothing.
+-- its monthly savings goal, its provisions and its contributions, even stopped
+-- since. When it planned in several, the one most plans are in, its main
+-- currency first. A project has a currency of its own and tells nothing.
 create function private.planned_currency(p_space_id uuid)
 returns text
 language sql
@@ -58,7 +59,7 @@ as $$
     select b.currency from public.budgets b where b.space_id = p_space_id
     union all
     select g.currency from public.savings_goals g
-    where g.space_id = p_space_id and g.account_id is null
+    where g.space_id = p_space_id and g.kind = 'monthly'
     union all
     select p.currency from public.provisions p where p.space_id = p_space_id
     union all
@@ -104,9 +105,41 @@ as $$
   );
 $$;
 
+-- The contributions of a space are in its main currency from the next budget
+-- month. The months until this one keep the currency they were asked in: what
+-- the members already paid must not become missing.
+create function private.contributions_in_main_currency(p_space_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  wanted text := private.space_currency(p_space_id);
+  this_month date := private.current_budget_month(p_space_id);
+begin
+  update public.contribution_plans c set currency = wanted
+  where c.space_id = p_space_id
+    and c.valid_from > this_month
+    and c.currency <> wanted;
+
+  insert into public.contribution_plans (space_id, valid_from, mode,
+    need_cents, computed_cents, currency, due_day, shares)
+  select p_space_id, (this_month + interval '1 month')::date, c.mode,
+    c.need_cents, c.computed_cents, wanted, c.due_day, c.shares
+  from private.contribution_plan_at(p_space_id, this_month) c
+  where c.currency <> wanted
+    and not exists (
+      select 1 from public.contribution_plans x
+      where x.space_id = p_space_id and x.valid_from > this_month
+    );
+end;
+$$;
+
 -- What a space plans is in its main currency: the amounts stay, nothing is
--- converted. A project keeps the currency of the account it follows, or
--- followed: undoing the change would not give it back.
+-- converted. A project keeps its own currency: nothing tells one that no
+-- longer follows an account in another currency from the others, and what is
+-- set aside for it did not change.
 create function private.plan_in_main_currency()
 returns trigger
 language plpgsql
@@ -117,12 +150,11 @@ begin
   update public.budgets b set currency = new.main_currency
   where b.space_id = new.id and b.currency <> new.main_currency;
   update public.savings_goals g set currency = new.main_currency
-  where g.space_id = new.id and g.account_id is null
-    and g.currency = old.main_currency;
+  where g.space_id = new.id and g.kind = 'monthly'
+    and g.currency <> new.main_currency;
   update public.provisions p set currency = new.main_currency
   where p.space_id = new.id and p.currency <> new.main_currency;
-  update public.contribution_plans c set currency = new.main_currency
-  where c.space_id = new.id and c.currency <> new.main_currency;
+  perform private.contributions_in_main_currency(new.id);
   return null;
 end;
 $$;
@@ -140,15 +172,11 @@ from public.spaces s
 where s.id = b.space_id and b.currency <> s.main_currency;
 update public.savings_goals g set currency = s.main_currency
 from public.spaces s
-where s.id = g.space_id and g.account_id is null
+where s.id = g.space_id and g.kind = 'monthly'
   and g.currency <> s.main_currency;
 update public.provisions p set currency = s.main_currency
 from public.spaces s
 where s.id = p.space_id and p.currency <> s.main_currency;
-update public.contribution_plans c set currency = s.main_currency
-from public.spaces s
-where s.id = c.space_id and c.currency <> s.main_currency;
-
 -- A space nobody chose a currency for follows its current accounts, as long
 -- as it planned nothing: a plan never changes currency by itself.
 create function private.follow_accounts_currency()
@@ -199,6 +227,49 @@ as $$
     (select s.main_currency from public.spaces s where s.id = p_space_id),
     'EUR'
   );
+$$;
+
+select private.contributions_in_main_currency(s.id) from public.spaces s;
+
+-- Same contract; a project without an account keeps the currency it has.
+create or replace function public.update_project(
+  p_project_id uuid,
+  p_name text,
+  p_target_cents bigint,
+  p_due_on date,
+  p_account_id uuid default null,
+  p_saved_cents bigint default 0
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  project public.savings_goals;
+  project_currency text;
+begin
+  select * into project from public.savings_goals
+  where id = p_project_id and kind = 'project';
+  if not found or not public.is_space_member(project.space_id) then
+    raise exception 'project not found' using errcode = '42501';
+  end if;
+  project_currency := private.project_currency(
+    project.space_id, p_name, p_target_cents, p_due_on, p_account_id,
+    p_saved_cents
+  );
+  if p_account_id is null then
+    project_currency := project.currency;
+  end if;
+  update public.savings_goals
+  set name = btrim(p_name),
+      target_cents = p_target_cents,
+      currency = project_currency,
+      due_on = p_due_on,
+      account_id = p_account_id,
+      saved_cents = p_saved_cents
+  where id = p_project_id;
+end;
 $$;
 
 -- Gives a space exactly this currency, chosen by a member or following its
@@ -451,7 +522,8 @@ end;
 $$;
 
 -- Same contract; a plan is in the main currency of the space the day it is
--- applied, whatever the currency it was proposed or replaced in.
+-- applied, whatever the currency it was proposed or replaced in. It waits for
+-- the next month when this one was asked in another currency.
 create or replace function private.set_contribution_plan_now(
   p_space_id uuid,
   p_payload jsonb
@@ -465,7 +537,14 @@ declare
   deleted boolean := coalesce((p_payload ->> 'deleted')::boolean, false);
   starts date := private.contribution_start(
     p_space_id, (p_payload ->> 'due_day')::integer, current_date);
+  this_month date := private.current_budget_month(p_space_id);
 begin
+  if starts = this_month and exists (
+    select 1 from private.contribution_plan_at(p_space_id, this_month) p
+    where p.currency <> private.space_currency(p_space_id)
+  ) then
+    starts := (this_month + interval '1 month')::date;
+  end if;
   delete from public.contribution_plans
   where space_id = p_space_id and valid_from >= starts;
 
@@ -526,38 +605,19 @@ $$;
 -- Contributions: a share is paid in its currency
 -- ---------------------------------------------------------------------------
 
--- The transfers of the members to the joint accounts in another currency than
--- the main one, which every plan is in: they pay no share, and count in no
--- month. The month is the one they were booked in.
-create function private.uncounted_contributions(p_space_id uuid)
-returns table (transaction_id uuid, user_id uuid, month date)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select c.transaction_id, c.user_id,
-    public.budget_month_of(t.booked_at, s.budget_month_start_day)
-  from public.contributions c
-  join public.spaces s on s.id = c.space_id
-  join public.transactions t on t.id = c.transaction_id
-  join public.accounts a
-    on a.id = t.account_id and a.owner_space_id = c.space_id
-  where c.space_id = p_space_id
-    and c.source <> 'rejected'
-    and t.currency <> s.main_currency;
-$$;
-
--- Same contract; only the transfers in the main currency, which every plan is
--- in: the others are in `uncounted_contributions`.
-create or replace function private.contribution_ledger(p_space_id uuid)
+-- Every transfer of the members to the joint accounts, with the month it
+-- counts in: a share is only paid in the currency its month was asked in, the
+-- main one for a month without a plan. The others are not `counted`: they
+-- keep the month they were booked in.
+create function private.contribution_lines(p_space_id uuid)
 returns table (
   transaction_id uuid,
   user_id uuid,
   amount_cents bigint,
   booked_at date,
   month date,
-  exceptional boolean
+  exceptional boolean,
+  counted boolean
 )
 language plpgsql
 stable
@@ -567,24 +627,25 @@ as $$
 #variable_conflict use_column
 declare
   start_day integer;
+  main text;
   own_month date;
+  own_currency text;
   chosen date;
   transfer record;
   -- What each sender paid of each month: {"user_id/month": cents}.
   paid jsonb := '{}';
 begin
-  select s.budget_month_start_day into start_day
+  select s.budget_month_start_day, s.main_currency into start_day, main
   from public.spaces s where s.id = p_space_id;
 
   for transfer in
-    select c.transaction_id, c.user_id, t.amount_cents, t.booked_at
+    select c.transaction_id, c.user_id, t.amount_cents, t.currency, t.booked_at
     from public.contributions c
     join public.transactions t on t.id = c.transaction_id
     join public.accounts a on a.id = t.account_id
     where c.space_id = p_space_id
       and c.source <> 'rejected'
       and a.owner_space_id = p_space_id
-      and t.currency = private.space_currency(p_space_id)
     order by t.booked_at, t.id
   loop
     own_month := public.budget_month_of(transfer.booked_at, start_day);
@@ -605,6 +666,7 @@ begin
         private.contribution_due_on(x.month, start_day, p.due_day) as due_on
     ) y
     where y.share > 0
+      and p.currency = transfer.currency
       and not private.contribution_covers(y.paid, y.share)
       and case x.rank
         when 1 then transfer.booked_at <= y.due_on + 10
@@ -622,21 +684,46 @@ begin
       );
     end if;
 
+    select p.currency into own_currency
+    from private.contribution_plan_at(p_space_id, own_month) p;
+
     transaction_id := transfer.transaction_id;
     user_id := transfer.user_id;
     amount_cents := transfer.amount_cents;
     booked_at := transfer.booked_at;
     month := coalesce(chosen, own_month);
-    exceptional := chosen is null and exists (
-      select 1 from private.contribution_plan_at(p_space_id, own_month)
-    );
+    counted := chosen is not null
+      or transfer.currency = coalesce(own_currency, main);
+    exceptional := counted and chosen is null and own_currency is not null;
     return next;
   end loop;
 end;
 $$;
 
+-- Same contract; only the transfers that count.
+create or replace function private.contribution_ledger(p_space_id uuid)
+returns table (
+  transaction_id uuid,
+  user_id uuid,
+  amount_cents bigint,
+  booked_at date,
+  month date,
+  exceptional boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.transaction_id, l.user_id, l.amount_cents, l.booked_at, l.month,
+    l.exceptional
+  from private.contribution_lines(p_space_id) l
+  where l.counted;
+$$;
+
 -- Same contract; a member whose transfers of a month are all in another
--- currency has a row too, where nothing is received.
+-- currency has a row too, where nothing is received. The amounts of a month
+-- are in the currency it was asked in.
 create or replace function private.contribution_months_at(
   p_space_id uuid,
   p_today date
@@ -690,25 +777,25 @@ as $$
     cross join lateral jsonb_each_text(p.shares) s
     where s.value::bigint > 0
   ),
+  lines as materialized (
+    select l.*
+    from private.contribution_lines(p_space_id) l
+    cross join space sp
+    where l.month >= sp.current_month - interval '12 months'
+  ),
   transfers as (
     select l.*,
       sum(l.amount_cents) over (
         partition by l.user_id, l.month, l.exceptional
         order by l.booked_at, l.transaction_id
       ) as so_far
-    from private.contribution_ledger(p_space_id) l
-    cross join space sp
-    where l.month >= sp.current_month - interval '12 months'
+    from lines l
+    where l.counted
   ),
   people as (
     select a.month, a.user_id from asked a
     union
-    select t.month, t.user_id from transfers t
-    union
-    select u.month, u.user_id
-    from private.uncounted_contributions(p_space_id) u
-    cross join space sp
-    where u.month >= sp.current_month - interval '12 months'
+    select l.month, l.user_id from lines l
   ),
   totals as (
     select p.month, p.user_id, a.cents as expected, a.due_on,
@@ -726,7 +813,8 @@ as $$
       on t.month = p.month and t.user_id is not distinct from p.user_id
     group by p.month, p.user_id, a.cents, a.due_on
   )
-  select t.month, t.user_id, sp.currency, t.expected, t.received, t.extra,
+  select t.month, t.user_id, coalesce(c.currency, sp.currency), t.expected,
+    t.received, t.extra,
     t.due_on, t.arrived_on,
     coalesce(
       t.arrived_on is null
@@ -736,6 +824,7 @@ as $$
     )
   from totals t
   cross join space sp
+  left join lateral private.contribution_plan_at(p_space_id, t.month) c on true
   cross join lateral (
     select private.working_days_after(t.due_on, 2) as last_day
   ) l
@@ -935,12 +1024,10 @@ stable
 security definer
 set search_path = ''
 as $$
-  select l.transaction_id, 'known', l.user_id, l.month, l.exceptional
-  from private.contribution_ledger(p_space_id) l
-  where public.is_space_member(p_space_id)
-  union all
-  select u.transaction_id, 'uncounted', u.user_id, u.month, false
-  from private.uncounted_contributions(p_space_id) u
+  select l.transaction_id,
+    case when l.counted then 'known' else 'uncounted' end,
+    l.user_id, l.month, l.exceptional
+  from private.contribution_lines(p_space_id) l
   where public.is_space_member(p_space_id)
   union all
   select c.transaction_id, 'rejected', null, null, false
@@ -1168,7 +1255,8 @@ revoke execute on function
   private.planned_currency(uuid),
   private.plan_in_main_currency(),
   private.follow_accounts_currency(),
-  private.uncounted_contributions(uuid),
+  private.contributions_in_main_currency(uuid),
+  private.contribution_lines(uuid),
   private.set_space_currency_now(uuid, text, boolean)
 from public, anon, authenticated;
 

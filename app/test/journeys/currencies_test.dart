@@ -105,6 +105,36 @@ void main() {
     zeni.dontSee(RegExp('^Bars in'));
   });
 
+  testWidgets('the bars are in the currency in which something moved', (
+    tester,
+  ) async {
+    final server = swiss();
+    for (final (account, cents, category) in [
+      (DemoHousehold.checking, -10000, 'transfer'),
+      (DemoHousehold.swiss, 90000, 'income'),
+    ]) {
+      for (final month in [11, 12]) {
+        server.data.addTransaction(
+          'quartz-$account-$month',
+          account,
+          DateTime(2026, month, 2),
+          'VIR QUARTZ',
+          cents,
+          category,
+          pairId: category == 'transfer' ? 'pair-$month' : null,
+        );
+      }
+    }
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.openTab('Transactions');
+    await zeni.type(search, 'quartz');
+    // The transfers in euros count for nothing: the income is compared.
+    await zeni.scrollTo(
+      find.bySemanticsLabel(RegExp(r'^November.*, In CHF900\.00$')),
+    );
+    zeni.dontSee(RegExp('^Bars in'));
+  });
+
   testWidgets('an amount is looked for in the currency typed', (tester) async {
     final zeni = await ZeniTester.start(tester, server: swiss());
     await zeni.openTab('Transactions');
@@ -145,7 +175,7 @@ void main() {
     await zeni.see('The currency of most of the current accounts');
     await zeni.tap('CHF');
     await zeni.see(
-      RegExp('^Budgets, goals, yearly expenses and contributions'),
+      RegExp('^Budgets, the goal of the month and yearly expenses'),
     );
     await zeni.tap('Change the currency');
     zeni.dontSee('Automatic: EUR');
