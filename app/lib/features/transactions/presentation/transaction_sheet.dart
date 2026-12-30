@@ -331,13 +331,15 @@ class TransactionSheet extends ConsumerWidget {
               onPressed: busy
                   ? null
                   : () {
-                      if (ReadOnly.refuses(context, keeps: 'split')) return;
+                      // The parts of a shared expense need the server.
+                      final keeps = transaction.isShared ? null : 'split';
+                      if (ReadOnly.refuses(context, keeps: keeps)) return;
                       Navigator.of(context).pop();
                       unawaited(
                         openForm(
                           context,
                           SplitRoute(transactionId: transaction.id),
-                          keeps: 'split',
+                          keeps: keeps,
                         ),
                       );
                     },

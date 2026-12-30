@@ -179,6 +179,29 @@ void main() {
       expect(transaction(zeni, 'DECATHLON')['split_count'], 2);
     });
 
+    testWidgets('the parts of a shared expense wait for the connection', (
+      tester,
+    ) async {
+      final zeni = await offline(tester);
+      final shared = zeni.server.data.transactions.firstWhere(
+        (row) =>
+            row['shared_space_id'] != null &&
+            row['paid_by'] == DemoHousehold.me,
+      );
+      // Whatever the way that leads to the form.
+      await zeni.openLink('/transactions/split/${shared['id']}');
+      await zeni.type('Amount', '10');
+      await zeni.tap('Category');
+      await zeni.tap('Gifts');
+      await zeni.tap('Save');
+      await zeni.see(RegExp('^This waits for the connection'));
+      zeni.dontSee('No connection. Check your network and try again.');
+      await zeni.tap('Close');
+      await zeni.back();
+      zeni.dontSee(RegExp('kept on this phone'));
+      expect(changes(zeni), isEmpty);
+    });
+
     testWidgets('a balance is noted, and nothing else of the account', (
       tester,
     ) async {

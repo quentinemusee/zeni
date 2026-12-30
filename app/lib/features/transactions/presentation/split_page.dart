@@ -4,6 +4,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';
@@ -126,6 +127,9 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
   }
 
   Future<void> _save() async {
+    // The parts of a shared expense need the server: said before anything
+    // is asked, whatever the way that led here.
+    if (widget.transaction.isShared && ReadOnly.refuses(context)) return;
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final changes = ref.read(lateChangesProvider.notifier);
