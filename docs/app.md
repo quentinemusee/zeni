@@ -97,6 +97,37 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
   computes them from the transactions, anchored on the figures of the server.
   They follow the rules of the server (`SpendingRules`).
 
+### Several currencies
+
+The server converts nothing (migration `20270101100000_currencies.sql`,
+`docs/SPECS.md`, "Several currencies").
+
+- `spaces.main_currency` (ISO 4217) comes with the space, and
+  `spaces.main_currency_chosen` tells whether a member chose it. While nobody
+  did, triggers on `accounts` keep it on the currency of most current accounts
+  of the space. `private.space_currency` reads it: budgets, the goal of the
+  month, provisions, `contribution_need` and the `month_ended` push follow.
+- `set_space_currency(p_space_id, p_currency)` chooses it; `null` gives the
+  choice back to the accounts. A personal space changes at once. A shared
+  space gets a request of kind `main_currency`, payload
+  `{"currency": "CHF", "chosen": true}`, `previous` in the same shape.
+- A change of `main_currency` gives its currency to the budgets, the goals
+  without an account, the provisions and the contribution plans of the space,
+  amounts untouched: what a space plans is always in its main currency.
+- `budget_progress` did not change: it counts the expenses in the currency of
+  the budgets. `uncounted_spending(p_space_id, p_month)` returns
+  `(currency, spent_cents)` for the expenses of the budget month in every
+  other currency, those attached to a provision left out; no row when there
+  is none.
+- `match_transfers` and `match_provisions` only pair within one currency. No
+  function pairs two transactions by hand: a member gives the "Internal transfer"
+  category to each side. `link_provision` stays open to every currency.
+- `notify_large_expenses` only compares an expense in the main currency of the
+  space of its account with the ceiling.
+- A server that does not have the migration yet has no `main_currency` column
+  (a `select` that names it fails with `42703`), no `uncounted_spending` and
+  no `set_space_currency` (`PGRST202`).
+
 ### A month that is over
 
 The budgets page tells how it went; `month_ended` and the tile of the home page
