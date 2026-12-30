@@ -105,22 +105,35 @@ Deno.test("requests carry a signed application JWT, reused across calls", async 
 
 Deno.test("startAuthorization sends the consent request", async () => {
   const { provider, calls } = fakeApi({
-    "POST /auth": () => ({ body: { url: "https://bank/consent", authorization_id: "a" } }),
+    "POST /auth": () => ({
+      body: { url: "https://bank/consent", authorization_id: "a", psu_id_hash: "hash-1" },
+    }),
   });
-  const url = await provider.startAuthorization({
+  const started = await provider.startAuthorization({
     institution: { name: "BNP Paribas", country: "FR" },
     redirectUrl: "https://zeni.example/bank/return",
     state: "state-1",
     validUntil: new Date("2027-06-10T10:00:00Z"),
   });
-  assertEquals(url, "https://bank/consent");
+  assertEquals(started, { url: "https://bank/consent", mark: "hash-1" });
   assertEquals(calls[0].body, {
     access: { valid_until: "2027-06-10T10:00:00.000Z" },
     aspsp: { name: "BNP Paribas", country: "FR" },
     state: "state-1",
     redirect_url: "https://zeni.example/bank/return",
     psu_type: "personal",
+    psu_id: "state-1",
   });
+});
+
+Deno.test("sessionMark reads the hash of the request that opened a session", async () => {
+  let hash: string | undefined = "hash-1";
+  const { provider } = fakeApi({
+    "GET /sessions/sess-1": () => ({ body: { status: "AUTHORIZED", psu_id_hash: hash } }),
+  });
+  assertEquals(await provider.sessionMark("sess-1"), "hash-1");
+  hash = undefined;
+  assertEquals(await provider.sessionMark("sess-1"), null);
 });
 
 Deno.test("completeAuthorization maps the session and its accounts", async () => {

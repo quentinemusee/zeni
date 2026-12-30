@@ -36,6 +36,7 @@ Deno.serve(handler(async (request) => {
     connection_id: string | null;
     institution_name: string;
     institution_country: string;
+    session_mark?: string | null;
   }[])[0];
 
   const provider = bankProvider();
@@ -43,7 +44,8 @@ Deno.serve(handler(async (request) => {
   const authorization = await redeemCode(provider, code, {
     name: authRequest.institution_name,
     country: authRequest.institution_country,
-  });
+    mark: authRequest.session_mark ?? null,
+  }, store);
 
   // Nothing records the new session until it is saved.
   const { connectionId, previousSession } = await orClose(
@@ -65,10 +67,16 @@ Deno.serve(handler(async (request) => {
       if (saveError !== null) throw new Error(saveError.message);
       return { connectionId: data as string, previousSession };
     },
+    store,
   );
 
   if (previousSession !== null && previousSession !== authorization.sessionId) {
-    await closeSession(provider, previousSession, "Could not revoke the previous session:");
+    await closeSession(
+      provider,
+      previousSession,
+      store,
+      "Could not revoke the previous session:",
+    );
   }
 
   const details = new Map<string, Record<string, unknown>>();
