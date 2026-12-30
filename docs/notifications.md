@@ -30,6 +30,11 @@ app  ──► public.notifications (select, Realtime): the inbox
 - A notification is claimed before it is sent, so two runs never send it
   twice; a push that fails is not tried again. Only what is unread and less
   than 24 hours old is pushed.
+- A run claims twenty notifications at a time and sends for a minute: past
+  it, it gives back those it has not started (`release_notifications`) and
+  the next run takes them. A user keeps ten phones, the ones seen last.
+- A push about a transaction is not sent once its account is hidden from the
+  person it was written for.
 - With *discreet notifications*, a push holds no amount, not even those the
   banks write in their labels.
 - The `data` of a push are `notification_id`, `kind` and `space_id` (left out
@@ -65,7 +70,13 @@ after 90 days.
   nothing registers by itself (`auto_init` is off in the manifest). `PhoneAlerts` then registers it, tells the server the address and
   the language, and undoes both when the user signs out or turns the
   notifications off in Android. What fails without a network is tried again
-  when it comes back, at the next sync and at the next launch.
+  when it comes back, at the next sync and at the next launch. Who signs out
+  without a network may never open the app again: `ForgetPhone.kt`, a job of
+  Android that waits for a network, then has Firebase forget the phone
+  without the app. The row of the server stays until then, and after: it needs
+  the session that is gone, and nothing shows on the phone any more. A phone
+  restarted before it found a network loses the job, not the retry at the next
+  launch.
 - The permission is asked where it makes sense: a tile of the first screen
   offers it once, and the alerts page as long as the notifications are off.
   When Android does not ask any more, both open its settings.
@@ -109,8 +120,9 @@ The key offered by the Firebase console (*Project settings → Service
 accounts*) works too, but gives access to the whole Firebase project.
 
 Deploy the database first, the functions call its new RPCs:
-`supabase db push --remote`, then
-`supabase functions deploy --project-ref <ref>`, then the app. Alerts written
+`supabase db push --remote --skip-vault --yes` (with `--dry-run` first), then
+`supabase functions deploy --remote=<ref>` (`--use-api` on a machine without
+Docker), then the app. Alerts written
 before `notify` exists are pushed later if they are less than a day old.
 
 The migrations create the jobs (`select * from cron.job`):

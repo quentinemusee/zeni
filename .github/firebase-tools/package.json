@@ -1,0 +1,8 @@
+{
+  "name": "zeni-distribute",
+  "description": "What distribute.yml uploads the app with: every package pinned by package-lock.json.",
+  "private": true,
+  "dependencies": {
+    "firebase-tools": "15.39.0"
+  }
+}

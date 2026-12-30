@@ -115,14 +115,23 @@ void main() {
       expect(request(status: SpaceRequestStatus.applied).awaits('b'), isFalse);
     });
 
-    test('an applied change is undone, a combined view is asked again', () {
-      expect(request(status: SpaceRequestStatus.applied).canRevert, isTrue);
-      expect(request().canRevert, isFalse);
+    test('an applied change is undone by who it did without', () {
+      final applied = request(status: SpaceRequestStatus.applied);
+      expect(applied.canBeRevertedBy('b'), isTrue);
+      expect(applied.canBeRevertedBy('a'), isFalse);
+      expect(
+        request(
+          status: SpaceRequestStatus.applied,
+          votes: const {'b': true},
+        ).canBeRevertedBy('b'),
+        isFalse,
+      );
+      expect(request().canBeRevertedBy('b'), isFalse);
       expect(
         request(
           status: SpaceRequestStatus.applied,
           kind: SpaceRequestKind.combinedView,
-        ).canRevert,
+        ).canBeRevertedBy('b'),
         isFalse,
       );
     });

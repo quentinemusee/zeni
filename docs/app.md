@@ -355,14 +355,32 @@ that does not have it yet.
 ## What the phone offers
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
-given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`, `Pushes`,
-`CrashReports`, `HomeWidget`, `Documents`, `appVersion`. A plugin called from a
+given by a provider: `ExternalLinks`, `DeviceAuth`, `Uptime`, `Network`,
+`Pushes`, `CrashReports`, `HomeWidget`, `Documents`, `appVersion`. A plugin called from a
 screen works on a phone, and breaks the tests of the whole app.
 
 - **Lock**: `LockGate` hides the pages, that go on behind it. Nothing moves
   there, though: a page that leaves does so once the app is open. `DeviceAuth`
   must only ask while the app is in front, or the answer never comes. The
   activity has to stay a `FlutterFragmentActivity` with an AppCompat theme.
+  - The pages are hidden as soon as the app leaves the screen (`away`), and
+    it is decided when it shows again, before it has the focus: nothing of
+    them is drawn first, nor beside another app in a split screen.
+  - The five minutes are counted with `Uptime`, the time since the phone
+    started: its clock can be set by whoever holds it. A time that is not
+    told, or that goes backwards, locks.
+  - What it does not hold against: the lock is a choice kept on the phone, so
+    clearing the storage of the app in the settings of Android, or installing
+    it again, removes it with the session, and Google then signs the account
+    of the phone in again with one tap. Android offers nothing that survives
+    both. Closing it means asking `DeviceAuth` before every sign-in, or
+    keeping the choice with the account on the server: a product decision,
+    not taken.
+- **Clipboard**: a link that opens something to who holds it (an invitation)
+  is copied with `ExternalLinks.copySecret`, that marks it as sensitive:
+  Android keeps it out of the preview of what was copied. Never
+  `Clipboard.setData` for those. Other apps in front can still read it, like
+  everything on the clipboard.
 - **Launch**: `LockGate` keeps the launch image until it is known whether the
   app is locked: no empty page in between.
 - **Bars**: `PhoneBars` around the app keeps their icons readable, and

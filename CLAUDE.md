@@ -126,7 +126,10 @@ Lint plugin (from `packages/zeni_lints/`): `dart test`, `dart analyze`.
 
 Edge Functions (from `supabase/functions/`; `npx deno@2` works if Deno is not
 installed): `deno fmt`, `deno lint`, `deno check */index.ts`, `deno test`.
-Deploy with `supabase functions deploy --project-ref <ref>`.
+`deno.lock` pins every package they import, and CI runs with `--frozen`: a new
+or updated import comes with the change of that file, reviewed.
+Deploy with `supabase functions deploy --remote=<ref>` (`--project-ref` is
+deprecated); add `--use-api` on a machine without Docker.
 
 Hosting (from `hosting/`): `npx firebase-tools deploy --only hosting`.
 
@@ -140,7 +143,10 @@ supabase test db                     # pgTAP
 supabase db reset                    # re-apply migrations from scratch
 supabase migration new <name>
 supabase login && supabase link --project-ref <ref>
-supabase db push --remote           # deploy to the linked project (CLI 3 targets the local stack without --remote)
+# Deploy to the linked project (CLI 3 targets the local stack without
+# --remote). First what it would do, then for good:
+supabase db push --remote --skip-vault --dry-run
+supabase db push --remote --skip-vault --yes
 ```
 
 ## Flavors and configuration
@@ -166,12 +172,16 @@ supabase db push --remote           # deploy to the linked project (CLI 3 target
   lint plugin checks, Edge Functions (Deno fmt/lint/check/test),
   `supabase db start` + `supabase test db`, dev and prod APK builds.
 - `distribute.yml` (main, or manual run from any branch): signed dev APK
-  uploaded to Firebase App Distribution, group `testers`. Manual runs
-  (`gh workflow run distribute.yml --ref <branch>`) need the workflow to exist
-  on `main`.
+  uploaded to Firebase App Distribution, group `testers`. One job builds and
+  signs, another uploads: neither holds the secrets of the other.
+  `firebase-tools` comes from `.github/firebase-tools/package-lock.json`.
+  Manual runs (`gh workflow run distribute.yml --ref <branch>`) need the
+  workflow to exist on `main`.
   Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
   `FIREBASE_SERVICE_ACCOUNT_JSON`; variable: `FIREBASE_APP_ID_DEV`.
+- Both workflows pin every action to a commit (the tag follows in a comment)
+  and only read the repository.
 
 ## Workflow
 

@@ -41,7 +41,7 @@ Deno.test("consents are closed before the sessions are forgotten, the user goes 
 Deno.test("a consent that can't be closed does not keep the account", async () => {
   const { store, revoke, steps } = fakes("revoke session-1");
   assertEquals(await logsOf(() => deleteAccount(store, revoke, "alice")), [
-    "Could not revoke a session: Error: revoke session-1 failed",
+    "Could not revoke a session: Error",
   ]);
   assertEquals(steps, ALL_STEPS);
 });
@@ -50,8 +50,8 @@ Deno.test("nor does a bank that never answers", async () => {
   const { store, steps } = fakes();
   const revoke = () => new Promise<void>(() => {});
   assertEquals(await logsOf(() => deleteAccount(store, revoke, "alice", 5)), [
-    "Could not revoke a session: Error: timed out",
-    "Could not revoke a session: Error: timed out",
+    "Could not revoke a session: TimedOut",
+    "Could not revoke a session: TimedOut",
   ]);
   assertEquals(steps, ["sessions of alice", "prepare alice", "delete alice"]);
 });

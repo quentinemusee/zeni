@@ -13,12 +13,18 @@ import type { NotificationContent } from "./texts.ts";
 class FakeOutbox implements Outbox {
   claims = 0;
   readonly forgotten: string[][] = [];
+  readonly released: string[][] = [];
 
   constructor(private readonly batches: ClaimedNotification[][]) {}
 
   claim(): Promise<ClaimedNotification[]> {
     this.claims++;
     return Promise.resolve(this.batches.shift() ?? []);
+  }
+
+  release(ids: string[]): Promise<void> {
+    this.released.push(ids);
+    return Promise.resolve();
   }
 
   forgetDevices(tokens: string[]): Promise<void> {
@@ -192,4 +198,48 @@ Deno.test("nothing is claimed when nothing can be sent", async () => {
   sender.prepare = () => Promise.reject(new Error("Google OAuth 503"));
   await assertRejects(() => pushNotifications(outbox, sender), Error, "Google OAuth 503");
   assertEquals(outbox.claims, 0);
+});
+
+Deno.test("a notification goes to ten phones at most", async () => {
+  const devices = Array.from({ length: 500 }, (_, i) => ({
+    token: `phone-${i}`,
+    locale: "fr" as const,
+  }));
+  const outbox = new FakeOutbox([[subscription("n1", devices)]]);
+  const sender = new FakeSender();
+  assertEquals(await pushNotifications(outbox, sender), { sent: 10, failed: 0 });
+  assertEquals(sender.sent.at(-1)?.token, "phone-9");
+});
+
+Deno.test("a run out of time gives back what it has not started", async () => {
+  const phone = (token: string) => ({ token, locale: "fr" as const });
+  const outbox = new FakeOutbox([
+    [
+      subscription("n1", [phone("a1"), phone("a2")]),
+      subscription("n2", [phone("gone"), phone("b2")]),
+      subscription("n3", [phone("c1")]),
+      subscription("n4", [phone("d1")]),
+    ],
+    [subscription("n5", [phone("e1")])],
+  ]);
+  const sender = new FakeSender({ gone: "gone" });
+  // Each send takes a second, and the run has two and a half.
+  let clock = 0;
+  const send = sender.send.bind(sender);
+  sender.send = (message) => {
+    clock += 1000;
+    return send(message);
+  };
+  let report;
+  const errors = await logsOf(async () =>
+    report = await pushNotifications(outbox, sender, { budgetMs: 2500, now: () => clock })
+  );
+  assertEquals(report, { sent: 2, failed: 0 });
+  assertEquals(sender.sent.map(({ token }) => token), ["a1", "a2"]);
+  assertEquals(outbox.forgotten, [["gone"]]);
+  // Not n2: one of its phones was tried, it would be sent twice there.
+  assertEquals(outbox.released, [["n3", "n4"]]);
+  // The next batch is left to the next run.
+  assertEquals(outbox.claims, 1);
+  assertEquals(errors, ["Push run out of time: 2 notifications wait for the next one"]);
 });

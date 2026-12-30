@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/platform/device_auth.dart';
+import 'package:zeni/core/platform/uptime.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
-import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 
 part 'app_lock.g.dart';
@@ -20,6 +20,10 @@ enum LockStatus {
 
   /// The app locks when nobody uses it, and is in use.
   open,
+
+  /// The app locks, and left the screen: nothing shows until it is known for
+  /// how long.
+  away,
 
   /// The app waits for its owner.
   locked;
@@ -38,8 +42,12 @@ class AppLock extends _$AppLock {
   /// The name of the setting among the local flags.
   static const flag = 'app_lock';
 
-  /// When the app left the screen; null while it is there.
-  DateTime? _leftAt;
+  /// Whether the app left the screen, and has not been back in front since.
+  bool _left = false;
+
+  /// How long the phone had been on when the app left the screen while open;
+  /// null once it is known whether it stays open.
+  Future<Duration?>? _leftAt;
 
   /// The questions the phone is asking.
   int _questions = 0;
@@ -49,7 +57,13 @@ class AppLock extends _$AppLock {
 
   @override
   LockStatus build() {
-    final life = AppLifecycleListener(onPause: _leave, onResume: _comeBack);
+    final life = AppLifecycleListener(
+      onPause: _leave,
+      // Before the first frame, and even if the app never gets the focus: in
+      // a split screen it shows without it.
+      onShow: _show,
+      onResume: _comeBack,
+    );
     ref
       ..onDispose(life.dispose)
       ..listen(authUserIdProvider, (_, userId) {
@@ -66,7 +80,7 @@ class AppLock extends _$AppLock {
   Future<void> unlock() async {
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       // Launched, but not on the screen: nothing can be asked yet.
-      _leftAt ??= _now();
+      _left = true;
       _asksOnReturn = true;
       return;
     }
@@ -113,6 +127,7 @@ class AppLock extends _$AppLock {
   }
 
   Future<void> _turn({required bool on}) async {
+    _leftAt = null;
     state = on ? LockStatus.open : LockStatus.off;
     await ref.read(localFlagsProvider).write(flag, value: on);
   }
@@ -123,26 +138,43 @@ class AppLock extends _$AppLock {
   }
 
   void _leave() {
-    _leftAt = _now();
+    _left = true;
     // The code of the phone can be asked by another screen, above the app:
     // coming back from it is no reason to ask again.
     if (_questions == 0) _asksOnReturn = true;
+    if (state != LockStatus.open) return;
+    // Hidden from now on: what comes back first draws before it can ask.
+    state = LockStatus.away;
+    _leftAt ??= ref.read(uptimeProvider).sinceBoot();
+  }
+
+  /// Decides whether the app that comes back is still open.
+  Future<void> _show() async {
+    if (state != LockStatus.away) return;
+    final away = _signedOut ? Duration.zero : await _awayFor(_leftAt);
+    if (!ref.mounted || state != LockStatus.away) return;
+    _leftAt = null;
+    // Not the clock of the phone: whoever holds it can set it. A time that
+    // the phone does not tell, or that goes backwards, opens nothing.
+    if (away != null && !away.isNegative && away < patience) {
+      state = LockStatus.open;
+    } else {
+      _lock();
+    }
+  }
+
+  Future<Duration?> _awayFor(Future<Duration?>? leftAt) async {
+    final left = await leftAt;
+    if (!ref.mounted) return null;
+    final now = await ref.read(uptimeProvider).sinceBoot();
+    return left == null || now == null ? null : now - left;
   }
 
   void _comeBack() {
-    final leftAt = _leftAt;
     // The app was only covered, for example by the question itself.
-    if (leftAt == null) return;
-    _leftAt = null;
-    switch (state) {
-      case LockStatus.locked:
-        if (_asksOnReturn) unawaited(unlock());
-      case LockStatus.open:
-        final away = _now().difference(leftAt);
-        // The clock of the phone may have been set back meanwhile.
-        if (!_signedOut && (away >= patience || away.isNegative)) _lock();
-      case LockStatus.off || LockStatus.unknown:
-    }
+    if (!_left) return;
+    _left = false;
+    if (state == LockStatus.locked && _asksOnReturn) unawaited(unlock());
   }
 
   Future<DeviceAuthResult> _ask(String title, String reason) async {
@@ -159,9 +191,4 @@ class AppLock extends _$AppLock {
   }
 
   bool get _signedOut => ref.read(authUserIdProvider) == null;
-
-  DateTime _now() {
-    ref.invalidate(clockProvider);
-    return ref.read(clockProvider);
-  }
 }

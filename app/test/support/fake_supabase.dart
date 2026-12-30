@@ -136,7 +136,6 @@ class FakeSupabase {
     'preview_import',
     'import_lines',
     'undo_import',
-    'month_summaries',
     'offline_kinds',
     'sort_transaction_once',
     'split_transaction_once',

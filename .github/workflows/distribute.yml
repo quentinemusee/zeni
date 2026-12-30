@@ -16,26 +16,35 @@ concurrency:
   group: distribute-${{ github.ref }}
   cancel-in-progress: true
 
+# Every action is pinned to a commit: a tag can be moved. The version it stood
+# for follows it, to update both together.
+permissions:
+  contents: read
+
 env:
   FLUTTER_VERSION: 3.50.3
   # Must match flutter.ndkVersion of the pinned Flutter release.
   NDK_VERSION: 28.2.13676358
 
+# Two jobs, so that what builds never sees the account that uploads, nor what
+# uploads the signing key.
 jobs:
-  distribute:
-    name: Build signed dev APK and upload to Firebase App Distribution
+  build:
+    name: Build the signed dev APK
     runs-on: ubuntu-latest
     environment: dev
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: subosito/flutter-action@v2.23.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -43,7 +52,7 @@ jobs:
       # Gradle would download the NDK itself, with no retry: a truncated
       # download fails the build. Install it explicitly, cached and retried.
       - name: Cache Android NDK
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
           key: android-ndk-${{ runner.os }}-${{ env.NDK_VERSION }}
@@ -64,17 +73,13 @@ jobs:
           exit 1
       # Saved by ci.yml, that also needs those of the tests.
       - name: Restore the dependencies of Gradle
-        uses: actions/cache/restore@v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: gradle-
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 22
-
       - name: Restore the dev signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -107,6 +112,44 @@ jobs:
             build/app/outputs/flutter-apk/app-dev-release.apk \
             | grep 'SHA-256'
 
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/zeni-dev.jks"
+
+      - name: Hand the APK over to the upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-apk
+          path: app/build/app/outputs/flutter-apk/app-dev-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    name: Upload to Firebase App Distribution
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        working-directory: .github/firebase-tools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/firebase-tools
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dev-apk
+          path: ${{ runner.temp }}/apk
+      # The packages of package-lock.json and no other, and none of their
+      # install scripts. To update: change the version in package.json, run
+      # `npm install --package-lock-only --ignore-scripts`, review the diff.
+      - name: Install firebase-tools
+        run: npm ci --ignore-scripts
+
       - name: Upload to Firebase App Distribution
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
@@ -115,12 +158,12 @@ jobs:
         run: |
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
-          npx --yes firebase-tools@15.39.0 appdistribution:distribute \
-            build/app/outputs/flutter-apk/app-dev-release.apk \
+          ./node_modules/.bin/firebase appdistribution:distribute \
+            "$RUNNER_TEMP/apk/app-dev-release.apk" \
             --app "$FIREBASE_APP_ID" \
             --groups testers \
             --release-notes "$RELEASE_NOTES (${GITHUB_SHA::7})"
 
-      - name: Remove secrets from the runner
+      - name: Remove the service account from the runner
         if: always()
-        run: rm -f "$RUNNER_TEMP/zeni-dev.jks" "$RUNNER_TEMP/firebase.json"
+        run: rm -f "$RUNNER_TEMP/firebase.json"

@@ -60,7 +60,7 @@ class RequestTile extends ConsumerWidget {
           onPressed: change((s) => s.cancel(request.id)),
           child: Text(l10n.requestCancel),
         ),
-      if (request.canRevert)
+      if (me != null && request.canBeRevertedBy(me))
         TextButton(
           onPressed: change((s) => s.revert(request.id)),
           child: Text(l10n.requestUndo),

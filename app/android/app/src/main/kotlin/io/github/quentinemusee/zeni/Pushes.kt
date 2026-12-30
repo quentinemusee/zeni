@@ -54,6 +54,7 @@ class Pushes(private val activity: FlutterFragmentActivity) : EventChannel.Strea
                 "status" -> result.success(status())
                 "ask" -> ask(result)
                 "register" -> {
+                    ForgetPhone.cancel(activity)
                     createChannel(call.argument("name"), call.argument("description"))
                     val address = FirebaseMessaging.getInstance().register()
                         .onSuccessTask { FirebaseInstallations.getInstance().id }
@@ -62,8 +63,10 @@ class Pushes(private val activity: FlutterFragmentActivity) : EventChannel.Strea
                     }
                 }
                 "unregister" ->
-                    FirebaseMessaging.getInstance().unregister().addOnCompleteListener {
-                        result.success(it.isSuccessful)
+                    ForgetPhone.unregister { forgotten ->
+                        // The app may never be opened again to try once more.
+                        if (forgotten) ForgetPhone.cancel(activity) else ForgetPhone.later(activity)
+                        result.success(forgotten)
                     }
                 "clear" -> {
                     manager.cancelAll()

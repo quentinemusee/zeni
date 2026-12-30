@@ -16,6 +16,11 @@ export interface Outbox {
    * given once, whatever becomes of its push.
    */
   claim(): Promise<ClaimedNotification[]>;
+  /**
+   * Gives back claimed notifications of which nothing was sent: the next run
+   * takes them again.
+   */
+  release(ids: string[]): Promise<void>;
   forgetDevices(tokens: string[]): Promise<void>;
 }
 
@@ -48,20 +53,54 @@ export interface PushReport {
 /** FCM takes one message per request. */
 const PUSH_CONCURRENCY = 10;
 
-export async function pushNotifications(outbox: Outbox, sender: PushSender): Promise<PushReport> {
+/**
+ * How many notifications a run claims at a time: what is claimed and not
+ * sent when a run dies is lost, so little is.
+ */
+export const CLAIM_SIZE = 20;
+
+/** The phones one notification goes to, whatever the claim gives. */
+export const MAX_DEVICES = 10;
+
+/**
+ * How long a run sends for. Past it, it gives back what it has not started
+ * and leaves the rest to the next run: one user with many notifications or
+ * phones that do not answer delays the others, and no longer loses theirs.
+ */
+const PUSH_BUDGET_MS = 60_000;
+
+export interface PushOptions {
+  budgetMs?: number;
+  /** Milliseconds, as `Date.now`. */
+  now?: () => number;
+}
+
+export async function pushNotifications(
+  outbox: Outbox,
+  sender: PushSender,
+  { budgetMs = PUSH_BUDGET_MS, now = Date.now }: PushOptions = {},
+): Promise<PushReport> {
   // Before anything is claimed: it would not be given again.
   await sender.prepare();
   const report: PushReport = { sent: 0, failed: 0 };
-  for (
-    let notifications = await outbox.claim();
-    notifications.length > 0;
-    notifications = await outbox.claim()
-  ) {
+  const deadline = now() + budgetMs;
+  while (now() < deadline) {
+    const notifications = await outbox.claim();
+    if (notifications.length === 0) break;
     const pushes = notifications.flatMap((notification) =>
-      notification.devices.map((device) => ({ notification, ...device }))
+      notification.devices.slice(0, MAX_DEVICES).map((device) => ({ notification, ...device }))
     );
     const gone: string[] = [];
+    const started = new Set<string>();
+    const late = new Set<string>();
     const results = await mapConcurrent(pushes, PUSH_CONCURRENCY, async (push) => {
+      const { id } = push.notification;
+      if (now() >= deadline) {
+        // Not one that some phones already have: they would get it twice.
+        if (!started.has(id)) late.add(id);
+        return;
+      }
+      started.add(id);
       const result = await sender.send(toMessage(push.notification, push.token, push.locale));
       if (result === "gone") gone.push(push.token);
       else report.sent++;
@@ -71,7 +110,16 @@ export async function pushNotifications(outbox: Outbox, sender: PushSender): Pro
       report.failed++;
       console.error("Push failed:", String(result.reason));
     }
-    if (gone.length > 0) await outbox.forgetDevices(gone);
+    try {
+      if (gone.length > 0) await outbox.forgetDevices(gone);
+    } finally {
+      // Whatever happened to the cleaning: what is claimed and not released
+      // is never sent.
+      if (late.size > 0) {
+        console.error(`Push run out of time: ${late.size} notifications wait for the next one`);
+        await outbox.release([...late]);
+      }
+    }
   }
   return report;
 }
