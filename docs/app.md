@@ -130,6 +130,55 @@ The server converts nothing (migration `20270101100000_currencies.sql`,
   (a `select` that names it fails with `42703`), no `uncounted_spending` and
   no `set_space_currency` (`PGRST202`).
 
+In the app, one rule: the main currency first, the others after it by code
+(`mainFirst`, `lib/core/money/currencies.dart`), and never a sum of two.
+
+- `Space.mainCurrency` is what the server gave, euros while an older server
+  gives nothing (`Space.givenCurrency` is then `null`, and nothing offers to
+  change it). A widget reads `mainCurrencyProvider`, the one of the space
+  shown. `SpacesRemoteDataSource` asks again without the two columns after a
+  `42703`.
+- What takes one figure takes the one of the main currency: `mainHeader` (the
+  ring of the home screen, the timeline, the widget), `MoneyFlow.of` and the
+  bars of `MonthFlow`, `LargeExpenses` and its choices of a ceiling, and the
+  forms of a budget, a goal, a provision. When nothing is in the main
+  currency, `mainHeader` and `MoneyFlow` take the first currency there is
+  rather than nothing; the ring then has no budget, as the budgets are in the
+  main one.
+- What can tell several does: `NetWorth` and its card give one total per
+  currency (`currencies`, `total`, `line`), `MoneyFlow.each` one flow per
+  currency (the period, the months and the days of the list of transactions),
+  what is expected one total per currency, "Where does this amount come
+  from?" one block per currency, the Budget tab one line of figures per
+  currency (`BudgetOverview.currencies`, `summaryIn`).
+- "Not counted in the budgets" under the figures of the Budget tab, and under the
+  detail of the ring, is `uncounted_spending`, kept in `UncountedSpendingTable`
+  with the rest of the month (`BudgetOverview.uncounted`), so it is there
+  offline and `TotalsRefresher` brings it again. An older server gives no row.
+- The months side by side and how a month went tell one currency at a time:
+  `figuresCurrencyProvider` (`figures_currency.dart`), the main one until
+  `CurrencySwitch` chooses another. The switch only shows with two currencies
+  or more, on the months page and above the recap of a month that is over; the
+  limits of a recap are only those written in its currency. A month without
+  figures in the currency chosen is told in the first it has
+  (`shownMonthCurrencyProvider`). The page of a category follows the switch;
+  that of a budget stays in the main currency.
+- The income a member declares has no currency on the server: it stays in
+  euros, and only what comes in regularly in euros is suggested for it.
+- `MainCurrencyTile` (settings for the personal space, the page of a group)
+  tells "Automatic: EUR" or the chosen code, and changes it: a choice among
+  `offeredCurrencies`, a warning that the amounts are kept as they are, then
+  `set_space_currency`. A group tells that the others must agree
+  (`SpaceRequestKind.mainCurrency`).
+- An account kept by hand chooses its currency when it is created, the main
+  one first. As the accounts may change the main currency of a space, a change
+  of an account reads the spaces again.
+- Tests: `DemoHousehold.addSwissAccount()` gives Camille an account in
+  francs with a year of transactions; the usual household stays in euros.
+  `FakeSupabase.missing` takes `FakeSupabase.mainCurrency`,
+  `set_space_currency` and `uncounted_spending` for an older server
+  (`test/journeys/currencies_test.dart`).
+
 ### A month that is over
 
 The budgets page tells how it went; `month_ended` and the tile of the home page
