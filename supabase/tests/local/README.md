@@ -21,3 +21,9 @@ and nothing is sent: a test can look at `cron.job` and at
 
 PGlite is pinned to 0.4.x, the last version built on Postgres 17
 (`major_version` in `supabase/config.jsonc`).
+
+`bench.mjs` times what the app reads at every refresh, on a database the size
+of a real one, as a signed-in member (its header lists the options). Run it
+after a change of a policy, of a view or of a figure: `authenticated` gets 8
+seconds per statement on Supabase, and the tests, whose tables are nearly
+empty, do not see a query that goes past them.
