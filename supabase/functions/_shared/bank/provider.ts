@@ -94,6 +94,17 @@ export interface BankTransaction {
   remittanceLines?: string[];
 }
 
+/** A consent request that was started. */
+export interface StartedAuthorization {
+  /** The consent page to open. */
+  url: string;
+  /**
+   * What the provider also says of the session this request opens
+   * (`sessionMark`), and of no other; null when it gives none.
+   */
+  mark: string | null;
+}
+
 export interface StartAuthorizationRequest {
   institution: { name: string; country: string };
   redirectUrl: string;
@@ -110,9 +121,10 @@ export interface BankDataProvider {
   /** Stored in `bank_connections.provider`. */
   readonly id: string;
   listInstitutions(country: string): Promise<Institution[]>;
-  /** Returns the consent URL to open. */
-  startAuthorization(request: StartAuthorizationRequest): Promise<string>;
+  startAuthorization(request: StartAuthorizationRequest): Promise<StartedAuthorization>;
   completeAuthorization(code: string): Promise<Authorization>;
+  /** The mark of the request that opened a session, null without one. */
+  sessionMark(sessionId: string): Promise<string | null>;
   /** Current state of a session and its consent expiry. */
   consentExpiry(
     sessionId: string,

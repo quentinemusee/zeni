@@ -20,6 +20,7 @@ import {
   type Institution,
   type SessionState,
   type StartAuthorizationRequest,
+  type StartedAuthorization,
   type TransactionQuery,
   type TransactionStatus,
 } from "./provider.ts";
@@ -291,15 +292,22 @@ export class EnableBankingProvider implements BankDataProvider {
     return body.aspsps.map(toInstitution);
   }
 
-  async startAuthorization(request: StartAuthorizationRequest): Promise<string> {
-    const body = await this.#request<{ url: string }>("POST", "/auth", {
-      access: { valid_until: request.validUntil.toISOString() },
-      aspsp: request.institution,
-      state: request.state,
-      redirect_url: request.redirectUrl,
-      psu_type: "personal",
-    });
-    return body.url;
+  async startAuthorization(request: StartAuthorizationRequest): Promise<StartedAuthorization> {
+    const body = await this.#request<{ url: string; psu_id_hash?: string | null }>(
+      "POST",
+      "/auth",
+      {
+        access: { valid_until: request.validUntil.toISOString() },
+        aspsp: request.institution,
+        state: request.state,
+        redirect_url: request.redirectUrl,
+        psu_type: "personal",
+        // Their only trace of who asks: a new one each time, which tells their
+        // requests apart and nothing of the user.
+        psu_id: request.state,
+      },
+    );
+    return { url: body.url, mark: body.psu_id_hash || null };
   }
 
   async completeAuthorization(code: string): Promise<Authorization> {
@@ -312,6 +320,14 @@ export class EnableBankingProvider implements BankDataProvider {
         ? { name: session.aspsp.name, country: session.aspsp.country }
         : null,
     };
+  }
+
+  async sessionMark(sessionId: string): Promise<string | null> {
+    const session = await this.#request<{ psu_id_hash?: string | null }>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}`,
+    );
+    return session.psu_id_hash || null;
   }
 
   async consentExpiry(

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(125);
+select plan(129);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -71,12 +71,26 @@ language sql
 as $$
   select pg_temp.column_problem(
     (
-      select jsonb_object_agg(a.attname, a.atttypid::bigint)
-      from pg_catalog.pg_attribute a
-      where a.attrelid = to_regclass('public.' || p_table)
-        and a.attnum > 0
-        and not a.attisdropped
-        and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select')
+      select jsonb_object_agg(c.name, c.type::bigint)
+      from (
+        select a.attname as name, a.atttypid as type
+        from pg_catalog.pg_attribute a
+        where a.attrelid = to_regclass('public.' || p_table)
+          and a.attnum > 0
+          and not a.attisdropped
+          and has_column_privilege(
+            'authenticated', a.attrelid, a.attnum, 'select')
+        union all
+        -- A computed field: the API answers a function of the whole row to who
+        -- names it among the columns.
+        select f.proname, f.prorettype
+        from pg_catalog.pg_proc f
+        join pg_catalog.pg_class t on t.oid = to_regclass('public.' || p_table)
+        where f.pronamespace = t.relnamespace
+          and f.pronargs = 1
+          and f.proargtypes[0] = t.reltype
+          and has_function_privilege('authenticated', f.oid, 'execute')
+      ) c
     ),
     p_fake
   )
@@ -248,6 +262,8 @@ select is(pg_temp.function_problem('space_balance', '{p_space_id}', '{}', 'rows'
 select is(pg_temp.result_problem('space_balance', '{"currency":"string","user_id":"string","net_cents":"number"}'), null, 'result of space_balance');
 select is(pg_temp.function_problem('space_settle_plan', '{p_space_id}', '{}', 'rows'), null, 'function space_settle_plan');
 select is(pg_temp.result_problem('space_settle_plan', '{"currency":"string","from_user":"string","to_user":"string","amount_cents":"number"}'), null, 'result of space_settle_plan');
+select is(pg_temp.function_problem('settle_plan_payments', '{p_space_id}', '{}', 'rows'), null, 'function settle_plan_payments');
+select is(pg_temp.result_problem('settle_plan_payments', '{"currency":"string","from_user":"string","to_user":"string","booked_on":"string"}'), null, 'result of settle_plan_payments');
 select is(pg_temp.function_problem('share_expense', '{p_transaction_id, p_space_id, p_amount_cents, p_shares}', '{}', null), null, 'function share_expense');
 select is(pg_temp.function_problem('set_shared_expense_shares', '{p_transaction_id, p_shares}', '{}', null), null, 'function set_shared_expense_shares');
 select is(pg_temp.function_problem('set_shared_expense_category', '{p_transaction_id, p_category_id}', '{}', null), null, 'function set_shared_expense_category');
@@ -270,6 +286,8 @@ select is(pg_temp.function_problem('offline_kinds', '{}', '{}', 'array'), null, 
 select is(pg_temp.function_problem('sort_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_category_id}', '{p_apply_to_past, p_seen}', 'string'), null, 'function sort_transaction_once');
 select is(pg_temp.function_problem('split_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_splits}', '{p_seen}', 'string'), null, 'function split_transaction_once');
 select is(pg_temp.function_problem('set_manual_balance_once', '{p_operation_id, p_made_by, p_account_id, p_balance_cents}', '{p_seen_cents, p_seen_at}', 'string'), null, 'function set_manual_balance_once');
+select is(pg_temp.function_problem('share_expense_once', '{p_operation_id, p_made_by, p_transaction_id, p_sharing}', '{p_seen}', 'string'), null, 'function share_expense_once');
+select is(pg_temp.function_problem('record_settlement_once', '{p_operation_id, p_made_by, p_space_id, p_from, p_to, p_amount_cents, p_currency}', '{p_seen}', 'string'), null, 'function record_settlement_once');
 select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
 select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');

@@ -11,15 +11,21 @@ void main() {
   const home = DemoHousehold.homeSpace;
   final invitation = '/dev/invite?t=${DemoHousehold.invitationToken}';
 
-  Future<ZeniTester> openGroup(WidgetTester tester) async {
-    final zeni = await ZeniTester.start(tester);
+  Future<ZeniTester> openGroup(
+    WidgetTester tester, {
+    FakeSupabase? server,
+  }) async {
+    final zeni = await ZeniTester.start(tester, server: server);
     await zeni.tap('Maison');
     return zeni;
   }
 
   /// The group's page, from its home screen.
-  Future<ZeniTester> openGroupPage(WidgetTester tester) async {
-    final zeni = await openGroup(tester);
+  Future<ZeniTester> openGroupPage(
+    WidgetTester tester, {
+    FakeSupabase? server,
+  }) async {
+    final zeni = await openGroup(tester, server: server);
     await zeni.tap('Shared space');
     return zeni;
   }
@@ -187,6 +193,34 @@ void main() {
       await zeni.see('Delete this settlement? The debt it settled comes back.');
       await zeni.tap('Delete');
       await zeni.see('You owe €53.53 to Alex Martin');
+    });
+
+    testWidgets('may be paid by a transfer that only its owner is told of', (
+      tester,
+    ) async {
+      final server = FakeSupabase()..data.debtPaidOn = '2026-12-10';
+      final zeni = await openGroupPage(tester, server: server);
+      await zeni.tap('Balance');
+      await zeni.see('You owe €53.53 to Alex Martin');
+      await zeni.see(
+        RegExp('^On Dec 10, a transfer of this amount left your account'),
+      );
+      await zeni.tap('Settle');
+      await zeni.tapOn(find.text('Settle').last);
+      await zeni.see('You paid €53.53 to Alex Martin');
+      zeni.dontSee(RegExp('a transfer of this amount'));
+    });
+
+    testWidgets('is still known from a server that looks for no transfer', (
+      tester,
+    ) async {
+      final server = FakeSupabase()
+        ..data.debtPaidOn = '2026-12-10'
+        ..missing.add('settle_plan_payments');
+      final zeni = await openGroupPage(tester, server: server);
+      await zeni.tap('Balance');
+      await zeni.see('You owe €53.53 to Alex Martin');
+      zeni.dontSee(RegExp('a transfer of this amount'));
     });
 
     testWidgets('comes from expenses that open', (tester) async {

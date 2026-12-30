@@ -37,6 +37,15 @@ typedef Settlement = ({
 /// What a member is owed (positive) or owes (negative) in a space.
 typedef MemberBalance = ({String spaceId, String userId, Money net});
 
+/// A transfer on the accounts of the user, of exactly what a debt is worth:
+/// it may have paid it. Only they are told of it.
+typedef DebtPayment = ({
+  String fromUser,
+  String toUser,
+  Currency currency,
+  DateTime on,
+});
+
 /// A payment that settles the debts of a space.
 typedef SettleTransfer = ({
   String spaceId,

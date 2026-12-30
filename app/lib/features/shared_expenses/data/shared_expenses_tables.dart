@@ -77,6 +77,10 @@ class SettleTransfersTable extends Table {
   TextColumn get toUser => text()();
   IntColumn get amountCents => integer()();
 
+  /// The day of a transfer of the user that may have paid it
+  /// (`public.settle_plan_payments`).
+  DateTimeColumn get paidOn => dateTime().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {spaceId, currency, fromUser, toUser};
 }

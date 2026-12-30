@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// To increase each time a table changes: the file of another version is
   /// thrown away, and the next sync fills a new one.
-  static const version = 19;
+  static const version = 20;
 
   bool _isClosed = false;
 

@@ -90,6 +90,10 @@ class DemoHousehold {
   final List<Row> sharedExpenses = [];
   final List<Row> settlements = [];
 
+  /// The day of a transfer of Camille, on an account the group does not see,
+  /// that may have paid what is owed; `null` without one.
+  String? debtPaidOn;
+
   /// `space_id, valid_from, mode, need_cents, computed_cents, currency,
   /// due_day, shares`: what the members agreed to pay, from each month on.
   final List<Row> contributionPlans = [];

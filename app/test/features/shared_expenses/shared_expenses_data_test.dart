@@ -88,6 +88,22 @@ void main() {
           'to_user': 'u1',
           'amount_cents': 3500,
         }),
+        SettleTransferDto.fromJson(const {
+          'currency': 'USD',
+          'from_user': 'u2',
+          'to_user': 'u1',
+          'amount_cents': 700,
+        }),
+      ],
+    );
+    when(() => remote.fetchPayments('h')).thenAnswer(
+      (_) async => [
+        DebtPaymentDto.fromJson(const {
+          'currency': 'EUR',
+          'from_user': 'u2',
+          'to_user': 'u1',
+          'booked_on': '2026-12-11',
+        }),
       ],
     );
 
@@ -114,6 +130,21 @@ void main() {
         fromUser: 'u2',
         toUser: 'u1',
         amount: const Money.eur(3500),
+      ),
+      (
+        spaceId: 'h',
+        fromUser: 'u2',
+        toUser: 'u1',
+        amount: Money(700, Currency.fromCode('USD')),
+      ),
+    ]);
+    // Of the two debts, the one a transfer may have paid.
+    expect(await repository.watchPayments('h').first, [
+      (
+        fromUser: 'u2',
+        toUser: 'u1',
+        currency: Currency.eur,
+        on: DateTime(2026, 12, 11),
       ),
     ]);
     final settlement = (await repository.watchSettlements('h').first).single;
