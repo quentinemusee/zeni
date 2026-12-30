@@ -6,10 +6,19 @@ import 'package:zeni/core/supabase/guard.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
 import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 
-/// [AuthRepository] using Google ID tokens exchanged with Supabase Auth.
+/// [AuthRepository] on Supabase Auth: Google ID tokens exchanged for a
+/// session, or an address and a password.
 class SupabaseAuthRepository implements AuthRepository {
-  /// Creates the repository.
-  new(this._auth, this._functions, this._google);
+  /// Creates the repository. The links of the mails lead to the page that
+  /// confirms an address or to the one of a new password; both hand them to
+  /// the app.
+  new(
+    this._auth,
+    this._functions,
+    this._google, {
+    required this._confirmPage,
+    required this._resetPage,
+  });
 
   /// How long the server may take to delete an account: it tells the banks.
   static const deletionTimeout = Duration(minutes: 1);
@@ -17,6 +26,8 @@ class SupabaseAuthRepository implements AuthRepository {
   final GoTrueClient _auth;
   final FunctionsClient _functions;
   final GoogleIdTokenSource _google;
+  final Uri _confirmPage;
+  final Uri _resetPage;
 
   /// The answer to a deletion never came: it may be done.
   bool _mayBeDeleted = false;
@@ -49,6 +60,86 @@ class SupabaseAuthRepository implements AuthRepository {
       ),
     );
   }
+
+  @override
+  bool get hasPassword {
+    final about = _auth.currentUser?.appMetadata;
+    final providers = about?['providers'];
+    return about?['provider'] == 'email' ||
+        providers is List && providers.contains('email');
+  }
+
+  @override
+  Future<Result<void, Failure>> signInWithPassword({
+    required String email,
+    required String password,
+  }) => _done(() => _auth.signInWithPassword(email: email, password: password));
+
+  @override
+  Future<Result<void, Failure>> signUp({
+    required String email,
+    required String password,
+    required String name,
+  }) => _done(
+    () => _auth.signUp(
+      email: email,
+      password: password,
+      // Where `handle_new_user` reads the name of a Google account too.
+      data: {'full_name': name},
+      emailRedirectTo: '$_confirmPage',
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> resendConfirmation(String email) => _done(
+    () => _auth.resend(
+      email: email,
+      type: OtpType.signup,
+      emailRedirectTo: '$_confirmPage',
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> sendPasswordReset(String email) => _done(
+    () => _auth.resetPasswordForEmail(email, redirectTo: '$_resetPage'),
+  );
+
+  @override
+  Future<Result<void, Failure>> openLink(String code) async {
+    final opened = await _done(() => _auth.exchangeCodeForSession(code));
+    return switch (opened) {
+      Ok() || Err(failure: NetworkFailure()) => opened,
+      // A code that this phone did not ask for, or that it has used already.
+      Err() => const Err(LinkExpiredFailure()),
+    };
+  }
+
+  @override
+  Future<Result<void, Failure>> setPassword(String password) =>
+      _done(() => _auth.updateUser(UserAttributes(password: password)));
+
+  @override
+  Future<Result<void, Failure>> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final email = currentEmail;
+    if (email == null) return const Err(UnauthorizedFailure());
+    // The server only asks for the current password where it is set to: a
+    // sign-in with it proves the same everywhere.
+    final proved = await signInWithPassword(email: email, password: current);
+    if (!proved.isOk) return proved;
+    return await _done(
+      () => _auth.updateUser(
+        UserAttributes(password: next, currentPassword: current),
+      ),
+    );
+  }
+
+  /// Runs [call], whose answer tells nothing more than its success.
+  static Future<Result<void, Failure>> _done(
+    Future<Object?> Function() call,
+  ) async => (await guardRemote(call)).map((_) {});
 
   @override
   Stream<bool> watchSessionLost() => _auth.onAuthStateChange

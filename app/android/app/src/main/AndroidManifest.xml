@@ -49,6 +49,17 @@
                     android:host="zeni-83bc3.web.app"
                     android:path="${invitePath}"/>
             </intent-filter>
+            <!-- Links of the mails that confirm an address or lead to a new
+                 password (Firebase Hosting App Links). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="zeni-83bc3.web.app"
+                    android:pathPrefix="${authLinksPath}"/>
+            </intent-filter>
         </activity>
         <!-- The file of a bank, opened or shared from another app: such a
              file has many types, and Excel is the one some banks give. Some

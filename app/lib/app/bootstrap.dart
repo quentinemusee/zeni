@@ -25,7 +25,12 @@ Future<void> initializeServices(SecureLocalStorage storage) async {
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
-    authOptions: FlutterAuthClientOptions(localStorage: storage),
+    authOptions: FlutterAuthClientOptions(
+      localStorage: storage,
+      // The router hands the links of the mails to their page; left to
+      // Supabase, the `code` of a bank return would be tried as a session too.
+      detectSessionInUri: false,
+    ),
     // The screens show the cache meanwhile: better tell soon that nothing
     // comes than insist.
     postgrestOptions: const PostgrestClientOptions(

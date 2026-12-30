@@ -143,6 +143,13 @@ extension L10nFormatting on AppLocalizations {
     BankNotConfiguredFailure() => failureBankNotConfigured,
     InvalidSplitFailure() => failureInvalidSplit,
     InvalidInputFailure() => failureInvalidInput,
+    WrongCredentialsFailure() => failureWrongCredentials,
+    EmailTakenFailure() => failureEmailTaken,
+    WeakPasswordFailure() => failureWeakPassword,
+    EmailNotConfirmedFailure() => failureEmailNotConfirmed,
+    TooManyAttemptsFailure() => failureTooManyAttempts,
+    AlreadySignedInFailure() => failureAlreadySignedIn,
+    LinkExpiredFailure() => failureLinkExpired,
   };
 }
 

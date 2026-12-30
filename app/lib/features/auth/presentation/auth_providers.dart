@@ -7,6 +7,7 @@ import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 import 'package:zeni/features/auth/domain/usecases/change_income.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
+import 'package:zeni/features/auth/domain/usecases/email_sign_in.dart';
 import 'package:zeni/features/auth/domain/usecases/sync_user_data.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
@@ -37,16 +38,51 @@ ChangeIncome changeIncome(Ref ref) => ChangeIncome(
   ref.watch(profileRepositoryProvider),
 );
 
+@riverpod
+SignInWithEmail signInWithEmail(Ref ref) =>
+    SignInWithEmail(ref.watch(authRepositoryProvider));
+
+@riverpod
+CreateAccount createAccount(Ref ref) =>
+    CreateAccount(ref.watch(authRepositoryProvider));
+
+@riverpod
+ResendConfirmation resendConfirmation(Ref ref) =>
+    ResendConfirmation(ref.watch(authRepositoryProvider));
+
+@riverpod
+AskPasswordReset askPasswordReset(Ref ref) =>
+    AskPasswordReset(ref.watch(authRepositoryProvider));
+
+@riverpod
+OpenAuthLink openAuthLink(Ref ref) =>
+    OpenAuthLink(ref.watch(authRepositoryProvider));
+
+@riverpod
+ChoosePassword choosePassword(Ref ref) =>
+    ChoosePassword(ref.watch(authRepositoryProvider));
+
+@riverpod
+ChangePassword changePassword(Ref ref) =>
+    ChangePassword(ref.watch(authRepositoryProvider));
+
 /// Whether the last session ended without the user asking for it.
 @riverpod
 Stream<bool> sessionLost(Ref ref) =>
     ref.watch(authRepositoryProvider).watchSessionLost();
 
-/// The address of the Google account of the signed-in user, or `null`.
+/// The address of the account of the signed-in user, or `null`.
 @riverpod
 String? currentEmail(Ref ref) {
   ref.watch(authUserIdProvider);
   return ref.watch(authRepositoryProvider).currentEmail;
+}
+
+/// Whether the signed-in user has a password, that they can change.
+@riverpod
+bool hasPassword(Ref ref) {
+  ref.watch(authUserIdProvider);
+  return ref.watch(authRepositoryProvider).hasPassword;
 }
 
 /// The signed-in user's cached profile, or `null`.

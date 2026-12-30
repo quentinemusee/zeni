@@ -103,6 +103,7 @@ void main() {
 
   setUp(() {
     auth = MockAuthRepository();
+    when(() => auth.hasPassword).thenReturn(false);
     profile = MockProfileRepository();
     spaces = MockSpacesRepository();
     accounts = MockAccountsRepository();

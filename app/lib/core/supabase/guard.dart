@@ -31,7 +31,7 @@ Failure failureFromError(Object error) => switch (_causeOf(
   ClientException() => const NetworkFailure(),
   AuthRetryableFetchException() ||
   FunctionsFetchException() => const NetworkFailure(),
-  AuthException() => const UnauthorizedFailure(),
+  final AuthException error => _authFailure(error),
   // No row returned by `.single()`.
   PostgrestException(code: 'PGRST116' || 'P0002') => const NotFoundFailure(),
   // RLS or privilege violation.
@@ -39,6 +39,29 @@ Failure failureFromError(Object error) => switch (_causeOf(
   // A value the server rejects (invalid_parameter_value).
   PostgrestException(code: '22023') => const InvalidInputFailure(),
   final cause => UnexpectedFailure(cause),
+};
+
+/// What Supabase Auth refused, from the code of its answer.
+Failure _authFailure(AuthException error) => switch (error.code) {
+  'invalid_credentials' => const WrongCredentialsFailure(),
+  'user_already_exists' || 'email_exists' => const EmailTakenFailure(),
+  'weak_password' || 'same_password' => const WeakPasswordFailure(),
+  'email_not_confirmed' => const EmailNotConfirmedFailure(),
+  'over_request_rate_limit' ||
+  'over_email_send_rate_limit' => const TooManyAttemptsFailure(),
+  'otp_expired' ||
+  'flow_state_expired' ||
+  'flow_state_not_found' ||
+  'bad_code_verifier' => const LinkExpiredFailure(),
+  'validation_failed' ||
+  'email_address_invalid' ||
+  'email_address_not_authorized' => const InvalidInputFailure(),
+  _ when error.statusCode == '429' => const TooManyAttemptsFailure(),
+  // Nothing the user can sign in again for: a mail that does not leave, a
+  // way to sign in that the project does not have.
+  'signup_disabled' || 'email_provider_disabled' => UnexpectedFailure(error),
+  _ when error.statusCode?.startsWith('5') ?? false => UnexpectedFailure(error),
+  _ => const UnauthorizedFailure(),
 };
 
 /// What made a call fail: [error] or, of calls awaited together, the first
