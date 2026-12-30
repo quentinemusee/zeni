@@ -110,11 +110,15 @@ export async function pushNotifications(
       report.failed++;
       console.error("Push failed:", String(result.reason));
     }
-    // First, so that a run cut short right after still cleans up.
-    if (gone.length > 0) await outbox.forgetDevices(gone);
-    if (late.size > 0) {
-      console.error(`Push run out of time: ${late.size} notifications wait for the next one`);
-      await outbox.release([...late]);
+    try {
+      if (gone.length > 0) await outbox.forgetDevices(gone);
+    } finally {
+      // Whatever happened to the cleaning: what is claimed and not released
+      // is never sent.
+      if (late.size > 0) {
+        console.error(`Push run out of time: ${late.size} notifications wait for the next one`);
+        await outbox.release([...late]);
+      }
     }
   }
   return report;
