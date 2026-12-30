@@ -577,6 +577,10 @@ Then, V2:
    - Done when: a change made in the subway arrives only once, and a choice made meanwhile on the other phone is never overwritten without saying so.
 10. **Offline shared expenses and repayments** — sharing an expense, changing its split, stopping to share it and noting a repayment without a network, through the same mechanism.
     - Done when: a repayment noted by both members, one of them without a connection, counts once, or twice only if the user says so.
+11. **Several months and several currencies** — the months side by side; a main currency per space, nothing converted, nothing left out silently.
+    - Done when: no total mixes two currencies, and an expense that a budget does not count says so.
+
+The milestones of V1, V1.1 and V2 above are developed. What remains is marked "afterwards" in the roadmap, and the trials on a real phone are in `docs/TODO.md`.
 
 ### Getting started in Claude Code
 
