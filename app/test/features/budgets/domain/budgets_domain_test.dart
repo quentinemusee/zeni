@@ -301,6 +301,12 @@ void main() {
       expect(overview.spentIn(Currency.eur), const Money.eur(1200));
       expect(overview.spentIn(francs), Money(500, francs));
       expect(overview.spentIn(Currency('USD')).isZero, isTrue);
+      // One line per currency, the main one first; nothing is added.
+      expect(overview.currencies(Currency.eur), [Currency.eur, francs]);
+      expect(overview.currencies(francs), [francs, Currency.eur]);
+      expect(overview.summaryIn(francs)?.spent, Money(500, francs));
+      expect(overview.summaryIn(Currency('USD')), isNull);
+      expect(overview.uncounted, isEmpty);
     });
   });
 

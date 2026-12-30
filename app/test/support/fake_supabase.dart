@@ -114,7 +114,7 @@ class FakeSupabase {
 
   /// What the app has to do without on the phones of the testers, who get it
   /// before the server is up to date.
-  static const sinceTheTesters = {
+  static const Set<String> sinceTheTesters = {
     'notifications',
     'notification_settings',
     'alert_thresholds',
@@ -140,7 +140,14 @@ class FakeSupabase {
     'sort_transaction_once',
     'split_transaction_once',
     'set_manual_balance_once',
+    mainCurrency,
+    'set_space_currency',
+    'uncounted_spending',
   };
+
+  /// In [missing]: the spaces have no main currency yet, and a `select` that
+  /// names one fails.
+  static const mainCurrency = 'main_currency';
 
   /// Who the session of the phone belongs to.
   String user = DemoHousehold.me;
@@ -205,6 +212,18 @@ class FakeSupabase {
           ? const FakePostgrestError('PGRST202', 'no such function')
           : const FakePostgrestError('PGRST205', 'no such table');
       return jsonResponse(error.toJson(), request: request, status: 404);
+    }
+    if (name == 'spaces' &&
+        missing.contains(mainCurrency) &&
+        '${request.url.queryParameters['select']}'.contains(mainCurrency)) {
+      return jsonResponse(
+        const FakePostgrestError(
+          '42703',
+          'column spaces.main_currency does not exist',
+        ).toJson(),
+        request: request,
+        status: 400,
+      );
     }
     try {
       if (failures[name] case final failure?) throw failure;
@@ -486,6 +505,7 @@ class FakeSupabase {
       );
     }
     final result = function.run(p);
+    _followAccounts();
     final type = result is _Nothing ? null : jsonTypeOf(result);
     if (type != (function.returns == 'rows' ? 'array' : function.returns)) {
       throw StateError('$name answers with $type');
@@ -790,10 +810,10 @@ class FakeSupabase {
 
   /// The money movements of [space] in [month] with their flow, as
   /// `v_budget_flows` gives them.
-  Iterable<({String flow, String category, String? top, int cents})> _flows(
-    Object? space,
-    BudgetMonth month,
-  ) sync* {
+  Iterable<
+    ({String flow, String category, String? top, int cents, Object? currency})
+  >
+  _flows(Object? space, BudgetMonth month) sync* {
     final startDay = _startDay(space);
     final kinds = {
       for (final account in data.accounts) account['id']: account['kind'],
@@ -828,14 +848,16 @@ class FakeSupabase {
         category: '${category['id']}',
         top: category['parent_id'] as String?,
         cents: cents,
+        currency: transaction['currency'],
       );
     }
   }
 
   int _spent(Object? space, Object? category, BudgetMonth month) {
     var cents = 0;
+    final currency = _currency(space);
     for (final flow in _flows(space, month)) {
-      if (flow.flow != 'expense') continue;
+      if (flow.flow != 'expense' || flow.currency != currency) continue;
       if (category == null ||
           flow.category == category ||
           flow.top == category) {
@@ -845,13 +867,70 @@ class FakeSupabase {
     return cents;
   }
 
-  Row _summary(Object? space, BudgetMonth month) {
+  // -- Currencies -----------------------------------------------------------
+
+  /// The main currency of [space]: the one of what it plans.
+  String _currency(Object? space) => '${_space(space)['main_currency']}';
+
+  /// The currency most current accounts of [space] use, EUR without any: the
+  /// present one when it is among those with as many accounts.
+  String _majority(Object? space) {
+    final counts = <String, int>{};
+    for (final account in data.accounts) {
+      if (account['owner_space_id'] == space &&
+          account['kind'] == 'checking' &&
+          account['currency'] != null) {
+        counts.update(
+          '${account['currency']}',
+          (n) => n + 1,
+          ifAbsent: () => 1,
+        );
+      }
+    }
+    if (counts.isEmpty) return 'EUR';
+    final most = counts.values.reduce((a, b) => a > b ? a : b);
+    if (counts[_currency(space)] == most) return _currency(space);
+    return (counts.keys.where((code) => counts[code] == most).toList()..sort())
+        .first;
+  }
+
+  /// Whether [space] planned something in its main currency.
+  bool _plans(Object? space) =>
+      data.goals.any(
+        (row) => row['space_id'] == space && row['account_id'] == null,
+      ) ||
+      [
+        data.budgets,
+        data.provisions,
+        data.contributionPlans,
+      ].any((rows) => rows.any((row) => row['space_id'] == space));
+
+  /// A space nobody chose a currency for follows its current accounts, until
+  /// it plans something.
+  void _followAccounts() {
+    for (final space in data.spaces) {
+      if (space['main_currency_chosen'] != true && !_plans(space['id'])) {
+        space['main_currency'] = _majority(space['id']);
+      }
+    }
+  }
+
+  void _setCurrency(Object? space, Object? currency, {required bool chosen}) =>
+      _space(space)
+        ..['main_currency'] = chosen ? currency : _majority(space)
+        ..['main_currency_chosen'] = chosen;
+
+  /// What came in, went out and was saved in [space] in [month], in
+  /// [currency].
+  Row _summary(Object? space, BudgetMonth month, [Object? currency]) {
+    currency ??= _currency(space);
     final totals = {'income': 0, 'expense': 0, 'savings': 0, 'transfer': 0};
     for (final flow in _flows(space, month)) {
+      if (flow.currency != currency) continue;
       totals.update(flow.flow, (sum) => sum + flow.cents);
     }
     return {
-      'currency': 'EUR',
+      'currency': currency,
       'income_cents': totals['income'],
       'spent_cents': -totals['expense']!,
       'saved_cents': -totals['savings']!,
@@ -859,27 +938,36 @@ class FakeSupabase {
   }
 
   List<Row> _summaries(Object? space, BudgetMonth month) => _byCurrency(
-    _summary(space, month),
+    (currency) => _summary(space, month, currency),
     data.accounts.where(
       (account) =>
           account['owner_space_id'] == space && account['kind'] == 'checking',
     ),
+    main: _currency(space),
     hasMore: _provisionsOf(space).isNotEmpty || _flows(space, month).isNotEmpty,
+    others: {for (final flow in _flows(space, month)) flow.currency},
   );
 
-  /// The lines of a total of [accounts]: [euros], unless nothing is counted in
-  /// this currency, and an empty one for the accounts whose bank has not told
-  /// theirs yet.
+  /// The lines of a total of [accounts], one for each of their currencies and
+  /// of the [others], by code: that of the [main] one only when something is
+  /// counted in it ([hasMore]) or an account has it, and an empty one for the
+  /// accounts whose bank has not told theirs yet.
   static List<Row> _byCurrency(
-    Row euros,
+    Row Function(String currency) line,
     Iterable<Row> accounts, {
+    required String main,
     required bool hasMore,
+    Iterable<Object?> others = const [],
   }) {
-    final currencies = {for (final account in accounts) account['currency']};
+    final held = {for (final account in accounts) account['currency']};
+    final currencies = {
+      for (final currency in [...held, ...others, if (hasMore) main])
+        if (currency != null) '$currency',
+    }.toList()..sort();
     return [
-      if (hasMore || currencies.contains('EUR')) euros,
-      if (currencies.contains(null))
-        {for (final column in euros.keys) column: 0, 'currency': null},
+      for (final currency in currencies) line(currency),
+      if (held.contains(null))
+        {for (final column in line(main).keys) column: 0, 'currency': null},
     ];
   }
 
@@ -911,7 +999,7 @@ class FakeSupabase {
     return {
       'budget_id': budget['budget_id'],
       'category_id': category,
-      'currency': 'EUR',
+      'currency': _currency(space),
       'amount_cents': version['amount_cents'],
       'rollover': version['rollover'],
       'carried_cents': carried,
@@ -940,7 +1028,7 @@ class FakeSupabase {
         'goal_id': goal['goal_id'],
         'kind': 'monthly',
         'name': null,
-        'currency': 'EUR',
+        'currency': _currency(goal['space_id']),
         'target_cents': target,
         'due_on': null,
         'account_id': null,
@@ -961,7 +1049,10 @@ class FakeSupabase {
       'goal_id': goal['goal_id'],
       'kind': 'project',
       'name': goal['name'],
-      'currency': 'EUR',
+      // A project keeps the currency of the account it follows.
+      'currency': account == null
+          ? _currency(goal['space_id'])
+          : _account(account)['currency'],
       'target_cents': target,
       'due_on': goal['due_on'],
       'account_id': account,
@@ -1078,6 +1169,43 @@ class FakeSupabase {
         ];
       },
     ),
+    'uncounted_spending': FakeFunction(_spaceMonth, returns: 'rows', (p) {
+      final space = p['p_space_id'];
+      final main = _currency(space);
+      final spent = <String, int>{};
+      for (final flow in _flows(space, _month(p['p_month']))) {
+        if (flow.flow != 'expense' || flow.currency == main) continue;
+        spent.update(
+          '${flow.currency}',
+          (sum) => sum - flow.cents,
+          ifAbsent: () => -flow.cents,
+        );
+      }
+      return [
+        for (final currency in spent.keys.toList()..sort())
+          if (spent[currency] != 0)
+            {'currency': currency, 'spent_cents': spent[currency]},
+      ];
+    }),
+    'set_space_currency': FakeFunction(const ['p_space_id', 'p_currency'], (p) {
+      final space = p['p_space_id'];
+      // Not one of the caller: refused.
+      _space(space);
+      final currency = p['p_currency'];
+      if (currency != null && !RegExp(r'^[A-Z]{3}$').hasMatch('$currency')) {
+        throw const FakePostgrestError.invalid('not a currency');
+      }
+      final chosen = currency != null;
+      void change() => _setCurrency(space, currency, chosen: chosen);
+      if (_space(space)['kind'] != 'shared') {
+        change();
+        return const _Nothing();
+      }
+      return _changeShared(space, 'main_currency', {
+        'currency': currency ?? _majority(space),
+        'chosen': chosen,
+      }, change);
+    }),
     'budget_progress': FakeFunction(
       _spaceMonth,
       returns: 'rows',
@@ -1102,7 +1230,7 @@ class FakeSupabase {
         'category_id': p['p_category_id'],
         'amount_cents': p['p_amount_cents'],
         'rollover': p['p_rollover'],
-        'currency': 'EUR',
+        'currency': _currency(p['p_space_id']),
       }, () => _setBudget(p)),
     ),
     'delete_budget': FakeFunction(const ['p_budget_id'], (p) {
@@ -1216,7 +1344,7 @@ class FakeSupabase {
     return {
       'provision_id': provision['provision_id'],
       'name': provision['name'],
-      'currency': 'EUR',
+      'currency': _currency(provision['space_id']),
       'amount_cents': amount,
       'category_id': provision['category_id'],
       'signature': provision['signature'],
@@ -1268,7 +1396,7 @@ class FakeSupabase {
       series.add({
         'signature': key,
         'account_id': last['account_id'],
-        'currency': 'EUR',
+        'currency': last['currency'],
         'amount_cents': last['amount_cents'],
         'last_booked_on': last['booked_at'],
         'next_due_on': DemoHousehold.day(next),
@@ -1297,38 +1425,48 @@ class FakeSupabase {
           (account['owner_space_id'] == space ||
               combined && shown.contains(account['id'])),
     );
-    var balance = 0;
-    for (final account in accounts) {
-      if (account['currency'] == null) continue;
-      balance +=
-          (account['expected_balance_cents'] ?? account['balance_cents'])!
-              as int;
-    }
-    var reserved = 0;
-    for (final provision in _provisionsOf(space)) {
-      reserved +=
-          _provision(provision, _current(space))['reserved_cents']! as int;
-    }
-    var out = 0;
-    var into = 0;
+    final main = _currency(space);
     final planned = _recurring(space).where((row) => row['expected'] == true);
-    for (final series in planned) {
-      final cents = _cents(series);
-      if (cents < 0) out -= cents;
-      if (cents > 0) into += cents;
-    }
-    return _byCurrency(
-      {
-        'currency': 'EUR',
+    Row line(String currency) {
+      var balance = 0;
+      for (final account in accounts) {
+        if (account['currency'] != currency) continue;
+        balance +=
+            (account['expected_balance_cents'] ?? account['balance_cents'])!
+                as int;
+      }
+      var reserved = 0;
+      // What a space plans is in its main currency.
+      for (final provision in _provisionsOf(space)) {
+        if (currency != main) break;
+        reserved +=
+            _provision(provision, _current(space))['reserved_cents']! as int;
+      }
+      var out = 0;
+      var into = 0;
+      for (final series in planned) {
+        if (series['currency'] != currency) continue;
+        final cents = _cents(series);
+        if (cents < 0) out -= cents;
+        if (cents > 0) into += cents;
+      }
+      return {
+        'currency': currency,
         'balance_cents': balance,
         'reserved_cents': reserved,
         'planned_out_cents': out,
         'planned_in_cents': into,
         'available_cents': balance - reserved - out,
         'month_end_cents': balance - out + into,
-      },
+      };
+    }
+
+    return _byCurrency(
+      line,
       accounts,
+      main: main,
       hasMore: planned.isNotEmpty || _provisionsOf(space).isNotEmpty,
+      others: {for (final series in planned) series['currency']},
     );
   }
 
@@ -1428,14 +1566,14 @@ class FakeSupabase {
   /// members show in it.
   List<Row> _netWorth() {
     final spaces = {for (final space in data.spaces) space['id']};
-    final lines = <(Object?, Object?), Row>{};
+    final lines = <(Object?, Object?, Object?), Row>{};
     void add(Object? space, Row account) {
       if (account['is_card'] == true || !spaces.contains(space)) return;
       if (account['currency'] == null) return;
-      final line = lines[(space, account['kind'])] ??= {
+      final line = lines[(space, account['kind'], account['currency'])] ??= {
         'space_id': space,
         'kind': account['kind'],
-        'currency': 'EUR',
+        'currency': account['currency'],
         'balance_cents': 0,
         'account_count': 0,
         'expected_balance_cents': 0,
@@ -1490,6 +1628,12 @@ class FakeSupabase {
         _space(space)['expense_split'] = payload['split'];
       case 'combined_view':
         _space(space)['combined_view'] = true;
+      case 'main_currency':
+        _setCurrency(
+          space,
+          payload['currency'],
+          chosen: payload['chosen'] == true,
+        );
       case 'contribution_plan':
         _setPlan(space, payload);
     }
@@ -1564,6 +1708,8 @@ class FakeSupabase {
         'kind': 'shared',
         'name': p['p_name'],
         'budget_month_start_day': 1,
+        'main_currency': 'EUR',
+        'main_currency_chosen': false,
         'combined_view': false,
         'shared_expense_mode': 'common_balanced',
         'expense_split': null,
@@ -1594,6 +1740,8 @@ class FakeSupabase {
             'kind': 'shared',
             'name': invitation['name'],
             'budget_month_start_day': 1,
+            'main_currency': 'EUR',
+            'main_currency_chosen': false,
             'combined_view': false,
             'shared_expense_mode': 'common_balanced',
             'expense_split': null,

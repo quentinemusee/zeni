@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(122);
+select plan(125);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -155,7 +155,7 @@ select is(pg_temp.links('shared_expenses', 'transactions'), 1, 'transactions in 
 select is(pg_temp.links('shared_expenses', 'shared_expense_shares'), 1, 'shared_expense_shares in shared_expenses');
 select is(pg_temp.links('space_requests', 'space_request_votes'), 1, 'space_request_votes in space_requests');
 select is(pg_temp.table_problem('profiles', '{"id":"string","display_name":"string","avatar_url":null,"locale":null,"monthly_income_cents":"number","income_visible":"boolean"}'), null, 'table profiles');
-select is(pg_temp.table_problem('spaces', '{"id":"string","kind":["personal","shared"],"name":"string","budget_month_start_day":"number","combined_view":"boolean","shared_expense_mode":["common_balanced"],"expense_split":null}'), null, 'table spaces');
+select is(pg_temp.table_problem('spaces', '{"id":"string","kind":["personal","shared"],"name":"string","budget_month_start_day":"number","main_currency":"string","main_currency_chosen":"boolean","combined_view":"boolean","shared_expense_mode":["common_balanced"],"expense_split":null}'), null, 'table spaces');
 select is(pg_temp.table_problem('accounts', '{"id":"string","owner_space_id":"string","connection_id":"string","kind":["checking","investment","savings"],"name":"string","institution_name":"string","iban_masked":"string","currency":"string","balance_cents":"number","balance_at":"string","expected_balance_cents":"number","is_card":"boolean"}'), null, 'table accounts');
 select is(pg_temp.table_problem('bank_connections', '{"id":"string","institution_name":"string","institution_country":"string","consent_expires_at":"string","status":["active"],"last_synced_at":"string"}'), null, 'table bank_connections');
 select is(pg_temp.table_problem('categories', '{"id":"string","space_id":"string","parent_id":"string","name_key":"string","name":"string","icon":"string","color":"string","system_kind":["income","savings","transfer","uncategorized"],"position":"number","hidden":"boolean","created_by":"string"}'), null, 'table categories');
@@ -167,7 +167,7 @@ select is(pg_temp.table_problem('shared_expenses', '{"transaction_id":"string","
 select is(pg_temp.table_problem('settlements', '{"id":"string","space_id":"string","from_user":"string","to_user":"string","amount_cents":"number","currency":"string","transaction_id":null,"created_at":"string"}'), null, 'table settlements');
 select is(pg_temp.table_problem('contribution_plans', '{"space_id":"string","valid_from":"string","mode":["equal"],"need_cents":"number","computed_cents":"number","currency":"string","due_day":"number","shares":"object"}'), null, 'table contribution_plans');
 select is(pg_temp.table_problem('account_imports', '{"id":["import"],"account_id":"string","created_at":"string","added_count":"number"}'), null, 'table account_imports');
-select is(pg_temp.table_problem('space_requests', '{"id":"string","space_id":"string","kind":["budget","provision"],"payload":"object","previous":null,"status":["applied","pending"],"created_by":"string","decided_by":"string","created_at":"string"}'), null, 'table space_requests');
+select is(pg_temp.table_problem('space_requests', '{"id":"string","space_id":"string","kind":["budget","main_currency","provision"],"payload":"object","previous":null,"status":["applied","pending"],"created_by":"string","decided_by":"string","created_at":"string"}'), null, 'table space_requests');
 select is(pg_temp.table_problem('account_visibilities', '{"account_id":"string","space_id":"string","level":["balance"]}'), null, 'table account_visibilities');
 select is(pg_temp.table_problem('account_sources', '{"account_id":"string","owner_id":"string"}'), null, 'table account_sources');
 select is(pg_temp.table_problem('notifications', '{"id":"string","space_id":"string","kind":["budget_threshold","change_request","consent_expiring","contribution_missing","large_expense","month_ended","new_subscription"],"payload":"object","created_at":"string","read_at":"string"}'), null, 'table notifications');
@@ -198,6 +198,9 @@ select is(pg_temp.function_problem('month_summary', '{p_space_id, p_month}', '{}
 select is(pg_temp.result_problem('month_summary', '{"currency":"string","income_cents":"number","spent_cents":"number","saved_cents":"number"}'), null, 'result of month_summary');
 select is(pg_temp.function_problem('month_summaries', '{p_space_id, p_until, p_months}', '{}', 'rows'), null, 'function month_summaries');
 select is(pg_temp.result_problem('month_summaries', '{"month":"string","currency":"string","income_cents":"number","spent_cents":"number","saved_cents":"number"}'), null, 'result of month_summaries');
+select is(pg_temp.function_problem('uncounted_spending', '{p_space_id, p_month}', '{}', 'rows'), null, 'function uncounted_spending');
+select is(pg_temp.result_problem('uncounted_spending', '{"currency":"string","spent_cents":"number"}'), null, 'result of uncounted_spending');
+select is(pg_temp.function_problem('set_space_currency', '{p_space_id, p_currency}', '{}', null), null, 'function set_space_currency');
 select is(pg_temp.function_problem('budget_progress', '{p_space_id, p_month}', '{}', 'rows'), null, 'function budget_progress');
 select is(pg_temp.result_problem('budget_progress', '{"budget_id":"string","category_id":"string","currency":"string","amount_cents":"number","rollover":"boolean","carried_cents":"number","available_cents":"number","spent_cents":"number"}'), null, 'result of budget_progress');
 select is(pg_temp.function_problem('savings_goal_progress', '{p_space_id, p_month}', '{}', 'rows'), null, 'function savings_goal_progress');

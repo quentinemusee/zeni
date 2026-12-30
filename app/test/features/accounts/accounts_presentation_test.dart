@@ -77,6 +77,7 @@ void main() {
     bankLink = MockBankLinkRepository();
     spaces = MockSpacesRepository();
     when(accounts.refresh).thenAnswer((_) async => const Ok(null));
+    when(spaces.refresh).thenAnswer((_) async => const Ok(null));
     when(accounts.watchAccounts)
         .thenAnswer((_) => Stream.value([checking, livret, card]));
     when(accounts.watchConnections).thenAnswer(

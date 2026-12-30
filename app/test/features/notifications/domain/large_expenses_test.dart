@@ -78,7 +78,34 @@ void main() {
     });
 
     test('the highest one to those who spend a lot', () {
-      expect(suggestion(20, 5000_00), LargeExpenses.choices.last);
+      expect(suggestion(20, 5000_00), const Money.eur(1000_00));
     });
+  });
+
+  test('counts and offers amounts in the main currency of the space', () {
+    final chf = Currency('CHF');
+    final expenses = LargeExpenses.of(
+      [
+        transaction('euros', -900_00),
+        transaction('francs', -300_00, currency: chf),
+      ],
+      today: today,
+      isExpense: (_) => true,
+      currency: chf,
+    );
+    expect(expenses.currency, chf);
+    expect(expenses.from(Money(100_00, chf)).map((e) => e.id), ['francs']);
+    expect(expenses.choices.first, Money(100_00, chf));
+    expect(expenses.suggestion, Money(100_00, chf));
+    // A currency without cents: the same amounts, not a hundred times less.
+    expect(
+      LargeExpenses.of(
+        const [],
+        today: today,
+        isExpense: (_) => true,
+        currency: Currency.fromCode('JPY'),
+      ).choices.last,
+      Money(1000, Currency.fromCode('JPY')),
+    );
   });
 }

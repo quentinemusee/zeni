@@ -36,6 +36,9 @@ class DemoHousehold {
   static const joint = 'acc-joint';
   static const partnerAccount = 'acc-partner';
 
+  /// The account in francs that [addSwissAccount] gives to Camille.
+  static const swiss = 'acc-swiss';
+
   /// The token of the invitation to « Maison ».
   static final String invitationToken = 'c0ffee42' * 8;
 
@@ -182,6 +185,8 @@ class DemoHousehold {
       'kind': 'personal',
       'name': null,
       'budget_month_start_day': 1,
+      'main_currency': 'EUR',
+      'main_currency_chosen': false,
       'combined_view': false,
       'shared_expense_mode': 'common_balanced',
       'expense_split': null,
@@ -204,6 +209,32 @@ class DemoHousehold {
       'budget_id': null,
       'percents': [80, 100],
     });
+  }
+
+  /// Camille also works in Geneva: a current account in francs, kept by
+  /// hand, with what comes in and goes out of it each month. Nothing of it
+  /// is ever converted.
+  void addSwissAccount() {
+    accounts.add({
+      'id': swiss,
+      'owner_space_id': meSpace,
+      'connection_id': null,
+      'kind': 'checking',
+      'name': 'Compte suisse',
+      'institution_name': 'Banque du Léman',
+      'iban_masked': null,
+      'currency': 'CHF',
+      'balance_cents': 245000,
+      'balance_at': '${day(today)}T07:40:00Z',
+      'expected_balance_cents': null,
+      'is_card': false,
+    });
+    for (final month in months) {
+      _add(month, 3, swiss, 'VIR HONORAIRES ATELIER CAROUGE', 80000, 'income');
+      _add(month, 9, swiss, 'CB MIGROS GENEVE', -12000, 'groceries');
+      _add(month, 15, swiss, 'CB CFF BILLET', -4500, 'public_transport');
+      _add(month, 20, swiss, 'PRLV SWISSCOM', -6000, 'internet_phone');
+    }
   }
 
   /// The default category [key] of [space].
@@ -233,6 +264,8 @@ class DemoHousehold {
         'kind': 'personal',
         'name': null,
         'budget_month_start_day': 1,
+        'main_currency': 'EUR',
+        'main_currency_chosen': false,
         'combined_view': false,
         'shared_expense_mode': 'common_balanced',
         'expense_split': null,
@@ -242,6 +275,8 @@ class DemoHousehold {
         'kind': 'shared',
         'name': 'Maison',
         'budget_month_start_day': 1,
+        'main_currency': 'EUR',
+        'main_currency_chosen': false,
         'combined_view': false,
         'shared_expense_mode': 'common_balanced',
         'expense_split': null,
@@ -488,7 +523,9 @@ class DemoHousehold {
       'space_id': space,
       'booked_at': day(date),
       'amount_cents': cents,
-      'currency': 'EUR',
+      'currency': accounts.firstWhere(
+        (row) => row['id'] == account,
+      )['currency'],
       'raw_label': label,
       'normalized_label': normalize(label),
       'counterparty': counterparty,
