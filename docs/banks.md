@@ -16,7 +16,16 @@ app (pull to refresh) ──► bank-sync (user JWT)
 - Provider code: `supabase/functions/_shared/bank/` (`BankDataProvider`,
   `EnableBankingProvider`). No provider type leaves the adapter.
 - The provider session id is stored in Vault
-  (`private.bank_connection_sessions`), never in a table the app can read.
+  (`private.bank_connection_sessions`), never in a table the app can read, and
+  never in the logs: a failed revoke is logged by its error code
+  (`consent.ts`), not by its text, which quotes the address of the request.
+- `bank-complete` only keeps a session of the bank that the consumed request
+  asked for (`redeemCode`): a code issued for another bank is refused and its
+  session closed. A session that cannot be saved is closed too. Two limits
+  remain, that need a table: a code of the same bank issued to someone else is
+  not told apart (bind it with the `psu_id_hash` of the provider, stored with
+  the request), and a revoke that fails is not tried again, so that consent
+  stays open at the bank until it expires.
 - Many banks allow four data fetches a day without the user (PSD2
   unattended access). Only the nightly job is unattended: it is limited to
   four runs per connection per UTC day (`bank_begin_sync`). Syncs the user
@@ -58,8 +67,9 @@ applications only reach mock banks; real banks need a *Production*
 application, active in restricted mode once your own accounts are linked to
 it in the control panel (free, limited to those accounts).
 
-Deploy: `supabase db push --remote`, then
-`supabase functions deploy --project-ref <ref>` (config in
+Deploy: `supabase db push --remote --skip-vault --yes` (with `--dry-run`
+first), then `supabase functions deploy --remote=<ref>` (`--use-api` on a
+machine without Docker; config in
 `supabase/config.jsonc`: the functions verify callers themselves), then
 `firebase deploy --only hosting` from `hosting/`.
 

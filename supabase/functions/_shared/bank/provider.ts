@@ -50,6 +50,8 @@ export interface Authorization {
   sessionId: string;
   consentExpiresAt: Date;
   accounts: BankAccount[];
+  /** The bank the session is at, null when the provider does not say. */
+  institution: { name: string; country: string } | null;
 }
 
 export type SessionState = "active" | "expired" | "revoked";

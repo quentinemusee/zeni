@@ -69,6 +69,7 @@ interface EbSession {
   session_id: string;
   accounts: EbAccount[];
   access: { valid_until: string };
+  aspsp?: { name?: string | null; country?: string | null } | null;
 }
 
 interface EbBalance {
@@ -307,6 +308,9 @@ export class EnableBankingProvider implements BankDataProvider {
       sessionId: session.session_id,
       consentExpiresAt: new Date(session.access.valid_until),
       accounts: session.accounts.map(toBankAccount),
+      institution: session.aspsp?.name && session.aspsp.country
+        ? { name: session.aspsp.name, country: session.aspsp.country }
+        : null,
     };
   }
 
@@ -419,7 +423,10 @@ export class EnableBankingProvider implements BankDataProvider {
       });
     } catch (error) {
       if (error instanceof BankProviderError) throw error;
-      throw new BankProviderError("unavailable", `Enable Banking unreachable: ${error}`);
+      // Not the text of the error: it quotes the address, where the id of a
+      // session may stand, and ends in the logs.
+      const kind = error instanceof Error ? error.name : "error";
+      throw new BankProviderError("unavailable", `Enable Banking unreachable (${kind})`);
     }
     const text = await response.text();
     let json: unknown = null;

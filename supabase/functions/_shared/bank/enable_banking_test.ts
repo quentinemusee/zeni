@@ -446,6 +446,21 @@ Deno.test("network failures become unavailable errors", async () => {
   assertEquals(error.code, "unavailable");
 });
 
+Deno.test("a revoke that does not leave keeps the id of its session out of the error", async () => {
+  const provider = new EnableBankingProvider({
+    applicationId: "app",
+    privateKeyPem: pem,
+    // What Deno says, with the address of the request.
+    fetch: ((input: string) =>
+      Promise.reject(new TypeError(`error sending request for url (${input})`))) as typeof fetch,
+  });
+  const error = await assertRejects(() => provider.revoke("secret-session"), BankProviderError);
+  assertEquals(error.code, "unavailable");
+  assertEquals(error.message, "Enable Banking unreachable (TypeError)");
+  assert(!String(error).includes("secret-session"));
+  assert(!String(error.stack).includes("secret-session"));
+});
+
 Deno.test("non-JSON error bodies are tolerated", async () => {
   const provider = new EnableBankingProvider({
     applicationId: "app",
