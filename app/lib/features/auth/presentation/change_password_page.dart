@@ -75,6 +75,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
               PasswordField(
                 controller: _current,
                 label: l10n.currentPasswordLabel,
+                helper: l10n.currentPasswordHelp,
                 onChanged: forget,
               ),
               const SizedBox(height: 16),

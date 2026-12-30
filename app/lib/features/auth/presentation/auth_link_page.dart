@@ -11,11 +11,12 @@ import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/auth/domain/entities/auth_link.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/auth/presentation/email_auth_controller.dart';
 import 'package:zeni/features/auth/presentation/password_field.dart';
 
-/// Where the link of a mail arrives: it opens the session it stands for, then
-/// the app, or asks for the new password first.
+/// Where the link of a mail arrives: it opens the session it stands for, asks
+/// for the password of the account, then opens the app.
 class AuthLinkPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const new({required this.link, required this.code, super.key});
@@ -67,8 +68,6 @@ class _AuthLinkPageState extends ConsumerState<AuthLinkPage> {
             : const LinkExpiredFailure(),
       );
       controller.forgetFailure();
-    } else if (widget.link == AuthLink.confirm) {
-      const HomeRoute().go(context);
     } else {
       setState(() => _isOpen = true);
     }
@@ -106,7 +105,18 @@ class _AuthLinkPageState extends ConsumerState<AuthLinkPage> {
                 child: ListView(
                   padding: const EdgeInsets.all(24).aboveNavigationBar(context),
                   children: [
-                    Text(l10n.newPasswordText),
+                    if (ref.watch(currentEmailProvider) case final email?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Text(
+                          email,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    Text(switch (widget.link) {
+                      AuthLink.confirm => l10n.firstPasswordText,
+                      AuthLink.reset => l10n.newPasswordText,
+                    }),
                     const SizedBox(height: 16),
                     PasswordField(
                       controller: _password,
@@ -138,8 +148,13 @@ class _AuthLinkPageState extends ConsumerState<AuthLinkPage> {
                       Text(l10n.authLinkConfirming),
                     ],
                   ),
-                  NetworkFailure() => EmptyState(
-                    icon: Icons.cloud_off,
+                  // The link was not tried: it is still good.
+                  NetworkFailure() ||
+                  TooManyAttemptsFailure() ||
+                  UnexpectedFailure() => EmptyState(
+                    icon: refused is NetworkFailure
+                        ? Icons.cloud_off
+                        : Icons.error_outline,
                     title: l10n.failureMessage(refused),
                     action: l10n.retry,
                     onAction: () => unawaited(_open()),

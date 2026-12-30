@@ -63,7 +63,24 @@ void main() {
       isA<WeakPasswordFailure>(),
     );
     expect(of('email_not_confirmed'), isA<EmailNotConfirmedFailure>());
-    expect(of('over_email_send_rate_limit'), isA<TooManyAttemptsFailure>());
+    expect(of('over_request_rate_limit'), isA<TooManyAttemptsFailure>());
+    expect(of('over_email_send_rate_limit'), isA<MailNotSentFailure>());
+    expect(of('email_address_not_authorized'), isA<MailNotSentFailure>());
+    expect(
+      failureFromError(
+        AuthRetryableFetchException(
+          message: '{"message":"Error sending recovery email"}',
+          statusCode: '500',
+        ),
+      ),
+      isA<MailNotSentFailure>(),
+    );
+    expect(
+      failureFromError(
+        AuthUnknownException(message: 'Empty', originalError: 'x'),
+      ),
+      isA<UnexpectedFailure>(),
+    );
     expect(of('other', status: '429'), isA<TooManyAttemptsFailure>());
     expect(of('flow_state_not_found'), isA<LinkExpiredFailure>());
     expect(of('email_address_invalid'), isA<InvalidInputFailure>());

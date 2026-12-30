@@ -25,17 +25,8 @@ class EmailAuthController extends _$EmailAuthController {
             ref.read(signInWithEmailProvider)(email: email, password: password),
       );
 
-  Future<bool> createAccount({
-    required String email,
-    required String password,
-    required String name,
-  }) => _run(
-    () => ref.read(createAccountProvider)(
-      email: email,
-      password: password,
-      name: name,
-    ),
-  );
+  Future<bool> createAccount({required String email, required String name}) =>
+      _run(() => ref.read(createAccountProvider)(email: email, name: name));
 
   Future<bool> sendAgain(String email) =>
       _run(() => ref.read(resendConfirmationProvider)(email));

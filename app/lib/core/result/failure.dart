@@ -114,6 +114,13 @@ final class TooManyAttemptsFailure extends Failure {
   const new();
 }
 
+/// The server could not send the mail: its sender refuses the address, has
+/// sent too many, or does not answer.
+final class MailNotSentFailure extends Failure {
+  /// Creates a [MailNotSentFailure].
+  const new();
+}
+
 /// Someone is signed in: a link of a mail does not take their place.
 final class AlreadySignedInFailure extends Failure {
   /// Creates an [AlreadySignedInFailure].

@@ -9,7 +9,8 @@ abstract interface class AuthRepository {
   /// The address of the account they signed in with, or `null`.
   String? get currentEmail;
 
-  /// Whether the signed-in user has a password to sign in with.
+  /// Whether the signed-in user signs in with their address: they have a
+  /// password, unless they left before choosing one.
   bool get hasPassword;
 
   /// Shows the Google account picker and opens a session.
@@ -28,11 +29,11 @@ abstract interface class AuthRepository {
   });
 
   /// Creates an account called [name] and has a link sent to [email]: the
-  /// account opens once the link is. Nothing tells whether the address had an
-  /// account already, unless the server does.
+  /// account opens once the link is, and its password is chosen then: one
+  /// given before the address is proven could be someone else's. Nothing tells
+  /// whether the address had an account already, unless the server does.
   Future<Result<void, Failure>> signUp({
     required String email,
-    required String password,
     required String name,
   });
 
@@ -44,7 +45,8 @@ abstract interface class AuthRepository {
 
   /// Opens the session that the [code] of a link of a mail stands for.
   ///
-  /// Fails with [LinkExpiredFailure] when the link is no longer good.
+  /// Fails with [LinkExpiredFailure] when the link is no longer good; after
+  /// any other failure, it may be tried again.
   Future<Result<void, Failure>> openLink(String code);
 
   /// Gives the signed-in user the [password] chosen after a link to do so.

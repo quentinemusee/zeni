@@ -148,6 +148,7 @@ extension L10nFormatting on AppLocalizations {
     WeakPasswordFailure() => failureWeakPassword,
     EmailNotConfirmedFailure() => failureEmailNotConfirmed,
     TooManyAttemptsFailure() => failureTooManyAttempts,
+    MailNotSentFailure() => failureMailNotSent,
     AlreadySignedInFailure() => failureAlreadySignedIn,
     LinkExpiredFailure() => failureLinkExpired,
   };

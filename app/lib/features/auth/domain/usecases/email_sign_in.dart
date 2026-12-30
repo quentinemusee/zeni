@@ -28,7 +28,8 @@ final class SignInWithEmail {
   }
 }
 
-/// Creates an account that signs in with an address and a password.
+/// Creates an account that signs in with an address; its password is chosen
+/// once the address is confirmed.
 final class CreateAccount {
   /// Creates the use case.
   const new(this._auth);
@@ -39,7 +40,6 @@ final class CreateAccount {
   /// to it.
   Future<Result<void, Failure>> call({
     required String email,
-    required String password,
     required String name,
   }) {
     final address = email.trim();
@@ -49,10 +49,7 @@ final class CreateAccount {
         shown.length > ChangeName.maxLength) {
       return _refuse(const InvalidInputFailure());
     }
-    if (!PasswordRule.accepts(password)) {
-      return _refuse(const WeakPasswordFailure());
-    }
-    return _auth.signUp(email: address, password: password, name: shown);
+    return _auth.signUp(email: address, name: shown);
   }
 }
 

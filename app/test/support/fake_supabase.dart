@@ -37,13 +37,21 @@ class _MemoryStorage extends GotrueAsyncStorage {
 class FakeEmailAccount {
   new({required this.password, this.name = 'Camille', this.isConfirmed = true});
 
-  String password;
+  /// What signs in, if the owner of the address has chosen it.
+  String? password;
 
   /// The name typed when the account was created.
   final String name;
 
-  /// Whether the link of the first mail was opened.
+  /// Whether the link of a mail was opened.
   bool isConfirmed;
+
+  /// Does what a link of a mail does, on any device: the password given
+  /// before the address was proven is forgotten (`on_auth_user_confirmed`).
+  void confirm() {
+    if (!isConfirmed) password = null;
+    isConfirmed = true;
+  }
 }
 
 /// A mail of the server, with the link it carries.

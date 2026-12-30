@@ -118,35 +118,20 @@ void main() {
       verifyNoMoreInteractions(auth);
     });
 
-    test('is created with a name and a password that hold', () async {
+    test('is created with a name that holds, and without a password', () async {
       when(
         () => auth.signUp(
           email: any(named: 'email'),
-          password: any(named: 'password'),
           name: any(named: 'name'),
         ),
       ).thenAnswer((_) async => done);
       final create = CreateAccount(auth);
-      expect(
-        await create(email: ' $address', password: password, name: ' Léa '),
-        done,
-      );
-      verify(() => auth.signUp(email: address, password: password, name: 'Léa'))
-          .called(1);
-      expect(
-        await create(email: 'lea', password: password, name: 'Léa'),
-        invalid,
-      );
+      expect(await create(email: ' $address', name: ' Léa '), done);
+      verify(() => auth.signUp(email: address, name: 'Léa')).called(1);
+      expect(await create(email: 'lea', name: 'Léa'), invalid);
       for (final name in [' ', 'a' * (ChangeName.maxLength + 1)]) {
-        expect(
-          await create(email: address, password: password, name: name),
-          invalid,
-        );
+        expect(await create(email: address, name: name), invalid);
       }
-      expect(
-        await create(email: address, password: 'short', name: 'Léa'),
-        weak,
-      );
       verifyNoMoreInteractions(auth);
     });
 

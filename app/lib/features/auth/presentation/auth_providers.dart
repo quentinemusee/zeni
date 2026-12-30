@@ -78,7 +78,8 @@ String? currentEmail(Ref ref) {
   return ref.watch(authRepositoryProvider).currentEmail;
 }
 
-/// Whether the signed-in user has a password, that they can change.
+/// Whether the signed-in user signs in with their address, and so has a
+/// password to change.
 @riverpod
 bool hasPassword(Ref ref) {
   ref.watch(authUserIdProvider);

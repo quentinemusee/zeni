@@ -129,7 +129,7 @@ extension _FakeEmailAuth on FakeSupabase {
       data.welcomeCamille();
       data.profiles.single['display_name'] = account.name;
     }
-    account.isConfirmed = true;
+    account.confirm();
     knowsSession = true;
     provider = 'email';
     email = address;

@@ -512,11 +512,15 @@ void main() {
     await check('what an account needs');
     await zeni.type('Your name', 'Camille');
     await zeni.type('Email address', 'new@example.org');
-    await zeni.type('Password', 'correct horse battery');
     await zeni.tap('Create my account');
     await zeni.see('Check your inbox');
     await check('link to confirm the address');
-    await zeni.tap('Back to sign-in');
+    await zeni.openLink(zeni.server.mails.last.appLink);
+    await check('password of a new account');
+    await zeni.tapOn(find.byType(CloseButton));
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Sign out');
+    await zeni.tap('Continue with email');
     await zeni.tap('Forgot password?');
     await zeni.type('Email address', address);
     await check('forgotten password');
@@ -524,6 +528,14 @@ void main() {
     await check('link to a new password');
     await zeni.openLink('/dev/auth/reset?code=too-old');
     await check('link that no longer works');
+    zeni.server.failures['token'] = const FakePostgrestError(
+      'over_request_rate_limit',
+      'Slow down',
+      status: 429,
+    );
+    await zeni.openLink('/dev/auth/reset?code=too-soon');
+    await check('link to try again');
+    zeni.server.failures.clear();
     await zeni.openLink(zeni.server.mails.last.appLink);
     await check('new password');
     await zeni.type('New password', 'a brand new password');

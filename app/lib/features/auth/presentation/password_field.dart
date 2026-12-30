@@ -11,6 +11,7 @@ class PasswordField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.isNew = false,
+    this.helper,
     this.onChanged,
     this.onSubmitted,
     super.key,
@@ -25,6 +26,9 @@ class PasswordField extends StatefulWidget {
   /// Whether the password is being chosen: the rule shows, and the password
   /// manager offers to make one up and to keep it.
   final bool isNew;
+
+  /// What helps to fill the field, when the password is not a new one.
+  final String? helper;
 
   /// Called when what is typed changes.
   final VoidCallback? onChanged;
@@ -61,7 +65,8 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         helperText: widget.isNew
             ? l10n.passwordRule(PasswordRule.minLength)
-            : null,
+            : widget.helper,
+        helperMaxLines: 5,
         suffixIcon: IconButton(
           tooltip: _isShown ? l10n.passwordHide : l10n.passwordShow,
           icon: Icon(

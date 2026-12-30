@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zeni/core/result/failure.dart';
@@ -78,17 +81,23 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<Result<void, Failure>> signUp({
     required String email,
-    required String password,
     required String name,
   }) => _done(
     () => _auth.signUp(
       email: email,
-      password: password,
+      password: _unknownPassword(),
       // Where `handle_new_user` reads the name of a Google account too.
       data: {'full_name': name},
       emailRedirectTo: '$_confirmPage',
     ),
   );
+
+  /// What the server wants from a new account, and that nobody will know: it
+  /// forgets it once the address is confirmed.
+  static String _unknownPassword() {
+    final random = Random.secure();
+    return base64Url.encode([for (var i = 0; i < 32; i++) random.nextInt(256)]);
+  }
 
   @override
   Future<Result<void, Failure>> resendConfirmation(String email) => _done(
@@ -108,7 +117,13 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<Result<void, Failure>> openLink(String code) async {
     final opened = await _done(() => _auth.exchangeCodeForSession(code));
     return switch (opened) {
-      Ok() || Err(failure: NetworkFailure()) => opened,
+      Ok() ||
+      // The link was not tried: it is still good.
+      Err(
+        failure: NetworkFailure() ||
+            TooManyAttemptsFailure() ||
+            UnexpectedFailure(),
+      ) => opened,
       // A code that this phone did not ask for, or that it has used already.
       Err() => const Err(LinkExpiredFailure()),
     };

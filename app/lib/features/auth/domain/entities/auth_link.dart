@@ -1,6 +1,6 @@
 /// What the link of a mail is for.
 enum AuthLink {
-  /// Confirms the address of a new account, and opens it.
+  /// Confirms the address of a new account, whose password is then chosen.
   confirm,
 
   /// Lets the owner of an account choose a new password.

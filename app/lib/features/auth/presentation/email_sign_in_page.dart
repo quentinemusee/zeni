@@ -74,28 +74,18 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
       email: _email.text,
       password: _password.text,
     );
-    if (signedIn) {
-      // The password manager of the phone may keep them; the app leaves this
-      // page by itself.
-      TextInput.finishAutofillContext();
-      return;
-    }
-    if (!mounted) return;
-    final failure = ref.read(emailAuthControllerProvider).error;
-    // The link may be lost: this is where another one is asked for.
-    if (failure is EmailNotConfirmedFailure) _show(_Step.confirmSent);
+    // The password manager of the phone may keep them; the app leaves this
+    // page by itself.
+    if (signedIn) TextInput.finishAutofillContext();
   }
 
   Future<void> _create() async {
     if (!_isValid) return;
     final created = await _controller.createAccount(
       email: _email.text,
-      password: _password.text,
       name: _name.text,
     );
-    if (!created || !mounted) return;
-    TextInput.finishAutofillContext();
-    _show(_Step.confirmSent);
+    if (created && mounted) _show(_Step.confirmSent);
   }
 
   Future<void> _askReset() async {
@@ -173,6 +163,8 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                   ),
                 ],
                 _Step.create => [
+                  Text(l10n.createAccountText),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -190,14 +182,6 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                   ),
                   const SizedBox(height: 16),
                   EmailField(controller: _email, onChanged: forget),
-                  const SizedBox(height: 16),
-                  PasswordField(
-                    controller: _password,
-                    label: l10n.passwordLabel,
-                    isNew: true,
-                    onChanged: forget,
-                    onSubmitted: () => unawaited(_create()),
-                  ),
                   FormFailure(failure),
                   SaveButton(
                     label: l10n.createAccountButton,
@@ -222,10 +206,7 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                     title: l10n.inboxConfirmText(email),
                     text: l10n.inboxHelp,
                   ),
-                  FormFailure(
-                    // Told by the mail itself.
-                    failure is EmailNotConfirmedFailure ? null : failure,
-                  ),
+                  FormFailure(failure),
                   FilledButton.tonal(
                     onPressed: busy ? null : () => unawaited(_sendAgain()),
                     child: Text(l10n.inboxSendAgain),
