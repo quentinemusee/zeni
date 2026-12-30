@@ -76,6 +76,19 @@ abstract class MemberBalanceDto with _$MemberBalanceDto {
       _$MemberBalanceDtoFromJson(json);
 }
 
+/// A `public.settle_plan_payments` row.
+@freezed
+abstract class DebtPaymentDto with _$DebtPaymentDto {
+  const factory({
+    required String currency,
+    required String fromUser,
+    required String toUser,
+    required DateTime bookedOn,
+  }) = _DebtPaymentDto;
+
+  factory fromJson(Map<String, Object?> json) => _$DebtPaymentDtoFromJson(json);
+}
+
 /// A `public.space_settle_plan` row.
 @freezed
 abstract class SettleTransferDto with _$SettleTransferDto {

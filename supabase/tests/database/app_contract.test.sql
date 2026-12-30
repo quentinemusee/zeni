@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(125);
+select plan(127);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -262,6 +262,8 @@ select is(pg_temp.function_problem('space_balance', '{p_space_id}', '{}', 'rows'
 select is(pg_temp.result_problem('space_balance', '{"currency":"string","user_id":"string","net_cents":"number"}'), null, 'result of space_balance');
 select is(pg_temp.function_problem('space_settle_plan', '{p_space_id}', '{}', 'rows'), null, 'function space_settle_plan');
 select is(pg_temp.result_problem('space_settle_plan', '{"currency":"string","from_user":"string","to_user":"string","amount_cents":"number"}'), null, 'result of space_settle_plan');
+select is(pg_temp.function_problem('settle_plan_payments', '{p_space_id}', '{}', 'rows'), null, 'function settle_plan_payments');
+select is(pg_temp.result_problem('settle_plan_payments', '{"currency":"string","from_user":"string","to_user":"string","booked_on":"string"}'), null, 'result of settle_plan_payments');
 select is(pg_temp.function_problem('share_expense', '{p_transaction_id, p_space_id, p_amount_cents, p_shares}', '{}', null), null, 'function share_expense');
 select is(pg_temp.function_problem('set_shared_expense_shares', '{p_transaction_id, p_shares}', '{}', null), null, 'function set_shared_expense_shares');
 select is(pg_temp.function_problem('set_shared_expense_category', '{p_transaction_id, p_category_id}', '{}', null), null, 'function set_shared_expense_category');

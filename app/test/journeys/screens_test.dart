@@ -277,6 +277,11 @@ void main() {
     await zeni.screenshot('group');
     await zeni.tap('Équilibre');
     await zeni.screenshot('balance');
+    zeni.server.data.debtPaidOn = '2026-12-10';
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see(RegExp('un virement de ce montant'));
+    await zeni.screenshot('balance_maybe_paid');
     await zeni.back();
     await zeni.back();
     await zeni.openTab('Comptes');

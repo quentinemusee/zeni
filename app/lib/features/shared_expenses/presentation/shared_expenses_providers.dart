@@ -31,3 +31,9 @@ Stream<List<MemberBalance>> memberBalances(Ref ref, String spaceId) =>
 @riverpod
 Stream<List<SettleTransfer>> settlePlan(Ref ref, String spaceId) =>
     ref.watch(sharedExpensesRepositoryProvider).watchPlan(spaceId);
+
+/// The transfers of the user that may have paid a debt of [spaceId], from the
+/// cache.
+@riverpod
+Stream<List<DebtPayment>> debtPayments(Ref ref, String spaceId) =>
+    ref.watch(sharedExpensesRepositoryProvider).watchPayments(spaceId);

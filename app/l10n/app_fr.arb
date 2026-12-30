@@ -345,6 +345,7 @@
   "balanceNoExpenses": "Aucune dépense commune pour l'instant. Ouvrez une de vos dépenses et touchez « Dépense commune ».",
   "balanceSettlements": "Règlements",
   "balanceFromTransfer": "Reconnu d'après un virement",
+  "balanceMaybePaid": "{side, select, to{Le {date}, un virement de ce montant est arrivé sur votre compte. S'il a réglé cette dette, enregistrez-le.} other{Le {date}, un virement de ce montant est parti de votre compte. S'il a réglé cette dette, enregistrez-le.}}",
   "balanceDeleteSettlement": "Supprimer ce règlement ? La dette qu'il réglait revient.",
   "spaceExpenseSplit": "Répartition par défaut des dépenses communes",
   "spaceExpenseSplitEqual": "Parts égales",

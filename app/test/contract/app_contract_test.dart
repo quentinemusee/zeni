@@ -46,6 +46,7 @@ String _contract(FakeSupabase server) {
     'p_currency': 'CHF',
   });
   server.data.profiles.single['monthly_income_cents'] = 240000;
+  server.data.debtPaidOn = '2026-12-10';
   server.data.notifications.add({
     'id': 'notification-contribution',
     'space_id': DemoHousehold.homeSpace,

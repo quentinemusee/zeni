@@ -167,6 +167,8 @@ MockSharedExpensesRepository emptySharedExpensesRepository() {
       .thenAnswer((_) => Stream.value(const []));
   when(() => repository.watchPlan(any()))
       .thenAnswer((_) => Stream.value(const []));
+  when(() => repository.watchPayments(any()))
+      .thenAnswer((_) => Stream.value(const []));
   when(() => repository.refresh(any())).thenAnswer((_) async => const Ok(null));
   return repository;
 }
