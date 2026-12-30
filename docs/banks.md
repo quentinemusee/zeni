@@ -21,11 +21,16 @@ app (pull to refresh) ──► bank-sync (user JWT)
   (`consent.ts`), not by its text, which quotes the address of the request.
 - `bank-complete` only keeps a session of the bank that the consumed request
   asked for (`redeemCode`): a code issued for another bank is refused and its
-  session closed. A session that cannot be saved is closed too. Two limits
-  remain, that need a table: a code of the same bank issued to someone else is
-  not told apart (bind it with the `psu_id_hash` of the provider, stored with
-  the request), and a revoke that fails is not tried again, so that consent
-  stays open at the bank until it expires.
+  session closed. A session that cannot be saved is closed too.
+- A code is bound to its request: `bank-link` sends the state as `psu_id`, the
+  provider answers with its hash (`psu_id_hash`), stored with the request
+  (`session_mark`), and `bank-complete` refuses a session that does not carry
+  the same one. A request without a mark, from a provider that gives none, is
+  only checked by its bank.
+- A revoke that fails keeps the session handle in Vault, listed in
+  `private.bank_sessions_to_close` (`service_role` only). `bank-sync` tries
+  again every night: seven times, twelve hours apart at least, then the handle
+  is forgotten and the consent ends by itself.
 - Many banks allow four data fetches a day without the user (PSD2
   unattended access). Only the nightly job is unattended: it is limited to
   four runs per connection per UTC day (`bank_begin_sync`). Syncs the user

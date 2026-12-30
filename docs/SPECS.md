@@ -238,6 +238,7 @@ Setting of the shared space, chosen by mutual agreement:
 - Marking from the detail of a personal transaction: "Shared expense", with the default split of the space (50/50, pro rata, or free amounts).
 - The transaction then counts in the shared budget and leaves the personal budget.
 - A settlement (transfer between members, or repayment from the joint account) is matched with the debt and settles it. It can also be settled by hand.
+- Only a transfer on an account the space sees in full settles a debt by itself. One on a hidden account, or on an account that shows its balance only, is told to its owner alone, who records the settlement if it is one. The transfer behind a settlement is only given to the members who can read it.
 - The "Balance" screen shows the net balance between members and the list of the expenses that make it up, simplifying crossed debts when there are more than two members.
 
 ### Contributions to the joint account
@@ -247,7 +248,7 @@ Setting of the shared space, chosen by mutual agreement:
 - The monthly shared need is computed from the shared budgets + shared provisions + regular expenses without a budget (subscriptions, bills) + shared savings goal, and can be entered by hand. What the group already pays in each month is offered too.
 - The members can change the proposal. A split only comes into force when all have accepted it or have given their global authorization; a change restarts the agreement.
 - A new split starts this month if the planned day has not passed, otherwise the following month.
-- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers.
+- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers. A transfer that only a hidden account of a member explains is asked to that member alone.
 - A reminder is sent if the contribution of the month has not arrived two working days after the planned date, to the member concerned only. An account the bank does not read is only late according to the transactions entered.
 
 ## Alerts and notifications
@@ -456,7 +457,8 @@ Everything is attached to a space (`space`): a user's personal space is a space 
 | `provisions` | id, space\_id, name, amount\_cents, category\_id, due\_months, match\_pattern, starts\_on | Monthly share and reserved amount computed by a view |
 | `alert_thresholds` | user\_id, budget\_id (null = default template of the user), percents | 80 and 100 created at sign-up; a budget without a row follows the template |
 | `alert_events` | budget\_id, user\_id, percent, month | Guarantees a single alert per threshold and per month |
-| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Settlements between members |
+| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents | Settlements between members |
+| `settlement_transfers` | settlement\_id, transaction\_id | The transfer behind a settlement; readable by those who can read the transaction |
 | `contribution_plans` | space\_id, valid\_from, mode (equal, income\_ratio, custom), need\_cents, computed\_cents, due\_day, shares | Written when all have accepted it; versioned by budget month; no mode = nothing is asked any more |
 | `contributions` | transaction\_id, space\_id, user\_id, source (auto, manual, rejected) | Who each transfer to the joint account comes from |
 | `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Agreement requests and history of the changes |

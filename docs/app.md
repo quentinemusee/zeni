@@ -256,7 +256,11 @@ show the parts while they are chosen: `splitNeed` follows the rounding of
   for one kept by hand up to its last transaction.
 - A transfer that several members may have sent has no sender until someone
   tells it, on the page of the contributions or in its details. The next ones
-  that look like it follow.
+  that look like it follow. When only an account the group does not see in full
+  explains the transfer, its owner alone is asked.
+- The same goes for the debts of a group: `settle_plan_payments` tells the user
+  which of their own transfers may have paid one, the page of the balance shows
+  its date under the debt, and they settle it by hand.
 
 ### Files
 
