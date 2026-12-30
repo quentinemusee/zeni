@@ -10,8 +10,8 @@ Last update: 30 December 2026.
 - [ ] Receive a real notification (the secret `FCM_SERVICE_ACCOUNT` is set).
 - [ ] Import the real CSV file of a bank (Boursorama, Crédit Agricole, BNP) and
   check the lines it gives.
-- [ ] Open "Month after month" from the Budget tab with real accounts. Known
-  limit: the page disappears for about three months after an account is added.
+- [ ] Open "Month after month" from the Budget tab with real accounts. After
+  adding an account in use, the tab says which one it waits for.
 
 ## Once development is finished
 

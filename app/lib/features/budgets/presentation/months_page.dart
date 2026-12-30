@@ -42,8 +42,29 @@ String _trendText(AppLocalizations l10n, MonthsTrend trend, String amount) =>
       (TrendBase.monthsBefore, _) => l10n.monthsTrendLessBefore(amount),
     };
 
+/// Which account keeps the months from being compared, and since when it is
+/// known; `null` when none does.
+String? _waitsText(BuildContext context, WidgetRef ref, MonthsStory story) {
+  final account = _accountOf(ref, story.waitsFor);
+  final since = story.knownSince;
+  if (account == null || since == null) return null;
+  final l10n = context.l10n;
+  return l10n.monthsWaitFor(
+    account.name,
+    l10n.formatMonth(since.key, ref.watch(clockProvider)),
+  );
+}
+
+/// The account called [id], when this phone has it.
+Account? _accountOf(WidgetRef ref, String? id) => ref
+    .watch(accountsProvider)
+    .value
+    ?.where((account) => account.id == id)
+    .firstOrNull;
+
 /// What a month costs, on one line of the budgets: it opens the months side
-/// by side. Nothing until enough months are known.
+/// by side. Nothing until enough months are known, unless an account added
+/// since is the reason: the line then says so.
 class MonthsTile extends ConsumerWidget {
   /// Creates the line.
   const new({super.key});
@@ -51,8 +72,19 @@ class MonthsTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final story = ref.watch(monthsStoryProvider);
-    if (story == null || !story.isEnough) return const SizedBox.shrink();
+    if (story == null) return const SizedBox.shrink();
     final l10n = context.l10n;
+    if (!story.isEnough) {
+      final waits = _waitsText(context, ref, story);
+      if (waits == null) return const SizedBox.shrink();
+      return ListTile(
+        leading: Icon(monthsIcon, color: context.zeniColors.jade),
+        title: Text(l10n.monthsTitle),
+        subtitle: Text(waits),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => unawaited(openInTab(context, const MonthsRoute())),
+      );
+    }
     String money(int cents) => context.roundMoney(Money(cents, story.currency));
     final trend = story.trend(MonthsSubject.spent);
     return ListTile(
@@ -563,14 +595,16 @@ class _KnownSince extends ConsumerWidget {
 
 /// Starts the import of a file of the bank, when the space shown has one
 /// current account of its own that can take it: with several, their own
-/// pages offer it.
-VoidCallback? _importOf(BuildContext context, WidgetRef ref) {
+/// pages offer it. With [only], that account and no other.
+VoidCallback? _importOf(BuildContext context, WidgetRef ref, {String? only}) {
   final spaceId = ref.watch(currentSpaceProvider).value?.id;
   final accounts = [
     for (final account
         in ref.watch(accountsProvider).value ?? const <Account>[])
       if (account.spaceId == spaceId &&
-          account.kind == AccountKind.checking &&
+          (only == null
+              ? account.kind == AccountKind.checking
+              : account.id == only) &&
           ref.watch(canImportProvider(account.id)))
         account,
   ];
@@ -588,11 +622,17 @@ class _TooShort extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final import = _importOf(context, ref);
+    final waits = _waitsText(context, ref, story);
+    final import = _importOf(
+      context,
+      ref,
+      only: waits == null ? null : story.waitsFor,
+    );
     return EmptyState(
       icon: monthsIcon,
       title: l10n.monthsEmptyTitle,
       text: switch (story.knownSince) {
+        _ when waits != null => waits,
         final since? => l10n.monthsEmptySince(
           l10n.formatMonth(since.key, ref.watch(clockProvider)),
         ),

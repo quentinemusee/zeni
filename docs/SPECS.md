@@ -208,6 +208,10 @@ Categories have two levels, are freely customizable, and each correction by the 
 - When a member categorizes a transaction of the joint account, the list shows the shared categories of the space, with the name of their creator ("Created by Léa").
 - A member can copy a shared category into their personal categories in one gesture ("Add to my categories"). The copy is independent of the original.
 
+### Labels
+
+The bank's label is kept as received and is what the rules read; the screens show a name people recognize. The backslashes some banks put between shop, town and country go, and a name the bank cut at 24 characters on a transfer gets its end back when the other labels all give the same one.
+
 ### Automatic categorization
 
 Order of application for each new transaction:
@@ -325,7 +329,7 @@ Statistics are not a dashboard: a page of the Budget tab answers "how much does 
 - **Where the money goes**: the categories that weigh the most in a usual month, with their share.
 - **When the history is short**, the page says so ("your accounts are known since September") and offers to import the bank's file.
 
-The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
+The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. A new account whose spending stays under that gap does not count against the older months; one that spends more does, and the Budget tab then says which account is waited for. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
 
 ### The widget of the phone's home screen
 

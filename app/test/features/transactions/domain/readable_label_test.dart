@@ -24,6 +24,12 @@ void main() {
       'CB NETFLIX.COM 0312': 'Netflix',
       'CB WWW.SNCF-CONNECT.FR PARIS': 'Sncf-Connect Paris',
       'PRLV SEPA DEEZER COM': 'Deezer',
+      // Card payments not booked yet: shop, town and country.
+      r'CARREFOUR.FR\MONDEVILLE\ FR': 'Carrefour Mondeville',
+      r'ESCOTA\MANDELIEU LA\ FR': 'Escota Mandelieu',
+      r'AUTOROUTES DU S\VEDENE\ FR': 'Autoroutes du S Vedene',
+      r'AMZN Mktp FR\amazon.fr\               LU': 'Amazon Marketplace',
+      r'KIOSK\\ IT': 'Kiosk',
       // Debits and transfers.
       'PRLV EDF': 'EDF',
       'PRLV SEPA MAIF ASSURANCES REF 0012AB34 MANDAT X': 'MAIF Assurances',
@@ -51,6 +57,16 @@ void main() {
         expect(readableLabel(raw), readable);
       });
     }
+
+    test('drops the backslashes a bank puts between the words', () {
+      expect(
+        withoutSeparators(r'ESCOTA\MANDELIEU LA\ FR'),
+        'ESCOTA MANDELIEU LA FR',
+      );
+      expect(withoutSeparators('CB  LIDL'), 'CB  LIDL');
+      // Not the shape of a card payment: the words, as they come.
+      expect(readableLabel(r'PRLV\NETFLIX'), 'Netflix');
+    });
 
     test('prefers the other party the bank names', () {
       expect(
