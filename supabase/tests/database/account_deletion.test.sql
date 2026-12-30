@@ -443,6 +443,19 @@ from public.bank_connections c;
 insert into public.applied_changes (user_id, operation_id, kind, outcome)
 select p.id, gen_random_uuid(), 'sort', 'applied' from public.profiles p;
 
+-- The transfer behind a repayment to Alice, and the pushes everyone got from
+-- everyone.
+insert into public.settlement_transfers (settlement_id, transaction_id)
+select x.id, 'a11ce000-0000-0000-0000-0000000000b1'
+from public.settlements x
+where 'a11ce000-0000-0000-0000-000000000001' in (x.from_user, x.to_user)
+order by x.id
+limit 1;
+insert into private.request_push_counts (user_id, author_id, pushes)
+select u.id, a.id, 1 from public.profiles u join public.profiles a
+  on a.id <> u.id
+on conflict do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Every row of every table
 -- ---------------------------------------------------------------------------
@@ -488,14 +501,15 @@ where s.personal_owner_id = 'a11ce000-0000-0000-0000-000000000001';
 create temporary table before_rows on commit drop as
 select * from pg_temp.all_rows();
 
--- A new table fails here: give Alice a row of it above.
+-- A new table fails here: give Alice a row of it above. The sessions still to
+-- close say nothing of whose they are.
 select results_eq(
   $$select t.name from pg_temp.all_tables() as t (name)
     where not exists (
       select 1 from pg_temp.before_rows b
       where b.name = t.name and pg_temp.is_of_alice(b.content)
     )$$,
-  $$values ('private.default_categories')$$,
+  $$values ('private.default_categories'), ('private.bank_sessions_to_close')$$,
   'every table that can has something of Alice''s'
 );
 
