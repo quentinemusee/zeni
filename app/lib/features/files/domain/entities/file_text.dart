@@ -132,8 +132,19 @@ String writeCells(Iterable<List<String>> rows, String separator) => [
 
 final _special = RegExp('["\r\n]');
 
+/// What separates the cells for one spreadsheet or another, whatever
+/// separates them in the file: the one that opens it follows the language of
+/// its computer, not the one of the phone.
+final _anySeparator = RegExp('[,;\t]');
+final _number = RegExp(r'^-?\d+([.,]\d+)?$');
+
+/// A text that holds any separator goes between quotes: read with another one
+/// than [separator], it would be cut there, and what follows could start a
+/// formula. A number stays bare, that is how spreadsheets know it.
 String _written(String cell, String separator) =>
-    cell.contains(separator) || cell.contains(_special)
+    cell.contains(separator) ||
+        cell.contains(_special) ||
+        (cell.contains(_anySeparator) && !_number.hasMatch(cell))
     ? '"${cell.replaceAll('"', '""')}"'
     : cell;
 

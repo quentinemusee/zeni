@@ -65,6 +65,7 @@ class MainActivity : FlutterFragmentActivity() {
         crashReports.connect(messenger)
         homeWidget.connect(messenger)
         documents.connect(messenger)
+        Phone.connect(messenger)
         HomeWidget.app = homeWidget
         // Links leaving the consent web view (lib/core/platform/external_links.dart).
         MethodChannel(messenger, "zeni/external_links")
@@ -74,6 +75,10 @@ class MainActivity : FlutterFragmentActivity() {
                         val url = call.argument<String>("url")
                         val inBrowser = call.argument<Boolean>("inBrowser") ?: false
                         result.success(url?.let { open(Uri.parse(it), inBrowser) })
+                    }
+                    "copySecret" -> {
+                        (call.arguments as? String)?.let { Phone.copySecret(this, it) }
+                        result.success(null)
                     }
                     "openOpenByDefault" ->
                         result.success((call.arguments as? String)?.let(::openOpenByDefault))

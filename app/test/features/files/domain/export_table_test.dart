@@ -27,7 +27,8 @@ void main() {
     expect(
       utf8.decode(table.encode(decimalSeparator: '.')),
       'Date,Opération,Montant,Parts\r\n'
-      '2026-02-03,Café; croissant,-12.50,2\r\n'
+      // Between quotes: a spreadsheet of France would cut it there.
+      '2026-02-03,"Café; croissant",-12.50,2\r\n'
       "2026-12-14,'=1+1,1000.50,\r\n",
     );
   });

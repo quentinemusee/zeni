@@ -90,6 +90,19 @@ class ExternalLinks {
   Future<void> share(String link) =>
       SharePlus.instance.share(ShareParams(text: link));
 
+  /// Puts [link] on the clipboard for the user to paste, marked as sensitive:
+  /// Android does not show it in the preview of what was copied. For a link
+  /// that opens something to who holds it, an invitation for example.
+  Future<void> copySecret(String link) async {
+    try {
+      await channel.invokeMethod<void>('copySecret', link);
+    } on MissingPluginException {
+      await Clipboard.setData(ClipboardData(text: link));
+    } on PlatformException {
+      // Nothing was copied: the link stays on the screen, to select.
+    }
+  }
+
   /// Opens the "Open by default" settings of [app] (its app details on
   /// Android 11 and older). Returns whether a settings screen opened.
   Future<bool> openOpenByDefault(LinkApp app) async {

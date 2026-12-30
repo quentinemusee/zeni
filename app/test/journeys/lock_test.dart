@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/platform/device_auth.dart';
@@ -104,11 +106,84 @@ void main() {
     await zeni.see('Lidl Villeurbanne');
   });
 
-  testWidgets('a clock set back does not open it', (tester) async {
+  testWidgets('the clock of the phone opens nothing', (tester) async {
     final zeni = await ZeniTester.start(tester, locks: true);
     zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    await zeni.leaveFor(const Duration(days: -1));
+    // Set to two minutes after the app was left, an hour ago.
+    await zeni.leaveFor(
+      const Duration(hours: 1),
+      clock: const Duration(minutes: 2),
+    );
     await zeni.see(locked);
+
+    // Nor does it lock: set a day ahead during a short absence.
+    zeni.deviceAuth.answer = DeviceAuthResult.granted;
+    await zeni.tap('Unlock');
+    zeni.deviceAuth.asked.clear();
+    await zeni.leaveFor(
+      const Duration(minutes: 1),
+      clock: const Duration(days: 1),
+    );
+    expect(zeni.deviceAuth.asked, isEmpty);
+    await zeni.see(month);
+  });
+
+  testWidgets('a phone that does not tell for how long locks', (tester) async {
+    final zeni = await ZeniTester.start(tester, locks: true);
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    zeni.uptime.now = null;
+    await zeni.leaveFor(const Duration(seconds: 1));
+    await zeni.see(locked);
+
+    // Nor one whose time goes backwards.
+    zeni.deviceAuth.answer = DeviceAuthResult.granted;
+    await zeni.tap('Unlock');
+    zeni.uptime.now = const Duration(hours: 2);
+    zeni.deviceAuth.answer = DeviceAuthResult.refused;
+    await zeni.leaveFor(const Duration(hours: -1));
+    await zeni.see(locked);
+  });
+
+  testWidgets('nothing shows beside another app, where it has no focus', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester, locks: true);
+    zeni.deviceAuth.asked.clear();
+    // Long enough: it shows in its half of a split screen, the other half has
+    // the keys.
+    await zeni.leaveFor(const Duration(hours: 1), focus: false);
+    await zeni.see(locked);
+    zeni.dontSee(month);
+    // Android answers no question asked from there.
+    expect(zeni.deviceAuth.asked, isEmpty);
+    await zeni.takeFocus();
+    expect(zeni.deviceAuth.asked, hasLength(1));
+    await zeni.see(month);
+
+    // Back soon, it shows as it was.
+    zeni.deviceAuth.asked.clear();
+    await zeni.leaveFor(const Duration(minutes: 1), focus: false);
+    await zeni.see(month);
+    expect(zeni.deviceAuth.asked, isEmpty);
+  });
+
+  testWidgets('nothing is drawn until it is known for how long it left', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester, locks: true);
+    zeni.deviceAuth.asked.clear();
+    zeni.leave();
+    // The phone takes its time to tell.
+    final answer = Completer<void>();
+    zeni.uptime.busy = answer.future;
+    await zeni.comeBack();
+    zeni
+      ..dontSee(month)
+      ..dontSee(locked);
+    expect(zeni.deviceAuth.asked, isEmpty);
+    answer.complete();
+    await zeni.settle();
+    await zeni.see(month);
   });
 
   testWidgets('a question taken away comes back, an answered one does not', (

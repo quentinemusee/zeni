@@ -70,7 +70,13 @@ after 90 days.
   nothing registers by itself (`auto_init` is off in the manifest). `PhoneAlerts` then registers it, tells the server the address and
   the language, and undoes both when the user signs out or turns the
   notifications off in Android. What fails without a network is tried again
-  when it comes back, at the next sync and at the next launch.
+  when it comes back, at the next sync and at the next launch. Who signs out
+  without a network may never open the app again: `ForgetPhone.kt`, a job of
+  Android that waits for a network, then has Firebase forget the phone
+  without the app. The row of the server stays until then, and after: it needs
+  the session that is gone, and nothing shows on the phone any more. A phone
+  restarted before it found a network loses the job, not the retry at the next
+  launch.
 - The permission is asked where it makes sense: a tile of the first screen
   offers it once, and the alerts page as long as the notifications are off.
   When Android does not ask any more, both open its settings.
@@ -114,8 +120,9 @@ The key offered by the Firebase console (*Project settings → Service
 accounts*) works too, but gives access to the whole Firebase project.
 
 Deploy the database first, the functions call its new RPCs:
-`supabase db push --remote`, then
-`supabase functions deploy --project-ref <ref>`, then the app. Alerts written
+`supabase db push --remote --skip-vault --yes` (with `--dry-run` first), then
+`supabase functions deploy --remote=<ref>` (`--use-api` on a machine without
+Docker), then the app. Alerts written
 before `notify` exists are pushed later if they are less than a day old.
 
 The migrations create the jobs (`select * from cron.job`):

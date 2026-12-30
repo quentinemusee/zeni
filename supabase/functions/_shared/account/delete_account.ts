@@ -1,5 +1,7 @@
 /** Deletes an account and everything about its user. */
 
+import { errorCode } from "../bank/consent.ts";
+
 export interface AccountStore {
   /** The open sessions of the user at their banks. */
   bankSessions(userId: string): Promise<string[]>;
@@ -32,7 +34,8 @@ export async function deleteAccount(
     try {
       await within(timeoutMs, revoke(sessionId));
     } catch (error) {
-      console.warn("Could not revoke a session:", String(error));
+      // Not its text, which may quote the session.
+      console.warn("Could not revoke a session:", errorCode(error));
     }
   }));
   await store.prepareDeletion(userId);
@@ -42,11 +45,15 @@ export async function deleteAccount(
 async function within(timeoutMs: number, work: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
+    timer = setTimeout(() => reject(new TimedOut()), timeoutMs);
   });
   try {
     await Promise.race([work, timeout]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+class TimedOut extends Error {
+  override name = "TimedOut";
 }

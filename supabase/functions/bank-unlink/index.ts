@@ -1,5 +1,6 @@
 /** Removes a bank connection and its accounts, and closes the consent. */
 
+import { closeSession } from "../_shared/bank/consent.ts";
 import { adminClient, bankProvider, requireUser } from "../_shared/context.ts";
 import { handler, HttpError, json, readBody, requireString, UUID } from "../_shared/http.ts";
 import { SupabaseSyncStore } from "../_shared/supabase_store.ts";
@@ -14,11 +15,7 @@ Deno.serve(handler(async (request) => {
   if (connection === undefined) throw new HttpError(404, "not_found");
 
   const sessionId = await store.sessionId(connectionId).catch(() => null);
-  if (sessionId !== null) {
-    await bankProvider().revoke(sessionId).catch((error) =>
-      console.warn("Could not revoke the session", error)
-    );
-  }
+  if (sessionId !== null) await closeSession(bankProvider(), sessionId);
 
   const { error } = await admin.rpc("bank_delete_connection", {
     p_connection_id: connectionId,

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -526,7 +525,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
                     _copied ? l10n.spaceInviteCopied : l10n.spaceInviteCopy,
                   ),
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: link));
+                    await ref.read(externalLinksProvider).copySecret(link);
                     if (mounted) setState(() => _copied = true);
                   },
                 ),

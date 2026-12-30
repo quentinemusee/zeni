@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/demo_household.dart';
@@ -248,22 +247,6 @@ void main() {
 
   group('the group itself', () {
     testWidgets('is created, named and invites', (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String?;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
       final zeni = await ZeniTester.start(tester);
       await zeni.tapIcon('Add a shared space');
       await zeni.tap('Create a shared space');
@@ -277,9 +260,10 @@ void main() {
       await zeni.see('Anyone with this link or QR code can join for 7 days.');
       await zeni.tap('Copy the link');
       await zeni.see('Link copied');
-      expect(copied, endsWith(invitation));
+      // Away from what the other apps of the phone read.
+      expect(zeni.links.copied.single, endsWith(invitation));
       await zeni.tap('Share');
-      expect(zeni.links.shared.single, copied);
+      expect(zeni.links.shared, zeni.links.copied);
 
       await zeni.back();
       await zeni.tapIcon('Rename');

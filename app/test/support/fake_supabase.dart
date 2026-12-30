@@ -135,7 +135,6 @@ class FakeSupabase {
     'preview_import',
     'import_lines',
     'undo_import',
-    'month_summaries',
   };
 
   /// The phones it sends the notifications to, with the language of each.

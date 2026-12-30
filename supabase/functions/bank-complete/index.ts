@@ -4,6 +4,7 @@
  * longest history the bank gives.
  */
 
+import { closeSession, orClose, redeemCode } from "../_shared/bank/consent.ts";
 import { psuHeadersFrom } from "../_shared/bank/psu.ts";
 import { syncConnection, SyncLimitError, type SyncOutcome } from "../_shared/bank/sync.ts";
 import {
@@ -39,33 +40,40 @@ Deno.serve(handler(async (request) => {
 
   const provider = bankProvider();
   const store = new SupabaseSyncStore(admin);
-  const authorization = await provider.completeAuthorization(code);
-
-  let previousSession: string | null = null;
-  if (authRequest.connection_id !== null) {
-    previousSession = await store.sessionId(authRequest.connection_id).catch(() => null);
-  }
-
-  const { data: connectionId, error: saveError } = await admin.rpc("bank_save_connection", {
-    p_owner_id: userId,
-    p_connection_id: authRequest.connection_id,
-    p_provider: provider.id,
-    p_session_id: authorization.sessionId,
-    p_institution_name: authRequest.institution_name,
-    p_institution_country: authRequest.institution_country,
-    p_consent_expires_at: authorization.consentExpiresAt.toISOString(),
+  const authorization = await redeemCode(provider, code, {
+    name: authRequest.institution_name,
+    country: authRequest.institution_country,
   });
-  if (saveError !== null) throw new Error(saveError.message);
+
+  // Nothing records the new session until it is saved.
+  const { connectionId, previousSession } = await orClose(
+    provider,
+    authorization.sessionId,
+    async () => {
+      const previousSession = authRequest.connection_id === null
+        ? null
+        : await store.sessionId(authRequest.connection_id).catch(() => null);
+      const { data, error: saveError } = await admin.rpc("bank_save_connection", {
+        p_owner_id: userId,
+        p_connection_id: authRequest.connection_id,
+        p_provider: provider.id,
+        p_session_id: authorization.sessionId,
+        p_institution_name: authRequest.institution_name,
+        p_institution_country: authRequest.institution_country,
+        p_consent_expires_at: authorization.consentExpiresAt.toISOString(),
+      });
+      if (saveError !== null) throw new Error(saveError.message);
+      return { connectionId: data as string, previousSession };
+    },
+  );
 
   if (previousSession !== null && previousSession !== authorization.sessionId) {
-    await provider.revoke(previousSession).catch((revokeError) =>
-      console.warn("Could not revoke the previous session", revokeError)
-    );
+    await closeSession(provider, previousSession, "Could not revoke the previous session:");
   }
 
   const details = new Map<string, Record<string, unknown>>();
   for (const account of authorization.accounts) {
-    await store.upsertAccount(connectionId as string, account);
+    await store.upsertAccount(connectionId, account);
     details.set(account.uid, {
       cash_account_type: account.cashAccountType,
       product: account.product,
@@ -80,7 +88,7 @@ Deno.serve(handler(async (request) => {
     sync = await syncConnection(
       store,
       provider,
-      { id: connectionId as string, consentExpiresAt: authorization.consentExpiresAt },
+      { id: connectionId, consentExpiresAt: authorization.consentExpiresAt },
       "link",
       new Date(),
       details,
@@ -93,7 +101,7 @@ Deno.serve(handler(async (request) => {
   await inBackground(raiseAlerts(
     new SupabaseNotificationStore(admin),
     pushSender,
-    sync === "ok" ? [connectionId as string] : [],
+    sync === "ok" ? [connectionId] : [],
   ));
   return json({ connection_id: connectionId, accounts: authorization.accounts.length, sync });
 }));
