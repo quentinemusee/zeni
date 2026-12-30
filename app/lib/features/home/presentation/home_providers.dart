@@ -56,7 +56,7 @@ MonthTimeline? monthTimeline(Ref ref) {
     today: ref.watch(clockProvider),
     spent: overview.spentIn(header.balance.currency),
     budget: overview.totalBudget?.available,
-    transactions: ref.watch(transactionsProvider).value ?? const [],
+    transactions: ref.watch(savedTransactionsProvider).value ?? const [],
     series: ref.watch(recurringSeriesProvider).value ?? const [],
     spentCents: ref.watch(spentCentsProvider),
     movesBalance: (transaction) {

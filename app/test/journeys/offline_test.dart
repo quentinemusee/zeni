@@ -6,16 +6,17 @@ import '../support/fake_postgrest.dart';
 import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
 
-/// Without a network, everything already fetched stays readable, nothing can
-/// be changed, and nothing pretends to be saved.
+/// Without a network, everything already fetched stays readable, and nothing
+/// pretends to be saved: but for the few changes the phone keeps
+/// (`late_changes_test.dart`), nothing can be changed.
 void main() {
   setUpAll(loadPhoneFonts);
 
   group('without a network', () {
     const strip = 'No connection';
     const explanation =
-        'You can look at everything, but nothing can be changed until the '
-        'connection is back.';
+        'This waits for the connection. Sorting your transactions and noting '
+        'a balance still work.';
 
     testWidgets('every page tells the date of what it shows', (tester) async {
       final zeni = await ZeniTester.start(tester);
@@ -64,7 +65,9 @@ void main() {
       await zeni.see('€1,438 spent of €1,900');
     });
 
-    testWidgets('nothing can be changed, and the app says why', (tester) async {
+    testWidgets('what is not kept is refused, and the app says why', (
+      tester,
+    ) async {
       final zeni = await ZeniTester.start(tester);
       final reads = zeni.server.calls.toSet();
       await zeni.loseNetwork();
@@ -79,7 +82,6 @@ void main() {
 
       Finder icon(String tooltip) => find.byTooltip(tooltip);
 
-      await refuses(find.text('8 transactions to sort'));
       await refuses(find.text('Reconnect'));
       await refuses(icon('Add a shared space'));
       await zeni.tap('Maison');
@@ -107,17 +109,13 @@ void main() {
       await refuses(icon('Add'));
       await refuses(find.text('Reconnect'));
       await zeni.tap('PEA');
-      await refuses(find.text('Update the balance'));
       // The options open, for the export: each change is refused there.
       await zeni.tapIcon('Account options');
       await refuses(find.text('Change type'));
 
       await zeni.openTab('Transactions');
-      await refuses(icon('Change the category'));
       await zeni.tapOn(find.text('Decathlon Bron').first);
-      for (final change in ['Category', 'Yearly expense', 'Split']) {
-        await refuses(find.text(change));
-      }
+      await refuses(find.text('Yearly expense'));
       await refuses(find.text('Shared expense'));
       await zeni.back();
       await zeni.tapIcon('Show menu');
@@ -228,14 +226,21 @@ void main() {
     await zeni.see('What do you want to do?');
   });
 
-  testWidgets('a category is not changed', (tester) async {
+  testWidgets('a category is not said to be saved', (tester) async {
     final zeni = await open(tester);
     await zeni.openTab('Transactions');
     await zeni.tapOn(find.text('Decathlon Bron').first);
     await zeni.tap('Category');
     await zeni.tap('Sport');
-    await zeni.see(offline);
-    await zeni.see('To sort');
+    // No answer came: the phone keeps it, and says that it is not saved.
+    await zeni.see('Sport');
+    await zeni.see('Not saved yet');
+    expect(
+      zeni.server.data.transactions.firstWhere(
+        (row) => '${row['raw_label']}'.contains('DECATHLON'),
+      )['category_id'],
+      isNot('space-me/sport'),
+    );
   });
 
   testWidgets('a budget keeps its form open', (tester) async {
@@ -263,7 +268,9 @@ void main() {
     expect(zeni.server.data.settlements, hasLength(1));
   });
 
-  testWidgets('a decision of the quick sort comes back', (tester) async {
+  testWidgets('a decision of the quick sort waits for an answer', (
+    tester,
+  ) async {
     final zeni = await open(tester);
     await zeni.tap('8 transactions to sort');
     await zeni.see('Le Comptoir');
@@ -273,7 +280,10 @@ void main() {
     await zeni.tap('Another category');
     await zeni.tap('Restaurants');
     await zeni.wait(const Duration(seconds: 5));
-    await zeni.see(offline);
+    // Kept until an answer comes, never told as saved.
+    zeni.dontSee(offline);
+    await zeni.back();
+    await zeni.see(RegExp('kept on this phone'));
     expect(
       zeni.server.data.transactions.where((row) => row['category_id'] == null),
       hasLength(before),

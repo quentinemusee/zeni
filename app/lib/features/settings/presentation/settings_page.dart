@@ -51,6 +51,37 @@ class SettingsPage extends ConsumerWidget {
     if (language != null) await controller.changeLanguage(language);
   }
 
+  /// Signs out; asks first when changes made without a connection would be
+  /// lost with the session.
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final controller = ref.read(settingsControllerProvider.notifier);
+    // What it offers to take back would be gone.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final unsaved = await controller.unsavedBeforeSignOut();
+    if (unsaved > 0) {
+      if (!context.mounted) return;
+      final leaves = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(l10n.signOutWaitingBody(unsaved)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.signOut),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.signOutStay),
+            ),
+          ],
+        ),
+      );
+      if (!(leaves ?? false)) return;
+    }
+    await controller.signOut();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -151,7 +182,7 @@ class SettingsPage extends ConsumerWidget {
                   leading: const Icon(Icons.logout),
                   title: Text(l10n.signOut),
                   enabled: !busy,
-                  onTap: () => unawaited(controller.signOut()),
+                  onTap: () => unawaited(_signOut(context, ref)),
                 ),
                 ListTile(
                   leading: const Icon(Icons.delete_forever_outlined),

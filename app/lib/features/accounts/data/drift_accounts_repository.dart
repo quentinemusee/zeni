@@ -3,6 +3,7 @@ import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/streams.dart';
 import 'package:zeni/core/supabase/guard.dart';
 import 'package:zeni/features/accounts/data/accounts_remote_data_source.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
@@ -10,20 +11,32 @@ import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
 import 'package:zeni/features/accounts/domain/repositories/accounts_repository.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/usecases/lay_over.dart';
 
 /// [AccountsRepository] backed by the drift cache and Supabase.
 class DriftAccountsRepository implements AccountsRepository {
   /// Creates the repository.
-  new(this._database, this._remote);
+  new(this._database, this._remote, {this._waiting});
 
   final AppDatabase _database;
   final AccountsRemoteDataSource _remote;
 
+  /// The changes kept on the phone, to show above what the cache holds;
+  /// `null` to read what the server said.
+  final Stream<List<WaitingChange>> Function()? _waiting;
+
   @override
-  Stream<List<Account>> watchAccounts() => _database
-      .select(_database.accountsTable)
-      .watch()
-      .map((rows) => [for (final row in rows) row.toEntity()]);
+  Stream<List<Account>> watchAccounts() {
+    final saved = _database
+        .select(_database.accountsTable)
+        .watch()
+        .map((rows) => [for (final row in rows) row.toEntity()]);
+    return switch (_waiting) {
+      null => saved,
+      final waiting => combineLatest(saved, waiting(), layOverAccounts),
+    };
+  }
 
   @override
   Stream<List<BankConnection>> watchConnections() =>

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
+import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
@@ -96,6 +97,7 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(transactionsControllerProvider).isLoading;
+    final offline = ref.watch(offlineProvider);
     final creators = ref.watch(categoryCreatorsProvider(widget.spaceId));
     final categories = {
       for (final category
@@ -187,6 +189,11 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
                       ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.add)),
                         title: Text(l10n.categoryCreateNamed(_text)),
+                        // The transaction simply stays to sort.
+                        subtitle: offline
+                            ? Text(l10n.offlineNewCategory)
+                            : null,
+                        enabled: !offline,
                         onTap: busy ? null : () => unawaited(_create()),
                       ),
                   ],

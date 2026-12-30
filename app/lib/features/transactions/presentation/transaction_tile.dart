@@ -7,6 +7,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/change_category.dart';
@@ -122,16 +123,25 @@ class TransactionTile extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(
-        context.money(part ?? transaction.amount, signed: true),
-        style: theme.textTheme.bodyLarge?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-          color: transaction.isPending || transaction.isTransfer
-              ? scheme.onSurfaceVariant
-              : transaction.amount.isNegative
-              ? scheme.onSurface
-              : context.zeniColors.income,
-        ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          WaitingMark(
+            transaction.id,
+            padding: const EdgeInsetsDirectional.only(end: 6),
+          ),
+          Text(
+            context.money(part ?? transaction.amount, signed: true),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: transaction.isPending || transaction.isTransfer
+                  ? scheme.onSurfaceVariant
+                  : transaction.amount.isNegative
+                  ? scheme.onSurface
+                  : context.zeniColors.income,
+            ),
+          ),
+        ],
       ),
       onTap: open,
     );

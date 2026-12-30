@@ -249,9 +249,15 @@ Future<void> openAccount(BuildContext context, String accountId) =>
     ? AccountRoute(accountId: accountId).push<void>(context)
     : AccountAboveRoute(accountId: accountId).push<void>(context);
 
-/// Opens the form that [route] shows, unless nothing can be changed for now.
-Future<void> openForm(BuildContext context, GoRouteData route) async {
-  if (!ReadOnly.refuses(context)) await route.push<void>(context);
+/// Opens the form that [route] shows, unless nothing can be changed for now;
+/// a form that makes a change of the kind [keeps] opens when the phone keeps
+/// that kind without a connection.
+Future<void> openForm(
+  BuildContext context,
+  GoRouteData route, {
+  String? keeps,
+}) async {
+  if (!ReadOnly.refuses(context, keeps: keeps)) await route.push<void>(context);
 }
 
 class InstitutionsRoute extends GoRouteData with $InstitutionsRoute {

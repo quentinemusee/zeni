@@ -194,8 +194,13 @@ class _NoOperations extends ConsumerWidget {
           icon: Icons.edit_note,
           title: l10n.accountManualHelp,
           action: l10n.accountUpdateBalance,
-          onAction: () =>
-              unawaited(openForm(context, ManualAccountRoute(id: account.id))),
+          onAction: () => unawaited(
+            openForm(
+              context,
+              ManualAccountRoute(id: account.id),
+              keeps: 'balance',
+            ),
+          ),
         ),
         if (ref.watch(canImportProvider(account.id)))
           Card(

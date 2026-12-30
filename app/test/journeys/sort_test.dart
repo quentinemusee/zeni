@@ -133,13 +133,16 @@ void main() {
     tester,
   ) async {
     final zeni = await open(tester);
-    zeni.server.offline = true;
+    zeni.server.failures['set_transaction_category'] = const FakePostgrestError(
+      'XX000',
+      'down',
+    );
     await put(zeni, 'Restaurants');
     await zeni.wait(QuickSort.patience);
-    await zeni.see('No connection. Check your network and try again.');
+    await zeni.see('Something went wrong. Please try again.');
     await zeni.see('0 of 8');
 
-    zeni.server.offline = false;
+    zeni.server.failures.clear();
     for (var i = 0; i < 5; i++) {
       await zeni.tap('Later');
     }

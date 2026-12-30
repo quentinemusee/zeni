@@ -375,7 +375,7 @@ void main() {
     // Without a network, there is nothing to start.
     await zeni.loseNetwork();
     await zeni.tap('Import a file');
-    await zeni.see(RegExp('^You can look at everything'));
+    await zeni.see(RegExp('^This waits for the connection'));
   });
 
   testWidgets('a server that knows no import yet', (tester) async {

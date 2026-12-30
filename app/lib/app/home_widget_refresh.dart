@@ -3,6 +3,7 @@ import 'package:zeni/app/bootstrap.dart';
 import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/database/waiting_file.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/platform/home_widget.dart';
@@ -29,7 +30,11 @@ Future<void> refreshClosedApp() async {
   try {
     await initializeServices(storage);
     final container = ProviderContainer(
-      overrides: [cacheFileProvider.overrideWithValue(CacheInMemory())],
+      overrides: [
+        cacheFileProvider.overrideWithValue(CacheInMemory()),
+        // Nor the changes kept on the phone: the app sends them.
+        waitingFileProvider.overrideWithValue(WaitingInMemory()),
+      ],
       observers: const [MistakeObserver()],
     );
     await bringNews(container);

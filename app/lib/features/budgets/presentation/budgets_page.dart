@@ -25,8 +25,10 @@ import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/budgets/presentation/months_page.dart';
+import 'package:zeni/features/late_changes/presentation/figures_without.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
@@ -93,6 +95,10 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             const BudgetMonthNavigator(),
+            FiguresWithout(
+              spaceId: ref.watch(currentSpaceProvider).value?.id,
+              alignment: AlignmentDirectional.center,
+            ),
             const SizedBox(height: 8),
             if (overview == null)
               const WaitingForSync()
@@ -315,7 +321,11 @@ class _Summary extends ConsumerWidget {
               subtitle: Text(l10n.recapSortHint),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => unawaited(
-                openForm(context, QuickSortRoute(month: month.key)),
+                openForm(
+                  context,
+                  QuickSortRoute(month: month.key),
+                  keeps: 'sort',
+                ),
               ),
             ),
           if (months) const MonthsTile(),

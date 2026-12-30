@@ -13,6 +13,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/files/data/files_data_providers.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/sharing/data/sharing_data_providers.dart';
@@ -124,13 +125,24 @@ class AppSync extends _$AppSync {
     final connected = await ref.read(networkProvider).isConnected();
     if (!ref.mounted) return;
     if (!connected) _tellRunning(const NetworkFailure());
-    final failure = await _fetch(startedAt);
+    // What the phone kept goes first, so that the fetch brings what the
+    // server made of it.
+    final late = ref.read(lateChangesProvider.notifier);
+    final sent = await late.send();
     if (!ref.mounted) return;
-    if (failure == null) await ref.read(lastSyncStoreProvider).write(startedAt);
+    final (fetched, _) = await (_fetch(startedAt), late.learnKinds()).wait;
+    if (!ref.mounted) return;
+    if (fetched == null) {
+      await ref.read(lastSyncStoreProvider).write(startedAt);
+      // The cache now shows them: nothing has to stand above it any more.
+      await late.settle(sent.ids);
+    }
     if (!ref.mounted) return;
     state = SyncStatus(
-      lastSuccess: failure == null ? startedAt : state.lastSuccess,
-      failure: failure,
+      lastSuccess: fetched == null ? startedAt : state.lastSuccess,
+      // A change that could not leave is no connection, whatever came after:
+      // the user sees that it waits, and can try again.
+      failure: fetched ?? (sent.isCut ? const NetworkFailure() : null),
     );
   }
 
@@ -188,6 +200,7 @@ class AppSync extends _$AppSync {
 }
 
 /// Whether the server cannot be reached, from a sync that tells it until the
-/// next one that works. The app then shows what it knows and changes nothing.
+/// next one that works. The app then shows what it knows, and only keeps the
+/// changes the server takes late.
 @riverpod
 bool offline(Ref ref) => ref.watch(appSyncProvider).failure is NetworkFailure;

@@ -22,6 +22,7 @@ import 'package:zeni/features/home/presentation/month_section.dart';
 import 'package:zeni/features/home/presentation/space_chips.dart';
 import 'package:zeni/features/home/presentation/todo_section.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
+import 'package:zeni/features/late_changes/presentation/figures_without.dart';
 import 'package:zeni/features/notifications/presentation/activity_button.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
@@ -138,9 +139,17 @@ class _Month extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final timeline = ref.watch(monthTimelineProvider);
-    return timeline == null
-        ? const WaitingForSync()
-        : MonthSection(timeline: timeline);
+    if (timeline == null) return const WaitingForSync();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MonthSection(timeline: timeline),
+        FiguresWithout(
+          spaceId: ref.watch(currentSpaceProvider).value?.id,
+          alignment: AlignmentDirectional.center,
+        ),
+      ],
+    );
   }
 }
 

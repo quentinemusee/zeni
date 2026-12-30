@@ -17,6 +17,9 @@ import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 
 class ZeniApp extends ConsumerWidget {
@@ -31,10 +34,16 @@ class ZeniApp extends ConsumerWidget {
     // home screen as long as it lasts.
     ref
       ..listen(appDatabaseProvider, (_, _) {})
+      ..listen(lateChangesProvider, (_, _) {})
       ..listen(phoneAlertsProvider, (_, _) {})
       ..listen(homeWidgetUpdatesProvider, (_, _) {});
     final amountsHidden = ref.watch(amountsHiddenProvider);
     final offline = ref.watch(offlineProvider);
+    final kept = {
+      for (final kind
+          in ref.watch(offlineKindsProvider).value ?? const <ChangeKind>{})
+        kind.name,
+    };
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.appTitle,
       theme: AppTheme.light,
@@ -55,6 +64,7 @@ class ZeniApp extends ConsumerWidget {
               hidden: amountsHidden,
               child: ReadOnly(
                 active: offline,
+                kept: kept,
                 onRetry: () =>
                     unawaited(ref.read(appSyncProvider.notifier).refresh()),
                 child: AppConfig.isDev

@@ -20,7 +20,7 @@ part 'month_recap_providers.g.dart';
 @riverpod
 MonthRecap? monthAgainstOthers(Ref ref, BudgetMonth month) {
   final space = ref.watch(currentSpaceProvider).value;
-  final transactions = ref.watch(transactionsProvider).value;
+  final transactions = ref.watch(savedTransactionsProvider).value;
   final currency = ref
       .watch(budgetOverviewProvider)
       .value

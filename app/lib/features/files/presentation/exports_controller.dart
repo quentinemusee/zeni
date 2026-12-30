@@ -28,16 +28,30 @@ class ExportsController extends _$ExportsController {
     List<AccountTransaction> transactions,
   ) => _save(l10n, (book) async {
     final name = l10n.exportFiles.split(', ').first;
+    // As the server has them: the list may show changes the phone keeps.
+    final saved = {
+      for (final transaction
+          in await ref
+              .read(savedTransactionsRepositoryProvider)
+              .watchTransactions()
+              .first)
+        transaction.id: transaction,
+    };
     return (
       name: 'zeni-$name',
-      tables: {name: book.transactions(transactions)},
+      tables: {
+        name: book.transactions([
+          for (final transaction in transactions)
+            saved[transaction.id] ?? transaction,
+        ]),
+      },
     );
   });
 
   /// Lets the user save everything; `null` when there is nothing.
   Future<SaveOutcome?> saveEverything(AppLocalizations l10n) =>
       _save(l10n, (book) async {
-        final transactions = ref.read(transactionsRepositoryProvider);
+        final transactions = ref.read(savedTransactionsRepositoryProvider);
         final budgets = ref.read(budgetsRepositoryProvider);
         final provisions = ref.read(provisionsRepositoryProvider);
         final sharedExpenses = ref.read(sharedExpensesRepositoryProvider);
@@ -105,8 +119,9 @@ class ExportsController extends _$ExportsController {
   }
 
   Future<ExportBook> _read(AppLocalizations l10n) async {
-    final transactions = ref.read(transactionsRepositoryProvider);
-    final accounts = ref.read(accountsRepositoryProvider);
+    // A file tells what is saved: never a change the phone still keeps.
+    final transactions = ref.read(savedTransactionsRepositoryProvider);
+    final accounts = ref.read(savedAccountsRepositoryProvider);
     final sharing = ref.read(sharingRepositoryProvider);
     final spaces = await ref.read(spacesRepositoryProvider).watchSpaces().first;
     return ExportBook(

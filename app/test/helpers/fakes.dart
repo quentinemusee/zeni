@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/app/sync/last_sync.dart';
+import 'package:zeni/core/database/waiting_file.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
@@ -21,6 +22,8 @@ import 'package:zeni/features/contributions/data/contributions_data_providers.da
 import 'package:zeni/features/contributions/domain/repositories/contributions_repository.dart';
 import 'package:zeni/features/files/data/files_data_providers.dart';
 import 'package:zeni/features/files/domain/repositories/imports_repository.dart';
+import 'package:zeni/features/late_changes/data/late_changes_data_providers.dart';
+import 'package:zeni/features/late_changes/data/late_changes_remote_data_source.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
@@ -33,6 +36,7 @@ import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/repositories/spaces_repository.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 
+import '../features/late_changes/domain/changes.dart';
 import '../support/fake_platform.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository;
@@ -238,4 +242,19 @@ List<Override> sharingOverrides([
   ),
   liveChangesProvider.overrideWithValue(FakeRealtime()),
   selectedSpaceStoreProvider.overrideWithValue(FakeSelectedSpaceStore()),
+  // A server that takes nothing late: every change is asked as ever.
+  waitingFileProvider.overrideWithValue(WaitingInMemory()),
+  waitingChangesRepositoryProvider.overrideWithValue(
+    MemoryChanges()..known = {},
+  ),
+  lateChangesRemoteProvider.overrideWithValue(_NothingLate()),
 ];
+
+class _NothingLate implements LateChangesRemoteDataSource {
+  @override
+  Future<List<String>> offlineKinds() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('Nothing waits: nothing is sent.');
+}

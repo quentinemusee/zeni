@@ -220,7 +220,6 @@ void main() {
     await zeni.tap('PEA');
     for (final option in [
       'Change type',
-      'Edit',
       'Import a file',
       'Shown in Maison',
       'Move to a space',
@@ -228,7 +227,7 @@ void main() {
     ]) {
       await zeni.tapIcon('Account options');
       await zeni.tap(option);
-      await zeni.see(RegExp('^You can look at everything'));
+      await zeni.see(RegExp('^This waits for the connection'));
       // Nothing was asked that would not be done.
       expect(find.byType(Dialog), findsOne, reason: option);
       await zeni.tap('Close');

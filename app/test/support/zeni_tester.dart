@@ -11,6 +11,7 @@ import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/database/waiting_file.dart';
 import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/platform/app_version.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
@@ -95,6 +96,9 @@ class ZeniTester {
   final documents = FakeDocuments();
   final FakePushes pushes;
   final _cache = MemoryCache();
+
+  /// The file of the changes kept on the phone.
+  final waiting = MemoryWaiting();
   final _spaces = MemorySpaceStore();
   final _flags = MemoryFlags();
   late ProviderContainer _container;
@@ -152,26 +156,28 @@ class ZeniTester {
     return zeni;
   }
 
-  ProviderContainer _newContainer(CacheFile cache) => ProviderContainer(
-    observers: [const MistakeObserver(), _UnexplainedFailures(server)],
-    overrides: [
-      supabaseClientProvider.overrideWithValue(server.client),
-      cacheFileProvider.overrideWithValue(cache),
-      googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
-      clockProvider.overrideWith((ref) => now),
-      liveChangesProvider.overrideWithValue(realtime),
-      selectedSpaceStoreProvider.overrideWithValue(_spaces),
-      localFlagsProvider.overrideWithValue(_flags),
-      externalLinksProvider.overrideWithValue(links),
-      networkProvider.overrideWithValue(network),
-      deviceAuthProvider.overrideWithValue(deviceAuth),
-      pushesProvider.overrideWithValue(pushes),
-      crashReportsProvider.overrideWithValue(crashReports),
-      homeWidgetProvider.overrideWithValue(homeWidget),
-      documentsProvider.overrideWithValue(documents),
-      appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
-    ],
-  );
+  ProviderContainer _newContainer(CacheFile cache, {WaitingFile? waiting}) =>
+      ProviderContainer(
+        observers: [const MistakeObserver(), _UnexplainedFailures(server)],
+        overrides: [
+          supabaseClientProvider.overrideWithValue(server.client),
+          cacheFileProvider.overrideWithValue(cache),
+          waitingFileProvider.overrideWithValue(waiting ?? this.waiting),
+          googleIdTokenSourceProvider.overrideWithValue(FakeGoogle()),
+          clockProvider.overrideWith((ref) => now),
+          liveChangesProvider.overrideWithValue(realtime),
+          selectedSpaceStoreProvider.overrideWithValue(_spaces),
+          localFlagsProvider.overrideWithValue(_flags),
+          externalLinksProvider.overrideWithValue(links),
+          networkProvider.overrideWithValue(network),
+          deviceAuthProvider.overrideWithValue(deviceAuth),
+          pushesProvider.overrideWithValue(pushes),
+          crashReportsProvider.overrideWithValue(crashReports),
+          homeWidgetProvider.overrideWithValue(homeWidget),
+          documentsProvider.overrideWithValue(documents),
+          appVersionProvider.overrideWithValue(const AsyncData('1.2.0 (42)')),
+        ],
+      );
 
   Future<void> _open() async {
     _container = _newContainer(_cache);
@@ -378,7 +384,11 @@ class ZeniTester {
   /// The same again, once the app is closed.
   Future<void> bringWidgetNews({Duration after = Duration.zero}) async {
     _now = _now.add(after);
-    final container = _newContainer(CacheInMemory());
+    // As the entry point of the widget does: it sends nothing.
+    final container = _newContainer(
+      CacheInMemory(),
+      waiting: WaitingInMemory(),
+    );
     await tester.runAsync(() => bringNews(container));
     container.dispose();
     await tester.pump(const Duration(seconds: 2));

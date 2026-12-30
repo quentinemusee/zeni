@@ -22,7 +22,9 @@ import 'package:zeni/features/transactions/domain/entities/transaction_filter.da
 import 'package:zeni/features/transactions/domain/entities/transaction_period.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_query.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
+import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
 import 'package:zeni/features/transactions/domain/usecases/copy_category.dart';
+import 'package:zeni/features/transactions/domain/usecases/identical_transactions.dart';
 import 'package:zeni/features/transactions/domain/usecases/split_transaction.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
@@ -33,29 +35,39 @@ part 'transactions_providers.g.dart';
 /// accounts, of the personal accounts its members show in full there, and
 /// its shared expenses.
 @riverpod
-Stream<List<AccountTransaction>> transactions(Ref ref) {
+Stream<List<AccountTransaction>> transactions(Ref ref) =>
+    _shownIn(ref, ref.watch(transactionsRepositoryProvider));
+
+/// The same as the server has them, without the changes the phone keeps:
+/// what the figures the server works out are made of. A series drawn from
+/// these stays in step with those figures.
+@riverpod
+Stream<List<AccountTransaction>> savedTransactions(Ref ref) =>
+    _shownIn(ref, ref.watch(savedTransactionsRepositoryProvider));
+
+Stream<List<AccountTransaction>> _shownIn(
+  Ref ref,
+  TransactionsRepository repository,
+) {
   final space = ref.watch(currentSpaceProvider).value;
   final visibilities =
       ref.watch(accountVisibilitiesProvider).value ??
       const <AccountVisibilityKey, AccountVisibility>{};
-  return ref
-      .watch(transactionsRepositoryProvider)
-      .watchTransactions()
-      .map(
-        (transactions) => [
-          if (space != null)
-            for (final transaction in transactions)
-              if (transaction.sharedSpaceId == space.id ||
-                  accountShownIn(
-                    accountId: transaction.accountId,
-                    accountSpaceId: transaction.spaceId,
-                    spaceId: space.id,
-                    visibilities: visibilities,
-                    details: true,
-                  ))
-                transaction,
-        ],
-      );
+  return repository.watchTransactions().map(
+    (transactions) => [
+      if (space != null)
+        for (final transaction in transactions)
+          if (transaction.sharedSpaceId == space.id ||
+              accountShownIn(
+                accountId: transaction.accountId,
+                accountSpaceId: transaction.spaceId,
+                spaceId: space.id,
+                visibilities: visibilities,
+                details: true,
+              ))
+            transaction,
+    ],
+  );
 }
 
 /// The accounts and cards whose operations show in the current space: the
@@ -429,22 +441,10 @@ List<AccountTransaction> previousTransactions(Ref ref, String transactionId) {
 /// How many other transactions of the space share the label of
 /// [transactionId] and are still sorted automatically.
 @riverpod
-int identicalAutoCount(Ref ref, String transactionId) {
-  final transactions = ref.watch(transactionsProvider).value ?? [];
-  final source = transactions.where((t) => t.id == transactionId).firstOrNull;
-  if (source == null || source.normalizedLabel.isEmpty) return 0;
-  return transactions
-      .where(
-        (t) =>
-            t.id != source.id &&
-            t.spaceId == source.spaceId &&
-            t.normalizedLabel == source.normalizedLabel &&
-            !t.manuallyCategorized &&
-            !t.isTransfer &&
-            !t.isSplit,
-      )
-      .length;
-}
+int identicalAutoCount(Ref ref, String transactionId) => identicalTransactions(
+  ref.watch(transactionsProvider).value ?? const [],
+  transactionId,
+).length;
 
 @riverpod
 SplitTransaction splitTransaction(Ref ref) =>

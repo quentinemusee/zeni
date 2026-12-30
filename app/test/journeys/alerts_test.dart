@@ -157,7 +157,7 @@ void main() {
     await zeni.loseNetwork();
     for (final label in ['50%', 'Other…', 'A subscription starts']) {
       await zeni.tapOn(find.text(label).first);
-      await zeni.see(RegExp('nothing can be changed until'));
+      await zeni.see(RegExp('^This waits for the connection'));
       await zeni.tap('Close');
     }
     expect(settings(zeni)['new_subscriptions'], isTrue);

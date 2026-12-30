@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(118);
+select plan(122);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -263,6 +263,10 @@ select is(pg_temp.function_problem('stop_contributions', '{p_space_id}', '{}', n
 select is(pg_temp.function_problem('preview_import', '{p_account_id, p_lines}', '{}', 'object'), null, 'function preview_import');
 select is(pg_temp.function_problem('import_lines', '{p_import_id, p_account_id, p_lines}', '{p_balance_cents}', 'number'), null, 'function import_lines');
 select is(pg_temp.function_problem('undo_import', '{p_import_id}', '{}', null), null, 'function undo_import');
+select is(pg_temp.function_problem('offline_kinds', '{}', '{}', 'array'), null, 'function offline_kinds');
+select is(pg_temp.function_problem('sort_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_category_id}', '{p_apply_to_past, p_seen}', 'string'), null, 'function sort_transaction_once');
+select is(pg_temp.function_problem('split_transaction_once', '{p_operation_id, p_made_by, p_transaction_id, p_splits}', '{p_seen}', 'string'), null, 'function split_transaction_once');
+select is(pg_temp.function_problem('set_manual_balance_once', '{p_operation_id, p_made_by, p_account_id, p_balance_cents}', '{p_seen_cents, p_seen_at}', 'string'), null, 'function set_manual_balance_once');
 select is(pg_temp.function_problem('register_device', '{p_token, p_locale}', '{}', null), null, 'function register_device');
 select is(pg_temp.function_problem('unregister_device', '{p_token}', '{}', null), null, 'function unregister_device');
 select is(pg_temp.function_problem('mark_notifications_read', '{p_until}', '{}', null), null, 'function mark_notifications_read');

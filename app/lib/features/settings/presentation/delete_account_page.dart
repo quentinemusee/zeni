@@ -10,6 +10,8 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/home_providers.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
 import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
@@ -140,6 +142,9 @@ class _Losses extends ConsumerWidget {
     };
     final transactions = [...?ref.watch(everyTransactionProvider).value]
         .where((transaction) => accounts.contains(transaction.accountId));
+    final waiting = ref.watch(
+      waitingListProvider.select((changes) => changes.length),
+    );
     return Column(
       children: [
         if (banks.isNotEmpty)
@@ -164,6 +169,12 @@ class _Losses extends ConsumerWidget {
           title: Text(l10n.deleteAccountPlans),
           subtitle: Text(l10n.deleteAccountPlansHint),
         ),
+        if (waiting > 0)
+          ListTile(
+            leading: const Icon(waitingIcon),
+            title: Text(l10n.deleteWaitingNote(waiting)),
+            subtitle: Text(l10n.deleteWaitingHint),
+          ),
         for (final space in spaces)
           if (!space.isPersonal) _LeftSpace(space: space),
       ],

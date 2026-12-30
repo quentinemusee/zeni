@@ -232,14 +232,69 @@ account.
 ### Without a connection
 
 The app shows what it knows, with its date (`SyncNotice`, below every page),
-and changes nothing. What starts a change calls `ReadOnly.refuses(context)`
-first, as `openForm` and `askText` do: the user learns it before the effort.
-Buttons keep their look.
+and changes nothing but the few kinds the phone keeps for later. What starts a
+change calls `ReadOnly.refuses(context)` first, as `openForm` and `askText`
+do: the user learns it before the effort. Buttons keep their look. A change
+of a kind the phone keeps says so, `ReadOnly.refuses(context, keeps: 'sort')`
+or `openForm(context, route, keeps: 'balance')`, and goes on when the server
+listed that kind; the explanation then names what still works.
+
+#### What the phone keeps
+
+`lib/features/late_changes/` (`### Offline` of the specification).
+
+- **Online nothing changes.** A controller asks `LateChanges.make(change,
+  attempt:)`: `attempt` is the call it always made, and what the server
+  refuses is told at once. The change is only *kept* when the last sync found
+  no network, or when no answer came (it may then have reached the server: it
+  is marked `left`, and nothing takes it back). Only for the kinds the server
+  listed (`offlineKindsProvider`, remembered in `LocalFlags` for a launch
+  without a connection); for another one, the failure is told as before.
+- **The cache stays what the server said.** The changes that wait are laid
+  over it when it is read (`domain/usecases/lay_over.dart`, in the
+  repositories of the transactions, the accounts and the alerts), so the row
+  moves at once and nothing has to be put back when a change is taken back or
+  refused. What leaves the app reads the cache alone:
+  `savedTransactionsRepositoryProvider` and `savedAccountsRepositoryProvider`
+  for the files and the widget.
+- **No figure is guessed.** The totals come from the server, and the series
+  drawn beside them read `savedTransactionsProvider` and
+  `savedTransactionPartsProvider`. `FiguresWithout` says under them that they
+  lack the latest changes, for the space these touch.
+- **What the user sees**: `WaitingMark` (the clock beside a transaction or an
+  account), `tellKept` (the message, with Undo while the change never left),
+  the count in the strip and its sheet (`waiting_sheet.dart`).
+- **Two changes of one target are one** while the first never left
+  (`merge_change.dart`): seen first, chosen last, and nothing when the user
+  comes back to what was seen. After it left, the second follows, made on what
+  the first leaves.
+- **Sending** has one door, `AppSync._run`: `LateChanges.send()` before the
+  fetch, `settle()` after a fetch that brought everything (a change the server
+  took stays above the cache until then). In order, one at a time
+  (`send_waiting_changes.dart`): no network stops everything; a failure of the
+  server holds the changes of that target only, and after three the change
+  comes back. A change that waits for the network leaves the sync without a
+  connection, whatever the fetch did.
+- **What comes back** is a card at the top of "To do" (`returned_cards.dart`),
+  which stays until the user answers: put mine back (the change again, with
+  nothing seen), keep theirs, sort again, try again.
+- **The file** (`WaitingFile`, `WaitingDatabase`) is not the cache: nothing
+  else knows what it holds. It has its own key, bound to the user, and
+  **migrations** (`drift_schemas/waiting/`): never throw it away for a new
+  version. It only exists while something waits. The file of someone else is
+  deleted unread; one that no key opens is lost work, and a card says so. It
+  stays when the server closes the session, and goes when the user signs out
+  or deletes the account, after a question that tells how many changes go
+  with it.
+- **A new kind**: its function on the server and its name in
+  `offline_kinds()`, a `Change` (with its JSON, read back or `LostChanges`),
+  its lay-over, its call in `SupabaseChangeSender`, its line in the sheet and
+  its cards, the same function in `fake_late_changes.dart`.
 
 #### What the server takes late
 
 A few changes may be kept on the phone and sent when the network is back
-(`### Hors-ligne` of the specification). The server side is
+(`### Offline` of the specification). The server side is
 `20261230100000_offline_changes.sql`; the app must do without it on a server
 that does not have it yet.
 
@@ -438,8 +493,9 @@ testWidgets('a budget opens its transactions', (tester) async {
   frame: drift needs real turns of the event loop.
 - `FakeSupabase` answers like PostgREST, the RPCs, the Edge Functions and
   Auth, from the data of `DemoHousehold`. It can fail (`failures`), be slow
-  (`latency`), or be older than the app (`missing`; `sinceTheTesters` is what
-  the server of the testers lacks). It refuses what it does not know, and a
+  (`latency`), do the work and lose the answer (`lostAnswers`), or be older
+  than the app (`missing`; `sinceTheTesters` is what the server of the testers
+  lacks). Its `functions` let a test do what someone else did meanwhile. It refuses what it does not know, and a
   test that made it refuse something fails. So does a test that met an
   `UnexpectedFailure`, even one that no screen it looked at tells, unless it
   asked for `failures`.

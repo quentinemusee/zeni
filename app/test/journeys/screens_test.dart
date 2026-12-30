@@ -376,6 +376,55 @@ void main() {
     await zeni.screenshot('offline_refusal');
   });
 
+  screens('changes kept without a network', (zeni) async {
+    await zeni.loseNetwork();
+    await zeni.openTab('Opérations');
+    await zeni.tapOn(find.text('Decathlon Bron').first);
+    await zeni.tap('Catégorie');
+    await zeni.tap('Sport');
+    await zeni.screenshot('kept_transaction');
+    await zeni.back();
+    await zeni.screenshot('kept_transactions');
+    await zeni.openTab('Comptes');
+    await zeni.tap('PEA');
+    await zeni.tap('Mettre à jour le solde');
+    await zeni.screenshot('kept_balance_form');
+    await zeni.type('Solde', '5000');
+    await zeni.tap('Enregistrer');
+    await zeni.back();
+    await zeni.wait(const Duration(seconds: 11));
+    await zeni.screenshot('kept_accounts');
+    await zeni.tap('2 changements gardés sur ce téléphone');
+    await zeni.screenshot('kept_list');
+    await zeni.back();
+    await zeni.openTab('Accueil');
+    await zeni.screenshot('kept_home');
+    await zeni.tap('Sans vos derniers changements');
+    await zeni.screenshot('kept_figures');
+    await zeni.tap('Fermer');
+    await zeni.tapIcon('Profil et paramètres');
+    await zeni.tap('Se déconnecter');
+    await zeni.screenshot('kept_sign_out');
+    await zeni.tap('Rester connecté');
+    await zeni.back();
+
+    // Someone chose meanwhile: both come back.
+    final server = zeni.server;
+    server.functions['set_transaction_category']!.run({
+      'p_transaction_id': server.data.transactions.firstWhere(
+        (row) => '${row['raw_label']}'.contains('DECATHLON'),
+      )['id'],
+      'p_category_id': DemoHousehold.category(DemoHousehold.meSpace, 'gifts'),
+      'p_learn': false,
+      'p_apply_to_past': false,
+    });
+    server.data.accounts.firstWhere(
+      (row) => row['name'] == 'PEA',
+    )['balance_cents'] = 600000;
+    await zeni.findNetwork();
+    await zeni.screenshot('returned_cards');
+  });
+
   screens('dark', brightness: Brightness.dark, (zeni) async {
     await zeni.screenshot('dark_home');
     await zeni.openTab('Opérations');

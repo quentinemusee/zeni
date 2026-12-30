@@ -328,11 +328,66 @@ void main() {
   Future<void> visitOffline(ZeniTester zeni, Check check) async {
     await zeni.loseNetwork();
     await check('home without a network');
-    await zeni.tap('8 transactions to sort');
+    await zeni.tapIcon('Add a shared space');
     await check('refusal of a change');
     await zeni.tap('Close');
+
+    // A button that keeps the focus of a keyboard while its tab goes away is
+    // told as out of reach when the tab is back, though it is not: the home
+    // is looked at again below.
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    // What the phone keeps for later.
+    await zeni.openTab('Transactions');
+    await zeni.tap('Decathlon Bron');
+    await zeni.tap('Category');
+    await zeni.tap('Sport');
+    await check('transaction not saved yet');
+    await zeni.back();
+    await check('transactions with a change kept');
+    // The message leaves: with the largest texts it hides the accounts.
+    await zeni.wait(const Duration(seconds: 11));
+    await zeni.openTab('Accounts');
+    await zeni.tap('PEA');
+    await zeni.tap('Update the balance');
+    await check('balance without a network');
+    await zeni.type('Balance', '5000');
+    await zeni.tap('Save');
+    await zeni.back();
+    await check('accounts with a balance kept');
+    await zeni.wait(const Duration(seconds: 11));
+    await zeni.tap(RegExp('changes kept on this phone'));
+    await check('changes kept');
+    await zeni.back();
+    await zeni.openTab('Home');
+    await check('home with changes kept');
+    await zeni.tap('Without your latest changes');
+    await check('figures without the changes');
+    await zeni.tap('Close');
+    FocusManager.instance.primaryFocus?.unfocus();
     await zeni.tapIcon('Profile and settings');
     await check('settings without a network');
+    await zeni.tap('Sign out');
+    await check('sign-out with changes kept');
+    await zeni.tap('Stay signed in');
+
+    // What comes back: someone chose meanwhile.
+    final server = zeni.server;
+    server.functions['set_transaction_category']!.run({
+      'p_transaction_id': server.data.transactions.firstWhere(
+        (row) => '${row['raw_label']}'.contains('DECATHLON'),
+      )['id'],
+      'p_category_id': DemoHousehold.category(DemoHousehold.meSpace, 'gifts'),
+      'p_learn': false,
+      'p_apply_to_past': false,
+    });
+    server.data.accounts.firstWhere(
+      (row) => row['name'] == 'PEA',
+    )['balance_cents'] = 600000;
+    await zeni.back();
+    await zeni.findNetwork();
+    await zeni.see(RegExp('was put in Gifts meanwhile'));
+    await check('changes that came back');
   }
 
   /// Locks the app, and checks what hides it.
