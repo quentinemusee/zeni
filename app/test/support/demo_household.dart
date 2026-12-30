@@ -237,6 +237,28 @@ class DemoHousehold {
     }
   }
 
+  /// Alex paid 800 francs into a second joint account, in Geneva: no part of
+  /// the group is in francs.
+  void addSwissContribution() {
+    accounts.add({
+      ...accounts.firstWhere((row) => row['id'] == 'acc-joint'),
+      'id': 'acc-joint-swiss',
+      'connection_id': null,
+      'name': 'Commun Genève',
+      'iban_masked': null,
+      'currency': 'CHF',
+      'balance_cents': 80000,
+    });
+    addTransaction(
+      'received-swiss',
+      'acc-joint-swiss',
+      DateTime(today.year, today.month, 4),
+      'VIR ALEX MARTIN GENEVE',
+      80000,
+      'income',
+    );
+  }
+
   /// The default category [key] of [space].
   static String category(String space, String key) => '$space/$key';
 

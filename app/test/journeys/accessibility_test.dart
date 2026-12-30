@@ -498,7 +498,9 @@ void main() {
   final servers = {
     'page of a file without a server': () => FakeSupabase()
       ..failures['account_imports'] = const FakePostgrestError('XX000', 'down'),
-    'page in two currencies': () => FakeSupabase()..data.addSwissAccount(),
+    'page in two currencies': () => FakeSupabase()
+      ..data.addSwissAccount()
+      ..data.addSwissContribution(),
   };
 
   /// Looks at what two currencies add to the screens.
@@ -510,6 +512,9 @@ void main() {
     await zeni.back();
     await zeni.openTab('Accounts');
     await check('net worth in two currencies');
+    await zeni.openTab('Transactions');
+    await zeni.see(RegExp('^Bars in EUR'));
+    await check('transactions in two currencies');
     await zeni.openTab('Budget');
     await zeni.see(RegExp('^Not counted'));
     await check('budgets in two currencies');
@@ -537,6 +542,21 @@ void main() {
     await check('warning before another main currency');
     await zeni.tap('Change the currency');
     await check('settings with a chosen currency');
+    await zeni.back();
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Add a goal');
+    await zeni.tap('Anticipate a yearly expense');
+    await zeni.tap('Choose a past payment (optional)');
+    await zeni.see(RegExp('^Only payments in CHF'));
+    await check('past payments in one currency');
+    await zeni.back();
+    await zeni.back();
+    await zeni.openTab('Home');
+    await zeni.tap('Maison');
+    await zeni.tap('Shared space');
+    await zeni.tap('Contributions');
+    await zeni.see(RegExp('Not counted'));
+    await check('contribution in another currency');
   }
 
   final visits = {

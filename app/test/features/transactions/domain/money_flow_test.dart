@@ -141,6 +141,44 @@ void main() {
       expect(spent(Currency('USD')), const [Money.eur(1000), Money.eur(0)]);
     });
 
+    test('tells what the months leave out', () {
+      final chf = Currency('CHF');
+      final usd = Currency('USD');
+      final all = [
+        transaction(-1000, bookedAt: DateTime(2026, 11, 5)),
+        transaction(-2000, bookedAt: DateTime(2026, 12, 5), currency: usd),
+        transaction(900, bookedAt: DateTime(2026, 12, 6), currency: chf),
+        // Before the months shown, or only moved.
+        transaction(-7000, bookedAt: DateTime(2026, 10, 5), currency: chf),
+        transaction(
+          -50,
+          bookedAt: DateTime(2026, 12, 5),
+          currency: Currency('GBP'),
+          transfer: true,
+        ),
+      ];
+      List<MoneyFlow> leftOut(Iterable<AccountTransaction> transactions) =>
+          MonthFlow.leftOut(
+            MonthFlow.series(
+              transactions,
+              last: BudgetMonth(2026, 12),
+              startDay: 1,
+              count: 2,
+            ),
+            transactions,
+            startDay: 1,
+          );
+      expect(
+        [for (final flow in leftOut(all)) (flow.incoming, flow.outgoing)],
+        [
+          (Money(900, chf), Money.zero(chf)),
+          (Money.zero(usd), Money(2000, usd)),
+        ],
+      );
+      expect(leftOut(all.take(1)), isEmpty);
+      expect(leftOut(const []), isEmpty);
+    });
+
     test('keeps the latest months, and nothing without transactions', () {
       final series = MonthFlow.series(
         [transaction(-1000, bookedAt: DateTime(2025, 1, 5), transfer: true)],

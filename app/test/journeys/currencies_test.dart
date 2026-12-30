@@ -10,6 +10,8 @@ import '../support/zeni_tester.dart';
 void main() {
   setUpAll(loadPhoneFonts);
 
+  const search = 'Lidl, > 50 €, November…';
+
   FakeSupabase swiss() => FakeSupabase()..data.addSwissAccount();
 
   Row spaceOf(ZeniTester zeni, String id) =>
@@ -89,6 +91,48 @@ void main() {
     await zeni.openTab('Transactions');
     await zeni.see(RegExp(r'^Out CHF165\.00$'));
     await zeni.see(RegExp(r'^In CHF800\.00$'));
+  });
+
+  testWidgets('the bars of the months tell what they leave out', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester, server: swiss());
+    await zeni.openTab('Transactions');
+    await zeni.see(RegExp(r'^Bars in EUR\. Not counted: CHF[\d,.]+\.$'));
+    await zeni.type(search, 'migros');
+    // Only francs: the bars are in francs, and leave nothing out.
+    await zeni.see('Migros Geneve');
+    zeni.dontSee(RegExp('^Bars in'));
+  });
+
+  testWidgets('an amount is looked for in the currency typed', (tester) async {
+    final zeni = await ZeniTester.start(tester, server: swiss());
+    await zeni.openTab('Transactions');
+    await zeni.type(search, '120,00');
+    await zeni.see('120.00');
+    await zeni.see('Migros Geneve');
+    await zeni.type(search, '120 €');
+    await zeni.see('€120.00');
+    zeni.dontSee('Migros Geneve');
+    await zeni.type(search, '120 chf');
+    await zeni.see('CHF120.00');
+    await zeni.see('Migros Geneve');
+  });
+
+  testWidgets('a yearly expense starts from a payment in its currency', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester, server: swiss());
+    await zeni.openTab('Budget');
+    await zeni.tapIcon('Add a goal');
+    await zeni.tap('Anticipate a yearly expense');
+    await zeni.tap('Choose a past payment (optional)');
+    await zeni.see(
+      'Only payments in EUR, the currency of the yearly expenses.',
+    );
+    await zeni.type('Search a payment', 'migros');
+    await zeni.see('No payment found');
+    zeni.dontSee('Migros Geneve');
   });
 
   testWidgets('a personal space changes its main currency at once', (

@@ -9,7 +9,8 @@ typedef _Counted = ({
 });
 
 /// The contributions to the joint accounts, by the rules of
-/// `20261227100000_contributions.sql`. Who sent a transfer is found from what
+/// `20261227100000_contributions.sql` and `20270101100000_currencies.sql`.
+/// Who sent a transfer is found from what
 /// the user said of the one before, from the name in the label or from the
 /// amount; the server also looks at the accounts it left.
 extension _FakeContributions on FakeSupabase {
@@ -107,6 +108,7 @@ extension _FakeContributions on FakeSupabase {
       for (final series in _recurring(space))
         for (final row in data.transactions)
           if (FakeSupabase._cents(series) < 0 &&
+              row['currency'] == _currency(space) &&
               row['account_id'] == series['account_id'] &&
               row['booked_at'] == series['last_booked_on'] &&
               row['amount_cents'] == series['amount_cents'] &&
@@ -132,7 +134,7 @@ extension _FakeContributions on FakeSupabase {
           {
             'kind': kind,
             'item_id': id,
-            'currency': 'EUR',
+            'currency': _currency(space),
             'amount_cents': cents,
           },
     ];
@@ -198,7 +200,7 @@ extension _FakeContributions on FakeSupabase {
     final shares = p['p_mode'] == 'custom'
         ? weights
         : splitNeed(
-            Money.eur(need),
+            Money(need, Currency.fromCode(_currency(space))),
             weights,
           )!.map((userId, share) => MapEntry(userId, share.cents));
     return _askForPlan(space, {
@@ -208,7 +210,7 @@ extension _FakeContributions on FakeSupabase {
         space,
         _current(space),
       ).map(FakeSupabase._cents).fold<int>(0, (sum, cents) => sum + cents),
-      'currency': 'EUR',
+      'currency': _currency(space),
       'due_day': dueDay,
       'shares': <String, Object?>{...shares},
     });
@@ -277,24 +279,43 @@ extension _FakeContributions on FakeSupabase {
     return byDay != 0 ? byDay : '${a['id']}'.compareTo('${b['id']}');
   }
 
-  /// The month each transfer counts in, in the order they came: the first
-  /// whose share its sender has not paid yet, of the month before, its own
-  /// one and the next.
-  List<_Counted> _ledger(Object? space) {
-    final startDay = _startDay(space);
+  /// The transfers whose sender is known, in the order they came: those in
+  /// the currency of the shares, or when not [counted] the others.
+  List<(Row, String?)> _sent(Object? space, {required bool counted}) {
     final senders = {
       for (final row in data.contributions)
         if (row['space_id'] == space && row['source'] != 'rejected')
           row['transaction_id']: row['user_id'] as String?,
     };
+    return [
+      for (final row in [...data.transactions]..sort(_byDay))
+        if (senders.containsKey(row['id']) &&
+            (row['currency'] == _currency(space)) == counted)
+          (row, senders[row['id']]),
+    ];
+  }
+
+  /// The transfers in another currency than the shares: they pay none, and
+  /// are told in their own month.
+  List<({Object? id, String? userId, BudgetMonth month})> _uncounted(
+    Object? space,
+  ) => [
+    for (final (row, userId) in _sent(space, counted: false))
+      (
+        id: row['id'],
+        userId: userId,
+        month: BudgetMonth.containing(_dayOf(row), startDay: _startDay(space)),
+      ),
+  ];
+
+  /// The month each transfer counts in, in the order they came: the first
+  /// whose share its sender has not paid yet, of the month before, its own
+  /// one and the next.
+  List<_Counted> _ledger(Object? space) {
+    final startDay = _startDay(space);
     final paid = <(String?, BudgetMonth), int>{};
     final counted = <_Counted>[];
-    final transfers = [
-      for (final row in data.transactions)
-        if (senders.containsKey(row['id'])) row,
-    ]..sort(_byDay);
-    for (final row in transfers) {
-      final userId = senders[row['id']];
+    for (final (row, userId) in _sent(space, counted: true)) {
       final day = _dayOf(row);
       final own = BudgetMonth.containing(day, startDay: startDay);
       BudgetMonth? chosen;
@@ -347,6 +368,7 @@ extension _FakeContributions on FakeSupabase {
   List<Row> _monthsOf(Object? space) {
     final startDay = _startDay(space);
     final ledger = _ledger(space);
+    final uncounted = _uncounted(space);
     // How far the current accounts are known: read at the bank, or for those
     // kept by hand up to their last transaction.
     final known = [
@@ -379,6 +401,8 @@ extension _FakeContributions on FakeSupabase {
             in (plan?['shares'] as Map? ?? const {}).entries)
           if ((value! as int) > 0) key as String?,
         for (final line in own) line.userId,
+        for (final line in uncounted)
+          if (line.month == month) line.userId,
       }.toList()..sort((a, b) => (a ?? '~').compareTo(b ?? '~'));
       for (final userId in people) {
         final share = plan == null ? 0 : _shareOf(plan, userId);
@@ -401,7 +425,7 @@ extension _FakeContributions on FakeSupabase {
         rows.add({
           'month': DemoHousehold.day(month.key),
           'user_id': userId,
-          'currency': 'EUR',
+          'currency': _currency(space),
           'expected_cents': isAsked ? share : null,
           'received_cents': received,
           'extra_cents': extra,
@@ -520,7 +544,8 @@ extension _FakeContributions on FakeSupabase {
         final due = DateTime.parse('${row['due_on']}');
         final missing =
             (row['expected_cents']! as int) - (row['received_cents']! as int);
-        if (_dayOf(transfer).difference(due).inDays.abs() <= 10 &&
+        if (transfer['currency'] == row['currency'] &&
+            _dayOf(transfer).difference(due).inDays.abs() <= 10 &&
             (missing - FakeSupabase._cents(transfer)).abs() < 100) {
           (guesses[transfer['id']] ??= {}).add('${row['user_id']}');
         }
@@ -540,6 +565,14 @@ extension _FakeContributions on FakeSupabase {
           'user_id': userId,
           'month': DemoHousehold.day(month.key),
           'exceptional': isExtra,
+        },
+      for (final (:id, :userId, :month) in _uncounted(space))
+        {
+          'transaction_id': id,
+          'status': 'uncounted',
+          'user_id': userId,
+          'month': DemoHousehold.day(month.key),
+          'exceptional': false,
         },
       for (final row in data.contributions)
         if (row['space_id'] == space && row['source'] == 'rejected')

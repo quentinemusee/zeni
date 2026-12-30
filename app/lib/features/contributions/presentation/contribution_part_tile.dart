@@ -14,6 +14,7 @@ import 'package:zeni/features/contributions/presentation/contributions_providers
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
+import 'package:zeni/features/transactions/domain/entities/money_flow.dart';
 import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_sheet.dart';
 
@@ -44,16 +45,28 @@ class ContributionPartTile extends ConsumerWidget {
         .where((member) => member.userId == part.userId)
         .firstOrNull;
     final name = member?.displayName ?? l10n.requestFormerMember;
-    final transfers = [
-      for (final transaction
-          in ref.watch(contributionTransactionsProvider).values)
-        if (contributions.transfers[transaction.id] case final transfer?
-            when transfer.origin == TransferOrigin.member &&
-                transfer.userId == part.userId &&
-                transfer.month == part.month)
-          transaction,
+    final known = ref.watch(contributionTransactionsProvider);
+    // What came in another currency pays nothing here, but it came.
+    final uncounted = [
+      for (final id in contributions.transfersOf(part, counted: false))
+        ?known[id],
     ];
-    final status = contributionStatus(context, part);
+    final transfers = [
+      for (final id in contributions.transfersOf(part)) ?known[id],
+      ...uncounted,
+    ]..sort((a, b) => b.bookedAt.compareTo(a.bookedAt));
+    final paid = part.received + part.extra;
+    final status = [
+      contributionStatus(context, part),
+      if (uncounted.isNotEmpty)
+        l10n.contributionUncounted(
+          MoneyFlow.each(
+            uncounted,
+            main: paid.currency,
+            transfers: true,
+          ).map((flow) => context.money(flow.incoming)).join(', '),
+        ),
+    ].where((text) => text.isNotEmpty).join(' · ');
     return ActionTile(
       leading: member == null
           ? MemberAvatar(name: name)
@@ -76,11 +89,15 @@ class ContributionPartTile extends ConsumerWidget {
                 Expanded(child: Text(status)),
               ],
             ),
-      trailing: Text(
-        context.money(part.expected ?? part.received + part.extra),
-        style: Theme.of(context).textTheme.bodyLarge
-            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-      ),
+      // Nothing asked and nothing counted: the text tells what came.
+      trailing: part.expected == null && paid.isZero
+          ? null
+          : Text(
+              context.money(part.expected ?? paid),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
       onTap: transfers.isEmpty
           ? null
           : () => unawaited(_openTransfers(context, ref, transfers)),

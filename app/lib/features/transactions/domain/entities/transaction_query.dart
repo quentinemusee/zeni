@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 
@@ -15,15 +16,25 @@ sealed class QueryPart {
 }
 
 /// An amount, whatever its direction: `> 50`, `entre 10 et 20`, `12,50 €`.
+/// Typed without a currency, it is looked for in all of them.
 final class AmountPart extends QueryPart {
   /// Creates the part; a missing bound is open.
-  const new(super.start, super.end, {this.minCents, this.maxCents});
+  const new(
+    super.start,
+    super.end, {
+    this.minCents,
+    this.maxCents,
+    this.currency,
+  });
 
-  /// The smallest amount.
+  /// The smallest amount, in hundredths whatever the currency.
   final int? minCents;
 
-  /// The largest amount.
+  /// The largest amount, in hundredths.
   final int? maxCents;
+
+  /// The currency typed with it, `null` without one.
+  final Currency? currency;
 }
 
 /// Days: `novembre`, `hier`, `depuis mars 2025`.
@@ -88,12 +99,15 @@ final class TransactionQuery {
   /// Whether [transaction], whose texts are [searchable] (see
   /// [foldText]), is looked for.
   bool matches(AccountTransaction transaction, String searchable) {
-    final cents = transaction.amount.cents.abs();
+    final Money(cents: minor, :currency) = transaction.amount;
+    // As it is typed: a yen has no hundredths.
+    final cents = minor.abs() * (currency.decimalDigits == 0 ? 100 : 1);
     final day = transaction.bookedAt;
     for (final part in parts) {
       final passes = switch (part) {
-        AmountPart(:final minCents, :final maxCents) =>
-          (minCents == null || cents >= minCents) &&
+        AmountPart(:final minCents, :final maxCents, currency: final typed) =>
+          (typed == null || typed == currency) &&
+              (minCents == null || cents >= minCents) &&
               (maxCents == null || cents <= maxCents),
         DatePart(:final from, :final to) =>
           (from == null || !day.isBefore(from)) &&
@@ -123,6 +137,9 @@ class _Token {
   final bool quoted;
 }
 
+/// What was typed for an amount; plain when it may as well be a text.
+typedef _Number = ({int cents, Currency? currency, int next, bool plain});
+
 class _Parser {
   new(this._text, this._today) : _tokens = _tokenize(_text);
 
@@ -131,11 +148,16 @@ class _Parser {
   final List<_Token> _tokens;
 
   static final _pieces = RegExp(r'"([^"]*)"?|[<>]=?|[^\s"<>]+');
-  static final _amount = RegExp(
-    r'^(\d{1,9})(?:[.,](\d{1,2}))?(€|eur|euros?)?$',
-  );
-  static final _group = RegExp(r'^(\d{3})(?:[.,](\d{1,2}))?(€|eur|euros?)?$');
-  static final _currency = RegExp(r'^(€|eur|euros?)$');
+
+  /// The currencies as they are typed, by code.
+  static const _codes = {
+    '€': 'EUR', 'eur': 'EUR', 'euro': 'EUR', 'euros': 'EUR', //
+    r'$': 'USD', 'usd': 'USD', '£': 'GBP', 'gbp': 'GBP', 'chf': 'CHF',
+    'cad': 'CAD', '¥': 'JPY', 'jpy': 'JPY', 'sek': 'SEK', 'pln': 'PLN',
+  };
+  static final String _typed = _codes.keys.map(RegExp.escape).join('|');
+  static final _amount = RegExp('^(\\d{1,9})(?:[.,](\\d{1,2}))?($_typed)?\$');
+  static final _group = RegExp('^(\\d{3})(?:[.,](\\d{1,2}))?($_typed)?\$');
   static final _year = RegExp(r'^20\d\d$');
   static final _dayOfMonth = RegExp(r'^(\d{1,2})(?:er|st|nd|rd|th)?$');
   static final _slashedDate = RegExp(
@@ -244,7 +266,7 @@ class _Parser {
   }
 
   /// The amount written at [index]: `50`, `12,50`, `1 234,56 €`.
-  ({int cents, int next, bool plain})? _numberAt(int index) {
+  _Number? _numberAt(int index) {
     if (index >= _tokens.length || _tokens[index].quoted) return null;
     final match = _amount.firstMatch(_tokens[index].text);
     if (match == null) return null;
@@ -264,7 +286,8 @@ class _Parser {
     }
     if (currency == null &&
         next < _tokens.length &&
-        _currency.hasMatch(_tokens[next].text)) {
+        !_tokens[next].quoted &&
+        _codes.containsKey(_tokens[next].text)) {
       currency = _tokens[next].text;
       next++;
     }
@@ -272,29 +295,40 @@ class _Parser {
       cents:
           int.parse('$whole') * 100 +
           int.parse((decimals ?? '').padRight(2, '0')),
+      currency: currency == null ? null : Currency.fromCode(_codes[currency]!),
       next: next,
       plain: decimals == null && currency == null,
     );
   }
 
   ({QueryPart part, int next})? _amountAt(int index) {
-    ({QueryPart part, int next}) found(int next, {int? min, int? max}) => (
+    ({QueryPart part, int next}) found(
+      int next, {
+      required Currency? currency,
+      int? min,
+      int? max,
+    }) => (
       part: AmountPart(
         _tokens[index].start,
         _tokens[next - 1].end,
         minCents: min,
         maxCents: max,
+        currency: currency,
       ),
       next: next,
     );
 
     if (_afterAny(index, _above) case final after?) {
       final amount = _numberAt(after);
-      return amount == null ? null : found(amount.next, min: amount.cents);
+      return amount == null
+          ? null
+          : found(amount.next, currency: amount.currency, min: amount.cents);
     }
     if (_afterAny(index, _below) case final after?) {
       final amount = _numberAt(after);
-      return amount == null ? null : found(amount.next, max: amount.cents);
+      return amount == null
+          ? null
+          : found(amount.next, currency: amount.currency, max: amount.cents);
     }
     if (_isAt(index, ['entre']) || _isAt(index, ['between'])) {
       final low = _numberAt(index + 1);
@@ -304,14 +338,23 @@ class _Parser {
       }
       final high = _numberAt(low.next + 1);
       if (high == null) return null;
-      return low.cents <= high.cents
-          ? found(high.next, min: low.cents, max: high.cents)
-          : found(high.next, min: high.cents, max: low.cents);
+      final currency = high.currency ?? low.currency;
+      // From euros to francs: no amount is between them.
+      if (low.currency != null && low.currency != currency) return null;
+      final (min, max) = low.cents <= high.cents
+          ? (low.cents, high.cents)
+          : (high.cents, low.cents);
+      return found(high.next, currency: currency, min: min, max: max);
     }
     final exact = _numberAt(index);
     return exact == null || exact.plain
         ? null
-        : found(exact.next, min: exact.cents, max: exact.cents);
+        : found(
+            exact.next,
+            currency: exact.currency,
+            min: exact.cents,
+            max: exact.cents,
+          );
   }
 
   ({QueryPart part, int next})? _directionAt(int index) {

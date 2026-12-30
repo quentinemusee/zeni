@@ -475,6 +475,19 @@ void main() {
     await zeni.see('Alex Martin, on top');
   });
 
+  testWidgets('a transfer in another currency pays no part, and is told', (
+    tester,
+  ) async {
+    final server = FakeSupabase()..data.addSwissContribution();
+    forget(server, transferOf(server, 'ALEX MARTIN'));
+    final zeni = await openContributions(tester, server: server);
+    // Only what Camille paid: the part of Alex is still to come.
+    await zeni.see('€500.00 of €1,000.00');
+    await zeni.see(RegExp(r'· Not counted: CHF800\.00 in another currency$'));
+    await zeni.tap('Alex Martin');
+    await zeni.see('Alex Martin, not counted: in another currency');
+  });
+
   group('an account kept by hand', () {
     FakeSupabase byHand() {
       final server = FakeSupabase();

@@ -24,6 +24,7 @@ class DriftContributionsRepository implements ContributionsRepository {
     'known': TransferOrigin.member,
     'rejected': TransferOrigin.elsewhere,
     'unknown': TransferOrigin.unknown,
+    'uncounted': TransferOrigin.uncounted,
   };
 
   @override

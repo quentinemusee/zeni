@@ -193,6 +193,18 @@ void main() {
     await zeni.screenshot('currencies_months');
   });
 
+  screens(
+    'contribution in another currency',
+    server: FakeSupabase()..data.addSwissContribution(),
+    (zeni) async {
+      await zeni.tap('Maison');
+      await zeni.tap('Espace partagé');
+      await zeni.tap('Contributions');
+      await zeni.see(RegExp('Non compté'));
+      await zeni.screenshot('currencies_contributions');
+    },
+  );
+
   screens('main currency', (zeni) async {
     await zeni.tapIcon('Profil et paramètres');
     await zeni.tap('Devise principale');

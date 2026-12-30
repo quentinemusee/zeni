@@ -51,6 +51,9 @@ class ContributionRow extends ConsumerWidget {
         null || TransferOrigin.elsewhere => l10n.contributionNot,
         TransferOrigin.unknown => l10n.contributionWho,
         TransferOrigin.member => _sender(context, ref, known!),
+        TransferOrigin.uncounted => l10n.contributionRowUncounted(
+          contributorName(ref, l10n, account.spaceId, known!.userId),
+        ),
       }),
       trailing: const Icon(Icons.edit_outlined),
       enabled: !ref.watch(contributionsControllerProvider).isLoading,

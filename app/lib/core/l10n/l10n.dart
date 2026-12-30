@@ -33,6 +33,12 @@ extension L10nFormatting on AppLocalizations {
     money.currency.decimalDigits,
   ).format(money.majorUnits);
 
+  /// Formats an amount of [cents] without a currency.
+  String formatHundredths(int cents) => NumberFormat.decimalPatternDigits(
+    locale: localeName,
+    decimalDigits: 2,
+  ).format(cents / 100);
+
   /// Formats [money] without cents.
   String formatRoundMoney(Money money) => _currencyFormat(
     localeName,

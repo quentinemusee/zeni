@@ -915,10 +915,17 @@ class FakeSupabase {
     }
   }
 
-  void _setCurrency(Object? space, Object? currency, {required bool chosen}) =>
-      _space(space)
-        ..['main_currency'] = chosen ? currency : _majority(space)
-        ..['main_currency_chosen'] = chosen;
+  /// What [space] plans follows, amounts untouched.
+  void _setCurrency(Object? space, Object? currency, {required bool chosen}) {
+    _space(space)
+      ..['main_currency'] = currency ?? _majority(space)
+      ..['main_currency_chosen'] = chosen;
+    for (final plan in data.contributionPlans) {
+      if (plan['space_id'] == space && plan['currency'] != null) {
+        plan['currency'] = _currency(space);
+      }
+    }
+  }
 
   /// What came in, went out and was saved in [space] in [month], in
   /// [currency].

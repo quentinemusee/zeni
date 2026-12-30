@@ -98,6 +98,29 @@ final class MonthFlow {
   /// What came in and went out.
   final MoneyFlow flow;
 
+  /// What the [transactions] of [months] moved in the other currencies than
+  /// theirs, by code: a [series] leaves it out.
+  static List<MoneyFlow> leftOut(
+    List<MonthFlow> months,
+    Iterable<AccountTransaction> transactions, {
+    required int startDay,
+  }) {
+    if (months.isEmpty) return const [];
+    final currency = months.first.flow.net.currency;
+    final shown = {for (final month in months) month.month};
+    final others = transactions.where(
+      (transaction) =>
+          transaction.amount.currency != currency &&
+          shown.contains(
+            BudgetMonth.containing(transaction.bookedAt, startDay: startDay),
+          ),
+    );
+    return [
+      for (final flow in MoneyFlow.each(others, main: currency))
+        if (!flow.isZero) flow,
+    ];
+  }
+
   /// The flows of the [count] budget months up to [last], oldest first;
   /// the months before the first transaction are left out. All of them are
   /// in one currency, as they are compared: [main], or that of the first

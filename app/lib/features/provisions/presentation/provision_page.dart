@@ -115,7 +115,11 @@ class _ProvisionFormState extends ConsumerState<_ProvisionForm> {
   }
 
   Future<void> _pickSource(String spaceId) async {
-    final picked = await pickPastPayment(context, spaceId);
+    final picked = await pickPastPayment(
+      context,
+      spaceId,
+      currency: widget.currency,
+    );
     if (picked == null || !mounted) return;
     final category = ref.read(categoriesByIdProvider)[picked.categoryId];
     setState(() {
