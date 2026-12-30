@@ -2,8 +2,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 
 /// Sends the changes kept on the phone through the functions of
-/// `20261230100000_offline_changes.sql`: each takes the id of a change once,
-/// and answers a word.
+/// `20261230100000_offline_changes.sql` and
+/// `20270102100000_offline_shared_expenses.sql`: each takes the
+/// id of a change once, and answers a word.
 class LateChangesRemoteDataSource {
   /// Creates the data source.
   new(this._client);
@@ -66,6 +67,38 @@ class LateChangesRemoteDataSource {
       'p_seen_at': madeAt.toUtc().toIso8601String(),
     },
   );
+
+  /// See `public.share_expense_once`.
+  Future<String> share(String id, String madeBy, ShareChange change) =>
+      _client.rpc<String>(
+        'share_expense_once',
+        params: {
+          'p_operation_id': id,
+          'p_made_by': madeBy,
+          'p_transaction_id': change.transactionId,
+          'p_sharing': {
+            ...change.wanted.toJson(),
+            if (change.wanted.isShared) 'currency': change.currency.code,
+          },
+          'p_seen': change.seen?.toJson(),
+        },
+      );
+
+  /// See `public.record_settlement_once`.
+  Future<String> settle(String id, String madeBy, SettleChange change) =>
+      _client.rpc<String>(
+        'record_settlement_once',
+        params: {
+          'p_operation_id': id,
+          'p_made_by': madeBy,
+          'p_space_id': change.spaceId,
+          'p_from': change.fromUser,
+          'p_to': change.toUser,
+          'p_amount_cents': change.amount.cents,
+          'p_currency': change.amount.currency.code,
+          'p_seen': change.seen,
+        },
+      );
 
   /// See `public.mark_notifications_read`: safe late, and twice.
   Future<void> read(ReadChange change) => _client.rpc<void>(

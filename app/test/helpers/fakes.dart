@@ -233,6 +233,9 @@ List<Override> sharingOverrides([
   sharedExpensesRepositoryProvider.overrideWithValue(
     sharedExpenses ?? emptySharedExpensesRepository(),
   ),
+  savedSharedExpensesRepositoryProvider.overrideWithValue(
+    sharedExpenses ?? emptySharedExpensesRepository(),
+  ),
   contributionsRepositoryProvider.overrideWithValue(
     emptyContributionsRepository(),
   ),

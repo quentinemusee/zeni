@@ -13,9 +13,7 @@ import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/contributions/presentation/contribution_row.dart';
-import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
-import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
 import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/shared_expenses/domain/usecases/expense_shares.dart';
@@ -175,7 +173,7 @@ class TransactionSheet extends ConsumerWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          _NotSaved(transactionId: transaction.id),
+          NotSavedMark(target: transaction.id),
           const SizedBox(height: 16),
           if (transaction.isTransfer)
             Padding(
@@ -370,47 +368,4 @@ class _RowIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SizedBox.square(dimension: 40, child: Icon(icon));
-}
-
-/// Tells that the transaction shows a change the phone keeps, with the way
-/// to take it back as long as it never left.
-class _NotSaved extends ConsumerWidget {
-  const new({required this.transactionId});
-
-  final String transactionId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(waitingTargetsProvider).contains(transactionId)) {
-      return const SizedBox.shrink();
-    }
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    // Its own change: one that only follows another is taken back there.
-    final change = ref
-        .watch(waitingListProvider)
-        .where((change) => change.target == transactionId && !change.left)
-        .lastOrNull;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(waitingIcon, size: 16, color: color),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            l10n.waitingMark,
-            style: theme.textTheme.bodyMedium?.copyWith(color: color),
-          ),
-        ),
-        if (change != null)
-          TextButton(
-            onPressed: () => unawaited(
-              ref.read(lateChangesProvider.notifier).undo(change.id),
-            ),
-            child: Text(l10n.undo),
-          ),
-      ],
-    );
-  }
 }

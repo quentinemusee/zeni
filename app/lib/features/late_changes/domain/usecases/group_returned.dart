@@ -10,7 +10,8 @@ final class ReturnedCard {
   /// Why they came back.
   final ChangeWord word;
 
-  /// The changes it is about: several only for transactions that are gone.
+  /// The changes it is about: several only for sorted transactions that
+  /// are gone.
   final List<WaitingChange> changes;
 
   /// The change it is about, when there is only one; the first one else.
@@ -18,8 +19,8 @@ final class ReturnedCard {
 }
 
 /// The cards for the changes of [queue] that came back, in the order they
-/// were made. Transactions that are gone share one card: there is nothing
-/// to choose, only to sort again.
+/// were made. Sorted transactions that are gone share one card: there is
+/// nothing to choose, only to sort again.
 List<ReturnedCard> groupReturned(List<WaitingChange> queue) {
   final returned = [
     for (final change in queue)
@@ -27,13 +28,16 @@ List<ReturnedCard> groupReturned(List<WaitingChange> queue) {
   ];
   final gone = [
     for (final change in returned)
-      if (change.word == .goneTransaction) change,
+      if (_isGone(change)) change,
   ];
   return [
     for (final change in returned)
-      if (change.word != .goneTransaction)
+      if (!_isGone(change))
         ReturnedCard(change.word ?? .failed, [change])
       else if (change == gone.first)
         ReturnedCard(.goneTransaction, gone),
   ];
 }
+
+bool _isGone(WaitingChange change) =>
+    change.word == .goneTransaction && change.change is PartsChange;
