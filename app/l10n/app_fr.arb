@@ -859,6 +859,7 @@
   "monthsEmptyTitle": "Pas encore assez de mois",
   "monthsEmpty": "Il faut trois mois entiers pour dire ce qu'un mois coûte.",
   "monthsEmptySince": "Il faut trois mois entiers pour dire ce qu'un mois coûte, et vos comptes sont connus depuis {month}.",
+  "monthsWaitFor": "{account} est connu depuis {month} : les mois se compareront dès que trois seront entiers.",
   "waitingKept": "Gardé sur ce téléphone. Ce sera enregistré au retour de la connexion.",
   "waitingMark": "Pas encore enregistré",
   "waitingCount": "{count, plural, =1{1 changement gardé sur ce téléphone} other{{count} changements gardés sur ce téléphone}}",
