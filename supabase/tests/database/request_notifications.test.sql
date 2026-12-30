@@ -131,13 +131,19 @@ select results_eq(
 );
 select is(pg_temp.pushes(), 1::bigint, 'the change is pushed at once');
 
-select pg_temp.as_user('bob', format('select public.revert_request(%L)', id))
+select pg_temp.as_user('dan', format('select public.revert_request(%L)', id))
 from public.space_requests;
-select is_empty(
-  $$select * from pg_temp.inbox()$$,
-  'a reverted change is no longer told'
+select results_eq(
+  $$select i.who, i.kind, n.payload ->> 'author_name'
+    from pg_temp.inbox() i
+    join auth.users u on u.email = i.who || '@example.com'
+    join public.notifications n on n.user_id = u.id$$,
+  $$values ('alice', 'change_applied', 'Dan'),
+    ('bob', 'change_applied', 'Dan')$$,
+  'a reverted change is no longer told to who undid it, and is to the others'
 );
-select is(pg_temp.pushes(), 0::bigint, 'and nothing is pushed');
+select is(pg_temp.pushes(), 1::bigint, 'and it is pushed at once');
+delete from public.notifications;
 
 select pg_temp.ask('alice', 110);
 select pg_temp.answer('bob', true);
@@ -149,12 +155,14 @@ select results_eq(
   'a new request leaves the changes already told alone'
 );
 select pg_temp.as_user('dan', 'select public.mark_notifications_read(now())');
-select pg_temp.as_user('bob', format('select public.revert_request(%L)', id))
+select pg_temp.as_user('dan', format('select public.revert_request(%L)', id))
 from public.space_requests where payload ->> 'amount_cents' = '110';
 select pg_temp.answer('bob', false);
 select results_eq(
   $$select * from pg_temp.inbox()$$,
-  $$values ('dan', 'change_applied', false, '110')$$,
+  $$values ('alice', 'change_applied', true, '110'),
+    ('bob', 'change_applied', true, '110'),
+    ('dan', 'change_applied', false, '110')$$,
   'what was read stays in the inbox'
 );
 delete from public.notifications;
