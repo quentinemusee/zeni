@@ -1,397 +1,397 @@
-# Cahier des charges – App de budget partagé
+# Specification – Shared budget app
 
 Dec 10, 2026 · @Quentin
 
-## Vision et périmètre
+## Vision and scope
 
-Zeni est une application Android de suivi de budget, utilisable seul ou à plusieurs, qui synchronise automatiquement les comptes bancaires et aide à tenir des objectifs mensuels communs et personnels.
+Zeni is an Android budget tracking app, usable alone or with others, that syncs bank accounts automatically and helps keep shared and personal monthly goals.
 
-**Utilisateurs de la V1 :** deux personnes, sur Google Pixel 10a et Pixel 11 Pro. Banques : Boursorama (compte commun et comptes perso), Crédit Agricole, BNP Paribas.
+**Users of V1:** two people, on a Google Pixel 10a and a Pixel 11 Pro. Banks: Boursorama (joint account and personal accounts), Crédit Agricole, BNP Paribas.
 
-**Ambition :** pouvoir devenir un produit. Le code est donc écrit dès la V1 pour plusieurs utilisateurs, plusieurs espaces partagés, plusieurs langues et plusieurs fournisseurs bancaires, sans les exploiter tous.
+**Ambition:** to be able to become a product. So from V1 the code is written for several users, several shared spaces, several languages and several bank providers, without using them all.
 
-### Principes
+### Principles
 
-- **Solo d'abord.** L'app est complète pour une personne seule ; le partage est une fonctionnalité qu'on active.
-- **Confidentialité par défaut.** Un compte perso est caché tant que son propriétaire ne décide pas de le montrer. La base de données applique ces règles, pas seulement l'interface.
-- **Accord unanime pour tout ce qui est partagé.** Une vue combinée ou une répartition des contributions n'est active que si tous les membres concernés l'acceptent ; chacun peut retirer son accord, ou donner une autorisation globale pour ne plus avoir à confirmer.
-- **L'épargne n'est jamais du budget.** Livrets, assurance-vie, PEA… comptent dans le patrimoine, jamais dans l'argent disponible du mois.
-- **Simple à l'écran, souple en dessous.** Les objectifs se combinent librement, mais chaque écran n'en montre que ce qui sert.
-- **Design épuré** : Material 3, une couleur d'accent, beaucoup d'espace, des chiffres lisibles d'un coup d'œil.
+- **Solo first.** The app is complete for one person alone; sharing is a feature you turn on.
+- **Private by default.** A personal account is hidden until its owner decides to show it. The database applies these rules, not only the interface.
+- **Unanimous agreement for everything shared.** A combined view or a split of the contributions is only active if all the members concerned accept it; each one can withdraw their agreement, or give a global authorization so as not to have to confirm any more.
+- **Savings are never budget.** Savings accounts, life insurance, PEA… count in the net worth, never in the money available for the month.
+- **Simple on screen, flexible underneath.** Goals combine freely, but each screen only shows what is useful.
+- **Clean design**: Material 3, one accent color, a lot of space, figures readable at a glance.
 
-## Utilisateurs, espaces et visibilité
+## Users, spaces and visibility
 
-Chaque utilisateur a un espace personnel ; un espace partagé réunit N membres autour de comptes communs et de budgets communs.
+Each user has a personal space; a shared space brings N members together around joint accounts and shared budgets.
 
-### Comptes utilisateur
+### User accounts
 
-- Connexion avec Google uniquement en V1 (Supabase Auth, fournisseur Google, via Credential Manager d'Android). D'autres méthodes viendront plus tard.
-- Profil : nom affiché, avatar, langue, revenus mensuels déclarés (facultatifs, utilisés pour la répartition des contributions).
+- Sign-in with Google only in V1 (Supabase Auth, Google provider, through Android's Credential Manager). Other methods will come later.
+- Profile: display name, avatar, language, declared monthly income (optional, used for the split of the contributions).
 
-### Espaces partagés
+### Shared spaces
 
-- Un utilisateur crée un espace partagé et invite d'autres membres par lien ou QR code.
-- Un compte bancaire appartient soit à une personne (compte perso), soit à un espace partagé (compte commun). Le compte commun est visible en détail par tous les membres de l'espace.
-- Les budgets et objectifs existent dans l'espace personnel ou dans un espace partagé.
-- Un membre peut quitter l'espace ; ses comptes perso cessent alors immédiatement d'être visibles par les autres.
+- A user creates a shared space and invites other members with a link or a QR code.
+- A bank account belongs either to one person (personal account) or to a shared space (joint account). The joint account is visible in detail to all the members of the space.
+- Budgets and goals exist in the personal space or in a shared space.
+- A member can leave the space; their personal accounts then immediately stop being visible to the others.
 
-### Visibilité des comptes perso
+### Visibility of personal accounts
 
-Chaque propriétaire choisit, compte par compte et espace par espace, ce que les autres membres voient. Valeur par défaut : caché.
+Each owner chooses, account by account and space by space, what the other members see. Default value: hidden.
 
-| Niveau | Ce que voient les autres membres |
+| Level | What the other members see |
 | --- | --- |
-| Caché (défaut) | Rien : le compte n'existe pas pour eux |
-| Solde seul | Nom du compte, banque, solde, avancement des objectifs perso liés |
-| Détail complet | Tout, y compris les transactions |
+| Hidden (default) | Nothing: the account does not exist for them |
+| Balance only | Name of the account, bank, balance, progress of the linked personal goals |
+| Full detail | Everything, including the transactions |
 
-**Les totaux s'affichent toujours sous le simple libellé « Total »**, sans badge ni mention de compte masqué. Chacun voit donc le total de ce qui lui est visible, et personne ne peut déduire qu'un autre membre cache un compte.
+**Totals are always shown under the plain label "Total"**, with no badge and no mention of a hidden account. So each one sees the total of what is visible to them, and nobody can deduce that another member hides an account.
 
-### Vue combinée (commun + perso)
+### Combined view (shared + personal)
 
-- Par défaut, les budgets communs et perso s'affichent séparément.
-- La vue combinée s'active dans un espace partagé seulement quand **tous** les membres l'ont acceptée. Chacun peut retirer son accord à tout moment ; la vue redevient séparée pour tout le monde, immédiatement.
-- Même en vue combinée, un compte perso caché reste caché : la vue combinée n'additionne que ce que chacun a rendu visible.
+- By default, shared and personal budgets are shown separately.
+- The combined view turns on in a shared space only when **all** the members have accepted it. Each one can withdraw their agreement at any time; the view becomes separate again for everybody, immediately.
+- Even in the combined view, a hidden personal account stays hidden: the combined view only adds up what each one has made visible.
 
-### Transactions perso marquées « commune »
+### Personal transactions marked "shared"
 
-Une dépense perso marquée comme commune (voir la section Dépenses communes) devient visible par les membres de l'espace, elle seule, même si son compte est caché. L'interface le dit au moment du marquage : « Cette dépense sera visible par les membres de \<espace> ».
+A personal expense marked as shared (see the section Shared expenses) becomes visible to the members of the space, that one alone, even if its account is hidden. The interface says so when it is marked: "This expense will be visible to the members of \<space>".
 
-### Accords entre membres et autorisation globale
+### Agreements between members and global authorization
 
-Tout réglage partagé qui demande l'accord de tous (vue combinée, répartition des contributions, mode des dépenses communes, budgets et provisions communs, règles de catégorisation de l'espace) passe par une demande que chaque membre accepte ou refuse.
+Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
 
-- Chaque membre peut **donner son autorisation pour tout** dans un espace partagé : les changements proposés par les autres membres s'appliquent alors immédiatement, sans attendre sa confirmation.
-- Si tous les membres sauf l'auteur du changement ont donné cette autorisation, le changement s'applique dès qu'il est fait.
-- Le membre est quand même prévenu par une notification (« Léa a modifié un budget ») ; il retrouve le détail (400 € → 450 €) dans l'historique de l'espace et peut y annuler le changement.
-- L'autorisation est désactivée par défaut et se retire à tout moment.
-- Elle ne couvre jamais ce qui appartient à une seule personne : la visibilité de ses comptes perso, son revenu déclaré, ses catégories personnelles. Seul leur propriétaire les change.
+- Each member can **give their authorization for everything** in a shared space: the changes proposed by the other members then apply immediately, without waiting for their confirmation.
+- If all the members except the author of the change have given this authorization, the change applies as soon as it is made.
+- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there.
+- The authorization is off by default and can be withdrawn at any time.
+- It never covers what belongs to one person alone: the visibility of their personal accounts, their declared income, their personal categories. Only their owner changes them.
 
-## Comptes et synchronisation bancaire
+## Accounts and bank synchronization
 
-La V1 synchronise les comptes via l'API Enable Banking, en mode restreint gratuit, derrière une interface interne qui permet de changer de fournisseur sans toucher au reste du code.
+V1 syncs the accounts through the Enable Banking API, in the free restricted mode, behind an internal interface that allows changing provider without touching the rest of the code.
 
-### Enable Banking en mode restreint
+### Enable Banking in restricted mode
 
-- Gratuit, mais limité aux comptes liés à l'application dans le portail Enable Banking ([doc Enable Banking](https://enablebanking.com/docs/api/linked-accounts/)). Les deux utilisateurs lient leurs comptes via l'application enregistrée par le développeur.
-- Pour un produit ouvert au public, il faudra un contrat : la tarification de production se fait sur devis.
-- Les appels se font **uniquement côté serveur** (Supabase Edge Functions) : l'API exige une signature JWT avec une clé privée qui ne doit jamais être dans l'app.
+- Free, but limited to the accounts linked to the application in the Enable Banking portal ([Enable Banking doc](https://enablebanking.com/docs/api/linked-accounts/)). The two users link their accounts through the application registered by the developer.
+- For a product open to the public, a contract will be needed: production pricing is on quote.
+- The calls are made **on the server side only** (Supabase Edge Functions): the API requires a JWT signature with a private key that must never be in the app.
 
-### Interface `BankDataProvider`
+### `BankDataProvider` interface
 
-Une interface côté serveur, implémentée par `EnableBankingProvider` en V1 :
+An interface on the server side, implemented by `EnableBankingProvider` in V1:
 
 - `listInstitutions(country)`
-- `startAuthorization(institution, redirectUrl)` → URL de consentement
-- `completeAuthorization(code)` → session et comptes
-- `fetchBalances(account)` et `fetchTransactions(account, since)`
+- `startAuthorization(institution, redirectUrl)` → consent URL
+- `completeAuthorization(code)` → session and accounts
+- `fetchBalances(account)` and `fetchTransactions(account, since)`
 - `consentExpiry(session)`
 
-Les données reçues sont converties en modèle interne (montant en centimes, devise, date d'opération, date de valeur, libellé brut, identifiant bancaire) avant d'être stockées. Aucun type du fournisseur ne sort de l'adaptateur.
+The data received is converted into the internal model (amount in cents, currency, booking date, value date, raw label, bank identifier) before being stored. No type of the provider leaves the adapter.
 
-### Connecter soi-même les banques (option produit)
+### Connecting the banks ourselves (product option)
 
-Techniquement faisable, mais réglementé : interroger les API DSP2 des banques pour le compte de tiers suppose d'être enregistré auprès de l'ACPR comme prestataire de services d'information sur les comptes (PSIC), avec une assurance responsabilité civile professionnelle et des certificats eIDAS (QWAC) ([ACPR, enregistrement PSIC](https://acpr.banque-france.fr/sites/default/files/media/2024/11/20/20241120_instruction_2019-i-22.pdf)). Il faut aussi intégrer chaque banque une par une (norme STET en France). C'est une décision à prendre le jour où le produit existe ; l'interface `BankDataProvider` rend ce changement possible sans réécrire l'app.
+Technically feasible, but regulated: querying the PSD2 APIs of the banks on behalf of third parties means being registered with the ACPR as an account information service provider (AISP, PSIC in French), with professional liability insurance and eIDAS certificates (QWAC) ([ACPR, PSIC registration](https://acpr.banque-france.fr/sites/default/files/media/2024/11/20/20241120_instruction_2019-i-22.pdf)). Each bank must also be integrated one by one (STET standard in France). It is a decision to make the day the product exists; the `BankDataProvider` interface makes this change possible without rewriting the app.
 
-### Types de comptes
+### Account types
 
-| Type | Exemples | Compte dans le budget | Compte dans le patrimoine |
+| Type | Examples | Counts in the budget | Counts in the net worth |
 | --- | --- | --- | --- |
-| Courant | Compte commun, comptes perso | Oui | Oui |
-| Épargne | Livret A, LDDS, LEP, livrets | Non | Oui |
-| Placement | Assurance-vie, PEA, compte-titres, PER | Non | Oui |
+| Current | Joint account, personal accounts | Yes | Yes |
+| Savings | Livret A, LDDS, LEP, savings accounts | No | Yes |
+| Investment | Life insurance, PEA, securities account, PER | No | Yes |
 
-La DSP2 couvre les comptes de paiement : les livrets et surtout les placements ne seront probablement pas tous récupérables par l'API. L'app permet donc de créer un **compte manuel** (solde saisi à la main, avec la date de mise à jour affichée) pour tout ce que la synchronisation ne couvre pas. À vérifier banque par banque pendant le jalon 2.
+PSD2 covers payment accounts: savings accounts and above all investments will probably not all be retrievable through the API. So the app allows creating a **manual account** (balance entered by hand, with the date of the update shown) for everything the synchronization does not cover. To be checked bank by bank during milestone 2.
 
-Un virement d'un compte courant vers un compte d'épargne n'est pas une dépense : il est classé « Épargne » et alimente l'objectif d'épargne du mois.
+A transfer from a current account to a savings account is not an expense: it is filed under "Savings" and feeds the savings goal of the month.
 
-### Synchronisation
+### Synchronization
 
-- Une synchronisation automatique par jour (tâche planifiée `pg_cron` qui appelle une Edge Function), plus une synchronisation à la demande en tirant l'écran vers le bas. La DSP2 limite les accès sans l'utilisateur à quatre par jour et par compte.
-- Dédoublonnage par identifiant bancaire, sinon par empreinte (compte, date, montant, libellé).
-- Les transactions « en attente » sont affichées comme telles puis remplacées par la version comptabilisée.
-- Historique récupéré au premier lien : le maximum que la banque accepte.
+- One automatic synchronization a day (a `pg_cron` scheduled task that calls an Edge Function), plus a synchronization on demand by pulling the screen down. PSD2 limits accesses without the user to four a day per account.
+- Deduplication by bank identifier, otherwise by fingerprint (account, date, amount, label).
+- "Pending" transactions are shown as such, then replaced by the booked version.
+- History fetched at the first link: the most the bank accepts.
 
-### Importer le fichier d'une banque
+### Importing a bank's file
 
-Le site d'une banque remonte plus loin que la synchronisation, et marche encore quand elle s'arrête. Dans les options d'un compte, « Importer un fichier » ajoute les opérations d'un fichier CSV, que le compte soit lié à une banque ou tenu à la main.
+A bank's website goes back further than the synchronization, and still works when it stops. In the options of an account, "Import a file" adds the transactions of a CSV file, whether the account is linked to a bank or kept by hand.
 
-- **Depuis le navigateur** : le fichier que le site de la banque vient de donner s'ouvre avec Zeni, ou se partage avec lui. Zeni demande « Dans quel compte ? » et propose d'abord celui qui a déjà le plus d'opérations du fichier. Un compte que Zeni ne connaît pas encore se crée au passage.
-- **Aucun réglage** : Zeni trouve seul les colonnes, le format des dates et des montants. S'il lui manque une réponse, il ne pose que celle-là (« Quelle colonne contient les montants ? »). « Comment Zeni lit ce fichier » permet de le corriger.
-- **Rien en double** : ce que le compte connaît déjà est reconnu, même daté à quelques jours près ou écrit autrement. La page montre le nouveau, le déjà connu et les lignes ignorées, avec leur raison ; un appui sur une ligne change son sort.
-- **Le solde** : celui du fichier s'il est plus récent, sinon celui du compte avec les nouvelles opérations, ou un montant saisi. Il se voit avant d'ajouter.
-- **Sans risque** : « Annuler » reprend tout ; ensuite, les options du compte permettent de retirer le dernier fichier importé.
-- **La banque a le dernier mot** : quand elle donne à son tour une opération importée, elle la remplace, en gardant sa catégorie.
+- **From the browser**: the file that the bank's website has just given opens with Zeni, or is shared with it. Zeni asks "Which account is it for?" and first offers the one that already has the most transactions of the file. An account Zeni does not know yet is created along the way.
+- **No setting**: Zeni finds the columns, the format of the dates and of the amounts on its own. If it is missing an answer, it only asks that one ("Which column holds the amounts?"). "How Zeni reads this file" allows correcting it.
+- **Nothing twice**: what the account already knows is recognized, even dated a few days apart or written differently. The page shows what is new, what is already known and the ignored lines, with their reason; a tap on a line changes its fate.
+- **The balance**: that of the file if it is more recent, otherwise that of the account with the new transactions, or an amount entered. It is shown before adding.
+- **No risk**: "Undo" takes everything back; afterwards, the options of the account allow removing the last imported file.
+- **The bank has the last word**: when it in turn gives an imported transaction, it replaces it, keeping its category.
 
-Le fichier reste sur le téléphone : seules ses opérations partent vers le serveur.
+The file stays on the phone: only its transactions go to the server.
 
-### Expiration du consentement
+### Consent expiry
 
-Chaque lien bancaire expire (environ 180 jours, selon la banque). L'app affiche la date d'expiration sur chaque compte et envoie un rappel chaque jour pendant les 7 jours qui la précèdent, avec un bouton « Reconnecter » qui relance le parcours de consentement.
+Each bank link expires (about 180 days, depending on the bank). The app shows the expiry date on each account and sends a reminder every day during the 7 days before it, with a "Reconnect" button that restarts the consent flow.
 
-## Budgets, objectifs et provisions
+## Budgets, goals and provisions
 
-Trois sortes d'objectifs se combinent librement dans chaque espace, et les dépenses annuelles sont lissées en provisions mensuelles.
+Three kinds of goals combine freely in each space, and yearly expenses are smoothed into monthly provisions.
 
-### Le mois budgétaire
+### The budget month
 
-Par défaut du 1er au dernier jour du mois. Chaque espace peut choisir un autre jour de début (par exemple le 25, jour de paie).
+By default from the 1st to the last day of the month. Each space can choose another start day (for example the 25th, payday).
 
-### Les trois sortes d'objectifs
+### The three kinds of goals
 
-| Sorte | Règle | Exemple | Affichage |
+| Kind | Rule | Example | Display |
 | --- | --- | --- | --- |
-| Budget de catégorie | Plafond de dépenses par mois, sur une catégorie ou sous-catégorie | Courses : 400 € | Barre qui se remplit, verte puis orange puis rouge |
-| Objectif d'épargne | Montant minimal à mettre de côté dans le mois | 800 € par mois | Barre qui se remplit vers la cible |
-| Projet à date | Montant cible à une date ; l'app calcule l'effort mensuel restant | Voyage : 3 000 € en août | Montant mis de côté, mensualité conseillée, date |
+| Category budget | Spending ceiling per month, on a category or subcategory | Groceries: €400 | Bar that fills up, green then orange then red |
+| Savings goal | Minimum amount to put aside in the month | €800 a month | Bar that fills up towards the target |
+| Dated project | Target amount at a date; the app computes the remaining monthly effort | Trip: €3,000 in August | Amount put aside, advised monthly amount, date |
 
-- Un même espace peut avoir des budgets, un objectif d'épargne et plusieurs projets en même temps.
-- Un projet peut être rattaché à un compte d'épargne : son avancement suit alors le solde du compte.
-- Les budgets se reconduisent d'un mois sur l'autre ; un budget modifié ne change que le mois en cours et les suivants.
-- Option par budget : report du reste non dépensé (ou du dépassement) sur le mois suivant. Désactivée par défaut.
-- Les catégories sans budget comptent dans le total du mois sans plafond.
+- One space can have budgets, a savings goal and several projects at the same time.
+- A project can be attached to a savings account: its progress then follows the balance of the account.
+- Budgets carry over from one month to the next; a changed budget only changes the current month and the following ones.
+- Option per budget: carry-over of the unspent remainder (or of the overrun) to the next month. Off by default.
+- Categories without a budget count in the total of the month with no ceiling.
 
-L'écran de création commence par une question — « Que voulez-vous faire ? Limiter une dépense / Épargner chaque mois / Préparer un projet » — au lieu d'exposer les trois modèles en même temps.
+The creation screen starts with a question — "What do you want to do? Limit a spending / Save every month / Prepare a project" — instead of exposing the three models at the same time.
 
-### Provisions pour dépenses annuelles
+### Provisions for yearly expenses
 
-Une provision transforme une dépense ponctuelle (assurance, taxe foncière, cadeaux de Noël) en charge mensuelle, sans la compter deux fois.
+A provision turns a one-off expense (insurance, property tax, Christmas presents) into a monthly charge, without counting it twice.
 
-- **Définition :** nom, montant, catégorie, échéance(s) (une ou plusieurs dates par an), espace (perso ou commun), règle de rapprochement (libellé contenant…, montant approximatif).
-- **Chaque mois :** la part mensuelle (montant restant ÷ mois restants avant l'échéance) apparaît comme une dépense prévue dans le budget du mois et s'ajoute au montant réservé.
-- **À l'échéance :** la vraie transaction est rattachée à la provision, automatiquement par la règle ou à la main. Elle consomme le montant réservé et ne compte pas une seconde fois dans le budget du mois.
-- **Provision créée tard :** la part mensuelle est recalculée sur les mois restants ; si la dépense tombe avant que la réserve soit complète, le manque s'affiche en clair.
-- **Montant réel différent :** l'écart est affiché et l'app propose d'ajuster le montant de l'année suivante.
+- **Definition:** name, amount, category, due date(s) (one or several dates a year), space (personal or shared), matching rule (label containing…, approximate amount).
+- **Each month:** the monthly share (remaining amount ÷ months remaining before the due date) appears as a planned expense in the budget of the month and is added to the reserved amount.
+- **At the due date:** the real transaction is attached to the provision, automatically by the rule or by hand. It consumes the reserved amount and does not count a second time in the budget of the month.
+- **Provision created late:** the monthly share is recomputed over the remaining months; if the expense falls before the reserve is complete, the shortfall is shown plainly.
+- **Different real amount:** the gap is shown and the app offers to adjust the amount of the following year.
 
-### L'en-tête de solde
+### The balance header
 
-Au centre de l'accueil de chaque espace, le **Disponible** ; un appui dessus montre le calcul :
+At the center of the home of each space, the **Available**; a tap on it shows the computation:
 
-- **Solde** : somme des comptes courants visibles (le « Total »).
-- **Réservé** : montant accumulé des provisions non encore dépensées.
-- **Disponible** = Solde − Réservé − dépenses prévues d'ici la fin du mois (prélèvements récurrents détectés).
+- **Balance**: sum of the visible current accounts (the "Total").
+- **Reserved**: accumulated amount of the provisions not spent yet.
+- **Available** = Balance − Reserved − expenses planned until the end of the month (detected recurring debits).
 
-L'épargne et les placements s'affichent à part, dans le Patrimoine de l'onglet Comptes.
+Savings and investments are shown apart, in the Net worth of the Accounts tab.
 
-## Catégories et catégorisation
+## Categories and categorization
 
-Les catégories ont deux niveaux, se personnalisent librement, et chaque correction de l'utilisateur devient une règle réutilisée pour les transactions suivantes.
+Categories have two levels, are freely customizable, and each correction by the user becomes a rule reused for the following transactions.
 
-### Catégories
+### Categories
 
-- Deux niveaux : catégorie et sous-catégorie (Logement > Loyer, Alimentation > Restaurants).
-- Une liste par défaut, traduite en français et en anglais, est fournie à la création du compte. Elle reste modifiable : renommer, masquer, réordonner.
-- Chacun peut créer ses catégories et sous-catégories, avec une icône (bibliothèque Material Symbols) et une couleur facultatives.
-- Catégories spéciales non modifiables : Revenus, Épargne, Virement interne, Non catégorisé. Un virement entre deux comptes connus est détecté et classé « Virement interne » : il ne compte ni en dépense ni en revenu.
+- Two levels: category and subcategory (Housing > Rent, Food > Restaurants).
+- A default list, translated into French and English, is provided when the account is created. It stays editable: rename, hide, reorder.
+- Everyone can create their categories and subcategories, with an optional icon (Material Symbols library) and color.
+- Special categories that cannot be edited: Income, Savings, Internal transfer, Uncategorized. A transfer between two known accounts is detected and filed under "Internal transfer": it counts neither as an expense nor as income.
 
-### Portée et partage
+### Scope and sharing
 
-| Portée | Créée dans | Utilisable par |
+| Scope | Created in | Usable by |
 | --- | --- | --- |
-| Par défaut | Fournie par l'app | Tout le monde |
-| Personnelle | L'espace perso | Son créateur |
-| Partagée | Un espace partagé | Tous les membres, sur les transactions de cet espace |
+| Default | Provided by the app | Everybody |
+| Personal | The personal space | Its creator |
+| Shared | A shared space | All the members, on the transactions of this space |
 
-- Quand un membre catégorise une opération du compte commun, la liste montre les catégories partagées de l'espace, avec le nom de leur créateur (« créée par Léa »).
-- Un membre peut copier une catégorie partagée dans ses catégories personnelles en un geste (« Ajouter à mes catégories »). La copie est indépendante de l'originale.
+- When a member categorizes a transaction of the joint account, the list shows the shared categories of the space, with the name of their creator ("Created by Léa").
+- A member can copy a shared category into their personal categories in one gesture ("Add to my categories"). The copy is independent of the original.
 
-### Catégorisation automatique
+### Automatic categorization
 
-Ordre d'application à chaque nouvelle transaction :
+Order of application for each new transaction:
 
-1. **Règle de l'utilisateur ou de l'espace** : libellé normalisé déjà catégorisé à la main, ou règle explicite (libellé contient « CARREFOUR » → Courses).
-2. **Règles par défaut** fournies avec l'app (enseignes courantes en France).
-3. Sinon « Non catégorisé », avec un compteur sur l'accueil pour inviter à trier.
+1. **Rule of the user or of the space**: normalized label already categorized by hand, or explicit rule (label contains "CARREFOUR" → Groceries).
+2. **Default rules** provided with the app (common retailers in France).
+3. Otherwise "Uncategorized", with a counter on the home to invite sorting.
 
-- **Normalisation du libellé** avant comparaison : majuscules, suppression des dates, numéros de carte, références et villes (« CB CARREFOUR 12/03 PARIS 15 » → « CARREFOUR »).
-- **Apprentissage** : corriger une catégorie crée ou met à jour la règle pour ce libellé normalisé, et propose d'appliquer la correction aux transactions passées identiques.
-- Les règles de l'espace partagé s'appliquent aux comptes communs ; les règles perso aux comptes perso.
-- Une transaction peut être découpée en plusieurs catégories (par exemple un ticket d'hypermarché : 80 € de courses, 40 € de maison).
+- **Normalization of the label** before comparison: upper case, removal of dates, card numbers, references and cities ("CB CARREFOUR 12/03 PARIS 15" → "CARREFOUR").
+- **Learning**: correcting a category creates or updates the rule for this normalized label, and offers to apply the correction to the identical past transactions.
+- The rules of the shared space apply to the joint accounts; the personal rules to the personal accounts.
+- A transaction can be split into several categories (for example a hypermarket receipt: €80 of groceries, €40 of home goods).
 
-## Dépenses communes et contributions
+## Shared expenses and contributions
 
-Une dépense commune payée avec un compte perso compte dans le budget commun et crée une dette entre membres ; les virements vers le compte commun suivent une répartition que tous les membres ont acceptée.
+A shared expense paid with a personal account counts in the shared budget and creates a debt between members; the transfers to the joint account follow a split that all the members have accepted.
 
-### Dépense commune payée avec un compte perso
+### Shared expense paid with a personal account
 
-Réglage de l'espace partagé, choisi d'un commun accord :
+Setting of the shared space, chosen by mutual agreement:
 
-| Mode | Effet | Par défaut |
+| Mode | Effect | Default |
 | --- | --- | --- |
-| Commune + équilibre | Compte dans le budget commun ; l'app calcule qui doit combien à qui | Oui |
-| Commune sans équilibre | Compte dans le budget commun, sans dette | Non |
-| Ignorer | Seuls les comptes communs alimentent le budget commun | Non |
+| Shared + balance | Counts in the shared budget; the app computes who owes how much to whom | Yes |
+| Shared without balance | Counts in the shared budget, with no debt | No |
+| Ignore | Only the joint accounts feed the shared budget | No |
 
-- Marquage depuis le détail d'une transaction perso : « Dépense commune », avec répartition par défaut de l'espace (50/50, au prorata, ou montants libres).
-- La transaction compte alors dans le budget commun et sort du budget perso.
-- Un règlement (virement entre membres, ou remboursement depuis le compte commun) se rapproche de la dette et la solde. On peut aussi solder à la main.
-- L'écran « Équilibre » montre le solde net entre membres et la liste des dépenses qui le composent, en simplifiant les dettes croisées quand il y a plus de deux membres.
+- Marking from the detail of a personal transaction: "Shared expense", with the default split of the space (50/50, pro rata, or free amounts).
+- The transaction then counts in the shared budget and leaves the personal budget.
+- A settlement (transfer between members, or repayment from the joint account) is matched with the debt and settles it. It can also be settled by hand.
+- The "Balance" screen shows the net balance between members and the list of the expenses that make it up, simplifying crossed debts when there are more than two members.
 
-### Contributions au compte commun
+### Contributions to the joint account
 
-- Chaque membre déclare son revenu mensuel (facultatif, visible des autres membres seulement s'il l'accepte).
-- L'app propose une répartition : égale, ou au prorata des revenus. Exemple : 2 400 € et 1 600 € de revenus, 1 000 € de besoin commun → 600 € et 400 €.
-- Le besoin commun mensuel est calculé à partir des budgets communs + provisions communes + dépenses régulières sans budget (abonnements, factures) + objectif d'épargne commun, et peut être saisi à la main. Ce que le groupe verse déjà chaque mois est aussi proposé.
-- Les membres peuvent modifier la proposition. Une répartition n'entre en vigueur que lorsque tous l'ont acceptée ou ont donné leur autorisation globale ; une modification relance l'accord.
-- Une nouvelle répartition commence ce mois-ci si le jour prévu n'est pas passé, sinon le mois suivant.
-- Les virements mensuels vers le compte commun sont reconnus automatiquement et cochent la contribution du mois. Un virement supplémentaire est enregistré comme contribution exceptionnelle. Si plusieurs membres peuvent l'avoir envoyé, l'app demande de qui il vient, et s'en souvient.
-- Un rappel est envoyé si la contribution du mois n'est pas arrivée deux jours ouvrés après la date prévue, au membre concerné seulement. Un compte que la banque ne lit pas n'est en retard que d'après les opérations saisies.
+- Each member declares their monthly income (optional, visible to the other members only if they accept).
+- The app proposes a split: equal, or pro rata to incomes. Example: €2,400 and €1,600 of income, €1,000 of shared need → €600 and €400.
+- The monthly shared need is computed from the shared budgets + shared provisions + regular expenses without a budget (subscriptions, bills) + shared savings goal, and can be entered by hand. What the group already pays in each month is offered too.
+- The members can change the proposal. A split only comes into force when all have accepted it or have given their global authorization; a change restarts the agreement.
+- A new split starts this month if the planned day has not passed, otherwise the following month.
+- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers.
+- A reminder is sent if the contribution of the month has not arrived two working days after the planned date, to the member concerned only. An account the bank does not read is only late according to the transactions entered.
 
-## Alertes et notifications
+## Alerts and notifications
 
-Les alertes de budget sont des seuils en pourcentage, aussi nombreux que voulu ; deux sont créés par défaut, à 80 % et 100 %.
+Budget alerts are percentage thresholds, as many as wanted; two are created by default, at 80% and 100%.
 
-### Alertes de budget
+### Budget alerts
 
-- Chaque budget (de catégorie ou total du mois) porte une liste de seuils en pourcentage, de 1 % à 999 %.
-- À la création du compte, un modèle par défaut contient deux seuils : 80 % et 100 %. Il s'applique à chaque nouveau budget et reste modifiable dans les paramètres (ajouter, retirer, changer).
-- Chaque budget peut garder le modèle ou avoir ses propres seuils.
-- Une alerte part une seule fois par seuil et par mois, au moment de la synchronisation qui fait franchir le seuil. Si une synchronisation en franchit plusieurs, seul le plus haut est annoncé.
-- Dans un espace partagé, chaque membre choisit s'il reçoit les alertes des budgets communs.
+- Each budget (of a category or total of the month) carries a list of percentage thresholds, from 1% to 999%.
+- When the account is created, a default template holds two thresholds: 80% and 100%. It applies to each new budget and stays editable in the settings (add, remove, change).
+- Each budget can keep the template or have its own thresholds.
+- An alert goes out only once per threshold and per month, at the synchronization that crosses the threshold. If one synchronization crosses several, only the highest is announced.
+- In a shared space, each member chooses whether they receive the alerts of the shared budgets.
 
-### Autres notifications
+### Other notifications
 
-| Notification | Déclencheur | Par défaut |
+| Notification | Trigger | Default |
 | --- | --- | --- |
-| Reconnexion bancaire | Chaque jour pendant les 7 jours avant l'expiration du consentement | Activée |
-| Demande d'accord | Un membre propose un changement de réglage partagé | Activée |
-| Changement appliqué | Un changement s'applique grâce à l'autorisation globale | Activée |
-| Contribution manquante | Le virement vers le compte commun n'est pas arrivé à la date prévue | Activée |
-| Récap mensuel | Le premier matin du mois budgétaire suivant, si de l'argent est entré ou sorti | Activée |
-| Grosse dépense | Transaction au-dessus d'un montant choisi | Désactivée |
-| Nouvel abonnement détecté | Un prélèvement récurrent apparaît | Activée |
+| Bank reconnection | Every day during the 7 days before the consent expires | On |
+| Agreement request | A member proposes a change of a shared setting | On |
+| Change applied | A change applies thanks to the global authorization | On |
+| Missing contribution | The transfer to the joint account has not arrived on the planned date | On |
+| Monthly recap | The first morning of the following budget month, if money came in or went out | On |
+| Large expense | Transaction above a chosen amount | Off |
+| New subscription detected | A recurring debit appears | On |
 
-Les notifications restent consultables dans l'app pendant 90 jours. Envoi par Firebase Cloud Messaging, déclenché côté serveur : après une synchronisation demandée dans l'app, dès qu'un changement partagé est proposé ou appliqué, et le matin pour les rappels et les alertes de la synchronisation de la nuit. Aucun montant n'apparaît sur l'écran verrouillé si l'utilisateur active l'option « Notifications discrètes ».
+Notifications stay available in the app for 90 days. Sent by Firebase Cloud Messaging, triggered on the server side: after a synchronization requested in the app, as soon as a shared change is proposed or applied, and in the morning for the reminders and the alerts of the night's synchronization. No amount appears on the lock screen if the user turns on the "Discreet notifications" option.
 
-## Écrans et navigation
+## Screens and navigation
 
-L'app répond d'abord à « combien puis-je encore dépenser ? », et chaque chiffre s'ouvre sur ce qui le compose.
+The app first answers "how much can I still spend?", and each figure opens onto what makes it up.
 
-### Principes d'usage
+### Principles of use
 
-- Une question par écran, la réponse en premier.
-- Ce qui attend l'utilisateur vient à lui, avec le bouton qui le règle.
-- Le futur est aussi visible que le passé : échéances à venir, solde de fin de mois.
-- Annuler plutôt que confirmer ; la confirmation est réservée à ce qui est définitif.
+- One question per screen, the answer first.
+- What awaits the user comes to them, with the button that settles it.
+- The future is as visible as the past: upcoming due dates, end-of-month balance.
+- Undo rather than confirm; confirmation is reserved for what is final.
 
-### Les quatre onglets
+### The four tabs
 
-| Onglet | Contenu |
+| Tab | Content |
 | --- | --- |
-| Accueil | L'anneau du mois : le disponible au centre, les dépenses sur le trait, un repère à faire tourner pour revoir chaque jour ou voir la fin du mois. Puis « À faire » (accords, reconnexions, remboursements, opérations à trier), les comptes, les échéances à venir et les budgets à surveiller. |
-| Comptes | Le patrimoine, un bouton « Toutes les opérations », puis les comptes par type. Un compte s'ouvre sur ses opérations et la courbe de son solde ; on passe de l'un à l'autre sans revenir à la liste. |
-| Opérations | Celles de tous les comptes, mélangées. Une seule barre de recherche comprend un nom, un montant ou une date (« Lidl, > 50 €, novembre »), avec des filtres par compte et par sens. |
-| Budget | Les budgets, objectifs et provisions du mois. Un budget s'ouvre sur ses opérations et ses derniers mois. Un mois terminé commence par son bilan. « Au fil des mois » compare les mois entre eux. |
+| Home | The ring of the month: the available amount at the center, the expenses on the stroke, a marker to turn to see each day again or to see the end of the month. Then "To do" (agreements, reconnections, repayments, transactions to sort), the accounts, the upcoming due dates and the budgets to watch. |
+| Accounts | The net worth, an "All transactions" button, then the accounts by type. An account opens onto its transactions and the curve of its balance; you go from one to the other without going back to the list. |
+| Transactions | Those of all the accounts, mixed. A single search bar understands a name, an amount or a date ("Lidl, > €50, November"), with filters by account and by direction. |
+| Budget | The budgets, goals and provisions of the month. A budget opens onto its transactions and its last months. A finished month starts with its review. "Month after month" compares the months with one another. |
 
-- Les espaces sont des pastilles en haut de l'accueil ; celle qui attend une réponse porte un point.
-- L'avatar ouvre les paramètres, la cloche l'activité (les notifications des 90 derniers jours).
-- Le **tri express** présente une par une les opérations sans catégorie, avec des suggestions tirées de l'historique ; celles du même libellé sont classées ensemble.
-- Les montants se masquent d'un geste, pour ouvrir l'app en public.
+- Spaces are chips at the top of the home; the one waiting for an answer carries a dot.
+- The avatar opens the settings, the bell the activity (the notifications of the last 90 days).
+- **Quick sort** presents the transactions without a category one by one, with suggestions drawn from the history; those with the same label are filed together.
+- Amounts are hidden in one gesture, to open the app in public.
 
-### Le bilan d'un mois terminé
+### The review of a finished month
 
-Le récap mensuel n'est pas un écran à part : un mois passé de l'onglet Budget raconte comment il s'est terminé, et tous les mois passés le font.
+The monthly recap is not a separate screen: a past month of the Budget tab tells how it ended, and all past months do.
 
-- **Ce qu'il en reste**, en une phrase : « Il vous est resté 821 € », ou de combien les dépenses ont dépassé les revenus. Puis l'écart avec d'habitude, et si les limites ont tenu.
-- **Ce qui a changé** : les catégories qui ont coûté plus ou moins que la moyenne des trois mois précédents, cinq au plus, à la même échelle. Chacune s'ouvre sur ses opérations et ses derniers mois, avec un bouton pour lui fixer une limite.
-- **Dépenses inhabituelles** : celles qui valent au moins le double de toutes les autres de leur catégorie sur ces trois mois, trois au plus.
-- **Ce qui reste à trier** ce mois-là, avec le tri express limité à ce mois : un bilan n'est juste qu'une fois les opérations triées.
+- **What is left of it**, in one sentence: "You kept €821", or by how much the expenses exceeded the income. Then the gap with the usual, and whether the limits held.
+- **What changed**: the categories that cost more or less than the average of the three previous months, five at most, on the same scale. Each opens onto its transactions and its last months, with a button to set it a limit.
+- **Unusual expenses**: those worth at least twice all the others of their category over these three months, three at most.
+- **What is left to sort** for that month, with quick sort limited to that month: a review is only right once the transactions are sorted.
 
-Un écart se tait sous 5 € ou 2 % d'un mois habituel, une dépense inhabituelle sous 20 € ou 5 %. Un mois n'est comparé qu'à des mois connus en entier : ni celui où l'historique de la banque commence, ni ceux d'avant l'ajout d'un compte utilisé depuis.
+A gap stays silent under €5 or 2% of a usual month, an unusual expense under €20 or 5%. A month is only compared with months known in full: neither the one where the bank's history starts, nor those before the addition of an account used since.
 
-La notification du premier matin l'ouvre. Sur l'accueil, « Décembre est terminé » le propose pendant sept jours, jusqu'à ce qu'il ait été vu.
+The notification of the first morning opens it. On the home, "December is over" offers it for seven days, until it has been seen.
 
-### Au fil des mois
+### Month after month
 
-Les statistiques ne sont pas un tableau de bord : une page de l'onglet Budget répond à « combien nous coûte un mois, et est-ce que ça monte ? », et chaque chiffre mène au mois ou à la catégorie qu'il résume.
+Statistics are not a dashboard: a page of the Budget tab answers "how much does a month cost us, and is it going up?", and each figure leads to the month or the category it sums up.
 
-- **Un mois, en une phrase** : « Un mois vous coûte 2 340 € », puis la tendance (« ces trois derniers mois : 140 € de plus par mois qu'il y a un an ») et ce qu'il reste (« il vous reste 310 € par mois, 9 mois sur 12 »). L'onglet Budget le dit déjà sur une ligne, qui ouvre la page.
-- **Dépensé, revenus, épargné** : les trois chiffres d'un mois, en moyenne. Un appui sur l'un en fait le sujet de la page : la phrase et les traits le suivent.
-- **Un trait par mois**, jusqu'à deux ans, avec le niveau d'un mois habituel. Le mois en cours se voit, sans compter dans les moyennes. Un appui sur un mois donne son chiffre et l'ouvre dans l'onglet Budget, avec son bilan.
-- **Ce qui a changé** : les catégories qui coûtent plus ou moins sur les trois derniers mois qu'aux mêmes mois un an plus tôt, ou que sur les trois d'avant quand l'historique est plus court ; cinq au plus. Chacune s'ouvre sur ses opérations et ses derniers mois.
-- **Où va l'argent** : les catégories qui pèsent le plus sur un mois habituel, avec leur part.
-- **Quand l'historique est court**, la page le dit (« vos comptes sont connus depuis septembre ») et propose d'importer le fichier de la banque.
+- **A month, in one sentence**: "A month costs you €2,340", then the trend ("the last three months: €140 more a month than a year ago") and what is left ("€310 left each month, 9 months out of 12"). The Budget tab already says it on one line, which opens the page.
+- **Spent, income, saved**: the three figures of a month, on average. A tap on one makes it the subject of the page: the sentence and the bars follow it.
+- **One bar per month**, up to two years, with the level of a usual month. The current month is shown, without counting in the averages. A tap on a month gives its figure and opens it in the Budget tab, with its review.
+- **What changed**: the categories that cost more or less over the last three months than in the same months a year earlier, or than over the three before when the history is shorter; five at most. Each opens onto its transactions and its last months.
+- **Where the money goes**: the categories that weigh the most in a usual month, with their share.
+- **When the history is short**, the page says so ("your accounts are known since September") and offers to import the bank's file.
 
-Les totaux de chaque mois sont ceux du serveur, les mêmes que dans l'onglet Budget. Comme pour le bilan, une moyenne ne compte que des mois connus en entier, et un écart se tait sous 5 € ou 2 %. Dans un espace partagé, la page montre ce que le budget commun montre déjà, rien de plus : ni détail par membre, ni compte perso.
+The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
 
-### Le widget de l'écran d'accueil du téléphone
+### The widget of the phone's home screen
 
-« Combien puis-je encore dépenser ? », sans ouvrir l'app.
+"How much can I still spend?", without opening the app.
 
-- **Ce qu'il montre** : l'anneau du mois, le disponible, ce qu'il reste par jour, puis les budgets à surveiller, dépassés ou plus rapides que le mois. Il s'adapte à sa taille, d'une simple case haute au grand format.
-- **Un espace par widget** : une pastille passe de l'espace personnel à celui du foyer ; deux widgets peuvent montrer chacun le leur.
-- **Où il mène** : à l'accueil de cet espace, ou au budget touché.
-- **À jour sans l'app** : il suit l'app quand elle est ouverte, se renouvelle toutes les quelques heures quand elle est fermée, et tourne sa page à minuit. Sans réseau, il dit de quel jour datent ses chiffres : « Disponible au 16 déc. ».
-- **Ce que l'app cache, il le cache** : les montants masqués le restent, et une app verrouillée ne laisse voir qu'une phrase. Qui verrouille l'app peut choisir d'y montrer quand même ses montants : l'accueil le demande une fois, les paramètres permettent de changer d'avis. Il ne va jamais sur l'écran verrouillé.
+- **What it shows**: the ring of the month, the available amount, what is left per day, then the budgets to watch, exceeded or going faster than the month. It adapts to its size, from a single tall cell to the large format.
+- **One space per widget**: a chip switches from the personal space to that of the household; two widgets can each show their own.
+- **Where it leads**: to the home of this space, or to the budget tapped.
+- **Up to date without the app**: it follows the app when it is open, renews itself every few hours when it is closed, and turns its page at midnight. Without a network, it says which day its figures date from: "Available on Dec 16".
+- **What the app hides, it hides**: hidden amounts stay hidden, and a locked app only lets one sentence be seen. Whoever locks the app can choose to show their amounts there anyway: the home asks once, the settings allow changing one's mind. It never goes on the lock screen.
 
-L'app le propose dans ses paramètres et l'ajoute d'un geste, si le lanceur du téléphone le permet.
+The app offers it in its settings and adds it in one gesture, if the phone's launcher allows it.
 
-## Autres fonctionnalités et feuille de route
+## Other features and roadmap
 
-La V1 couvre l'usage quotidien à deux ; la V1.1 ajoute le confort ; la V2 prépare le produit.
+V1 covers daily use by two; V1.1 adds comfort; V2 prepares the product.
 
-| Fonctionnalité | Version | Pourquoi à ce moment-là |
+| Feature | Version | Why at that time |
 | --- | --- | --- |
-| Synchronisation bancaire, comptes manuels, épargne séparée | V1 | Socle de tout le reste |
-| Espaces partagés, visibilité, accords et autorisation globale | V1 | Le cœur de l'usage à deux |
-| Catégories, sous-catégories, règles apprises, découpage d'une transaction | V1 | Sans catégories fiables, aucun budget n'a de sens |
-| Budgets, objectif d'épargne, projets à date, provisions | V1 | La demande de départ |
-| Alertes de budget et rappel de reconnexion | V1 | Sans rappel, la synchro s'arrête en silence |
-| Dépenses communes et équilibre | V1 | Utile dès le premier mois à deux |
-| Détection des prélèvements récurrents et abonnements | V1 | Nécessaire au calcul du « Disponible » |
-| Solde prévu en fin de mois | V1 | Se déduit des récurrents, coût faible |
-| Verrouillage par empreinte | V1 | Données bancaires sur le téléphone |
-| Mode hors-ligne en lecture | V1 | Demandé, et le cache local sert aussi à la rapidité |
-| Contributions au prorata des revenus | V1.1 | Le réglage manuel suffit au début |
-| Récap mensuel | V1.1 | Il faut un mois de données |
-| Widget Android (Disponible, budgets proches du plafond) | V1.1 | Confort, une fois les écrans stables |
-| Export et import CSV | V1.1 | Sauvegarde, analyse externe, et secours si l'accès à une banque s'arrête |
-| Changements hors-ligne du quotidien (tri, répartition, solde d'un compte manuel, lecture des alertes), enregistrés au retour du réseau | V2 | La gestion des conflits mérite son propre jalon |
-| Dépenses communes et remboursements hors-ligne | V2, ensuite | Il leur faut d'abord un garde-fou contre les doublons ; ils passeront par le même mécanisme |
-| Votes, créations, budgets, provisions et réglages hors-ligne | Hors périmètre | Un accord donné sur un écran périmé s'appliquerait à autre chose que ce qui a été lu |
-| Autres méthodes de connexion, multi-devise, iOS | V2 | Utiles pour un produit, pas pour vous deux |
-| Statistiques sur plusieurs mois (tendances, comparaisons) | V2 | Il faut plusieurs mois d'historique |
+| Bank synchronization, manual accounts, separate savings | V1 | Foundation of everything else |
+| Shared spaces, visibility, agreements and global authorization | V1 | The heart of use by two |
+| Categories, subcategories, learned rules, splitting of a transaction | V1 | Without reliable categories, no budget makes sense |
+| Budgets, savings goal, dated projects, provisions | V1 | The original request |
+| Budget alerts and reconnection reminder | V1 | Without a reminder, the sync stops silently |
+| Shared expenses and balance | V1 | Useful from the first month by two |
+| Detection of recurring debits and subscriptions | V1 | Needed to compute the "Available" |
+| Balance expected at the end of the month | V1 | Deduced from the recurring ones, low cost |
+| Fingerprint lock | V1 | Bank data on the phone |
+| Read-only offline mode | V1 | Requested, and the local cache also serves speed |
+| Contributions pro rata to incomes | V1.1 | The manual setting is enough at first |
+| Monthly recap | V1.1 | A month of data is needed |
+| Android widget (Available, budgets close to the ceiling) | V1.1 | Comfort, once the screens are stable |
+| CSV export and import | V1.1 | Backup, external analysis, and fallback if access to a bank stops |
+| Everyday offline changes (sorting, splitting, balance of a manual account, reading the alerts), saved when the network is back | V2 | Conflict handling deserves its own milestone |
+| Offline shared expenses and repayments | V2, afterwards | They first need a safeguard against duplicates; they will go through the same mechanism |
+| Offline votes, creations, budgets, provisions and settings | Out of scope | An agreement given on a stale screen would apply to something other than what was read |
+| Other sign-in methods, multi-currency, iOS | V2 | Useful for a product, not for the two of you |
+| Statistics over several months (trends, comparisons) | V2 | Several months of history are needed |
 
-## Architecture technique
+## Technical architecture
 
-Une app Flutter qui lit tout depuis une base locale, synchronisée avec Supabase ; le serveur seul parle aux banques et calcule budgets et alertes.
+A Flutter app that reads everything from a local database, synced with Supabase; the server alone talks to the banks and computes budgets and alerts.
 
-&#91;embedded content: architecture · téléphone, Supabase, services externes\]
+&#91;embedded content: architecture · phone, Supabase, external services\]
 
-L'app ne parle qu'à Supabase ; les Edge Functions, déclenchées chaque jour par pg\_cron, interrogent Enable Banking et envoient les notifications.
+The app only talks to Supabase; the Edge Functions, triggered every day by pg\_cron, query Enable Banking and send the notifications.
 
-### Choix techniques
+### Technical choices
 
-| Couche | Choix | Rôle |
+| Layer | Choice | Role |
 | --- | --- | --- |
-| App | Flutter (Dart 3), Material 3 | Interface, Android d'abord |
-| État | Riverpod 3 avec génération de code | Injection de dépendances et état réactif |
-| Navigation | go\_router | Routes typées, liens profonds (retour du consentement bancaire, invitations) |
-| Modèles | freezed, json\_serializable | Classes immuables, unions scellées |
-| Base locale | drift (SQLite) | Cache, hors-ligne, source unique pour l'interface |
-| Backend | Supabase : Postgres, Auth, Realtime, Edge Functions (TypeScript/Deno), pg\_cron, Vault | Données, droits, banques, tâches planifiées, secrets |
-| Connexion | google\_sign\_in + `signInWithIdToken` de Supabase | Connexion Google |
-| Notifications | Firebase Cloud Messaging | Alertes envoyées par le serveur |
-| Sécurité locale | local\_auth, flutter\_secure\_storage | Empreinte, jetons |
-| Graphiques | fl\_chart | Barres de budget, évolutions |
-| Traduction | gen-l10n, fichiers ARB fr et en | Textes, nombres et dates localisés |
+| App | Flutter (Dart 3), Material 3 | Interface, Android first |
+| State | Riverpod 3 with code generation | Dependency injection and reactive state |
+| Navigation | go\_router | Typed routes, deep links (return from the bank consent, invitations) |
+| Models | freezed, json\_serializable | Immutable classes, sealed unions |
+| Local database | drift (SQLite) | Cache, offline, single source for the interface |
+| Backend | Supabase: Postgres, Auth, Realtime, Edge Functions (TypeScript/Deno), pg\_cron, Vault | Data, rights, banks, scheduled tasks, secrets |
+| Sign-in | google\_sign\_in + Supabase's `signInWithIdToken` | Google sign-in |
+| Notifications | Firebase Cloud Messaging | Alerts sent by the server |
+| Local security | local\_auth, flutter\_secure\_storage | Fingerprint, tokens |
+| Charts | fl\_chart | Budget bars, trends |
+| Translation | gen-l10n, fr and en ARB files | Localized texts, numbers and dates |
 
-### Principes d'architecture
+### Architecture principles
 
-- **Par fonctionnalité**, chacune en trois couches : `presentation` (widgets, contrôleurs Riverpod), `domain` (entités, cas d'usage, interfaces de dépôt, en Dart pur), `data` (dépôts, tables drift, client Supabase).
-- **L'interface lit uniquement la base locale.** Les dépôts récupèrent les données de Supabase, les écrivent dans drift, et les écrans se mettent à jour par flux. Supabase Realtime pousse les changements d'un membre vers l'autre.
-- **Calculs à un seul endroit.** Consommation des budgets, provisions, disponible, équilibre et seuils d'alerte sont calculés dans Postgres (vues et fonctions SQL), pour que l'app et les alertes serveur donnent toujours les mêmes chiffres. L'app met les résultats en cache. Seules des séries d'affichage (anneau du mois, courbe d'un solde, derniers mois) sont calculées sur le téléphone, à partir des opérations et calées sur les chiffres du serveur.
-- **Argent en centimes entiers** (`int` côté Dart, `bigint` côté Postgres), jamais en virgule flottante ; un type `Money` (montant + devise) dans `core`.
-- **Erreurs typées** : les dépôts renvoient un `Result<T, Failure>` (union scellée), pas d'exception qui traverse les couches.
+- **By feature**, each in three layers: `presentation` (widgets, Riverpod controllers), `domain` (entities, use cases, repository interfaces, in pure Dart), `data` (repositories, drift tables, Supabase client).
+- **The interface only reads the local database.** The repositories fetch the data from Supabase, write it into drift, and the screens update through streams. Supabase Realtime pushes the changes of one member to the other.
+- **Calculations in one place only.** Budget consumption, provisions, available amount, balance and alert thresholds are computed in Postgres (SQL views and functions), so that the app and the server alerts always give the same figures. The app caches the results. Only display series (ring of the month, curve of a balance, last months) are computed on the phone, from the transactions and anchored on the figures of the server.
+- **Money in integer cents** (`int` on the Dart side, `bigint` on the Postgres side), never floating point; a `Money` type (amount + currency) in `core`.
+- **Typed errors**: the repositories return a `Result<T, Failure>` (sealed union), no exception crossing the layers.
 
-### Structure du dépôt (monorepo)
+### Repository structure (monorepo)
 
 ```
 budget/
   app/                      Flutter
     lib/
-      app/                  bootstrap, router, thème
-      core/                 Money, dates, Result, réseau, l10n
+      app/                  bootstrap, router, theme
+      core/                 Money, dates, Result, network, l10n
       features/
         auth/  spaces/  accounts/  transactions/
         categories/  budgets/  provisions/  sharing/
@@ -399,218 +399,218 @@ budget/
     l10n/                   app_fr.arb, app_en.arb
     test/  integration_test/
   supabase/
-    migrations/             schéma SQL, RLS, vues, fonctions
+    migrations/             SQL schema, RLS, views, functions
     functions/
       _shared/bank/         BankDataProvider + EnableBankingProvider
-      _shared/notifications/ textes et envoi des notifications
-      bank-link/            démarre le consentement
-      bank-callback/        termine le consentement
-      bank-sync/            synchro planifiée et à la demande
-      notify/               envoi des notifications en attente
-      delete-account/       suppression du compte
-    tests/                  pgTAP (règles d'accès)
+      _shared/notifications/ texts and sending of the notifications
+      bank-link/            starts the consent
+      bank-callback/        finishes the consent
+      bank-sync/            scheduled and on-demand sync
+      notify/               sending of the pending notifications
+      delete-account/       deletion of the account
+    tests/                  pgTAP (access rules)
   .github/workflows/        CI
 ```
 
-### Parcours de connexion d'une banque
+### Flow of connecting a bank
 
-1. L'app appelle `bank-link`, qui demande à Enable Banking une URL de consentement.
-2. L'utilisateur s'authentifie dans l'appli ou le site de sa banque.
-3. La banque renvoie vers `bank-callback` (URL HTTPS), qui enregistre la session et les comptes, puis redirige vers l'app par un App Link Android.
-4. `bank-sync` récupère l'historique ; l'app affiche les comptes dès que Realtime les pousse.
+1. The app calls `bank-link`, which asks Enable Banking for a consent URL.
+2. The user authenticates in the app or the website of their bank.
+3. The bank sends back to `bank-callback` (HTTPS URL), which records the session and the accounts, then redirects to the app through an Android App Link.
+4. `bank-sync` fetches the history; the app shows the accounts as soon as Realtime pushes them.
 
-## Modèle de données
+## Data model
 
-Tout est rattaché à un espace (`space`) : l'espace perso d'un utilisateur est un espace à un seul membre, ce qui donne un seul modèle pour le solo et le partagé.
+Everything is attached to a space (`space`): a user's personal space is a space with a single member, which gives a single model for solo and shared.
 
-| Table | Colonnes principales | Notes |
+| Table | Main columns | Notes |
 | --- | --- | --- |
-| `profiles` | id (= auth.users), display\_name, avatar\_url, locale, monthly\_income\_cents, income\_visible | Créé à la première connexion |
-| `spaces` | id, kind (personal, shared), name, budget\_month\_start\_day, shared\_expense\_mode, combined\_view | `combined_view` calculé depuis les accords |
-| `space_members` | space\_id, user\_id, role (owner, member), trust\_all, joined\_at | `trust_all` = autorisation globale |
-| `space_invitations` | id, space\_id, token, expires\_at, created\_by | Lien ou QR code |
-| `bank_connections` | id, owner\_id, provider, provider\_session\_id, institution, consent\_expires\_at, status | Identifiants du fournisseur chiffrés dans Vault |
-| `accounts` | id, connection\_id (null si manuel), owner\_space\_id, kind (checking, savings, investment), name, iban\_masked, currency, balance\_cents, balance\_at | Compte commun = rattaché à un espace partagé |
-| `account_visibility` | account\_id, space\_id, level (hidden, balance, full) | Absence de ligne = caché |
-| `transactions` | id, account\_id, provider\_tx\_id, fingerprint, booked\_at, value\_at, amount\_cents, currency, raw\_label, normalized\_label, status (pending, booked), transfer\_pair\_id, import\_id | Unicité sur (account\_id, provider\_tx\_id) puis fingerprint |
-| `transaction_splits` | id, transaction\_id, category\_id, amount\_cents, space\_id, provision\_id | Une ligne par défaut ; plusieurs si découpage ; `space_id` différent = dépense commune |
-| `account_imports` | id, account\_id, imported\_by, first\_on, last\_on, added\_count, old\_balance\_cents | Fichiers importés ; garde de quoi annuler le dernier |
-| `categories` | id, space\_id (null = par défaut), parent\_id, name\_key ou name, icon, color, created\_by, system\_kind | `system_kind` : income, savings, transfer, uncategorized |
-| `categorization_rules` | id, space\_id, match\_kind (exact, contains), pattern, category\_id, created\_by, hits | Une correction crée ou met à jour une règle |
-| `budgets` | id, space\_id, category\_id (null = total), amount\_cents, rollover, valid\_from, valid\_to | Historisé par période de validité |
-| `savings_goals` | id, space\_id, kind (monthly, project), target\_cents, due\_on, account\_id | Objectif d'épargne ou projet à date |
-| `provisions` | id, space\_id, name, amount\_cents, category\_id, due\_months, match\_pattern, starts\_on | Part mensuelle et réservé calculés par vue |
-| `alert_thresholds` | user\_id, budget\_id (null = modèle par défaut de l'utilisateur), percents | 80 et 100 créés à l'inscription ; un budget sans ligne suit le modèle |
-| `alert_events` | budget\_id, user\_id, percent, month | Garantit une seule alerte par seuil et par mois |
-| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Règlements entre membres |
-| `contribution_plans` | space\_id, valid\_from, mode (equal, income\_ratio, custom), need\_cents, computed\_cents, due\_day, shares | Écrit quand tous l'ont accepté ; historisé par mois budgétaire ; sans mode = plus rien n'est demandé |
-| `contributions` | transaction\_id, space\_id, user\_id, source (auto, manual, rejected) | De qui vient chaque virement vers le compte commun |
-| `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Demandes d'accord et historique des changements |
-| `change_approvals` | request\_id, user\_id, decision, via\_trust\_all | Trace qui a accepté, et comment |
-| `notification_settings` | user\_id, discreet, une colonne par type de notification, large\_expense\_cents | Réglages de chacun, créés à l'inscription |
-| `space_alert_mutes` | user\_id, space\_id | Membre qui ne veut pas des alertes d'un espace |
-| `notifications` | id, user\_id, space\_id, kind, payload, created\_at, read\_at, pushed\_at | Boîte de réception de l'app et file d'envoi |
-| `devices` | token, user\_id, locale | Téléphones à prévenir ; illisible depuis l'app |
+| `profiles` | id (= auth.users), display\_name, avatar\_url, locale, monthly\_income\_cents, income\_visible | Created at the first sign-in |
+| `spaces` | id, kind (personal, shared), name, budget\_month\_start\_day, shared\_expense\_mode, combined\_view | `combined_view` computed from the agreements |
+| `space_members` | space\_id, user\_id, role (owner, member), trust\_all, joined\_at | `trust_all` = global authorization |
+| `space_invitations` | id, space\_id, token, expires\_at, created\_by | Link or QR code |
+| `bank_connections` | id, owner\_id, provider, provider\_session\_id, institution, consent\_expires\_at, status | Identifiers of the provider encrypted in Vault |
+| `accounts` | id, connection\_id (null if manual), owner\_space\_id, kind (checking, savings, investment), name, iban\_masked, currency, balance\_cents, balance\_at | Joint account = attached to a shared space |
+| `account_visibility` | account\_id, space\_id, level (hidden, balance, full) | No row = hidden |
+| `transactions` | id, account\_id, provider\_tx\_id, fingerprint, booked\_at, value\_at, amount\_cents, currency, raw\_label, normalized\_label, status (pending, booked), transfer\_pair\_id, import\_id | Uniqueness on (account\_id, provider\_tx\_id) then fingerprint |
+| `transaction_splits` | id, transaction\_id, category\_id, amount\_cents, space\_id, provision\_id | One row by default; several if split; different `space_id` = shared expense |
+| `account_imports` | id, account\_id, imported\_by, first\_on, last\_on, added\_count, old\_balance\_cents | Imported files; keeps what is needed to undo the last one |
+| `categories` | id, space\_id (null = default), parent\_id, name\_key or name, icon, color, created\_by, system\_kind | `system_kind`: income, savings, transfer, uncategorized |
+| `categorization_rules` | id, space\_id, match\_kind (exact, contains), pattern, category\_id, created\_by, hits | A correction creates or updates a rule |
+| `budgets` | id, space\_id, category\_id (null = total), amount\_cents, rollover, valid\_from, valid\_to | Versioned by validity period |
+| `savings_goals` | id, space\_id, kind (monthly, project), target\_cents, due\_on, account\_id | Savings goal or dated project |
+| `provisions` | id, space\_id, name, amount\_cents, category\_id, due\_months, match\_pattern, starts\_on | Monthly share and reserved amount computed by a view |
+| `alert_thresholds` | user\_id, budget\_id (null = default template of the user), percents | 80 and 100 created at sign-up; a budget without a row follows the template |
+| `alert_events` | budget\_id, user\_id, percent, month | Guarantees a single alert per threshold and per month |
+| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Settlements between members |
+| `contribution_plans` | space\_id, valid\_from, mode (equal, income\_ratio, custom), need\_cents, computed\_cents, due\_day, shares | Written when all have accepted it; versioned by budget month; no mode = nothing is asked any more |
+| `contributions` | transaction\_id, space\_id, user\_id, source (auto, manual, rejected) | Who each transfer to the joint account comes from |
+| `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Agreement requests and history of the changes |
+| `change_approvals` | request\_id, user\_id, decision, via\_trust\_all | Records who accepted, and how |
+| `notification_settings` | user\_id, discreet, one column per type of notification, large\_expense\_cents | Settings of each one, created at sign-up |
+| `space_alert_mutes` | user\_id, space\_id | Member who does not want the alerts of a space |
+| `notifications` | id, user\_id, space\_id, kind, payload, created\_at, read\_at, pushed\_at | Inbox of the app and sending queue |
+| `devices` | token, user\_id, locale | Phones to notify; unreadable from the app |
 
-**Vues et fonctions SQL** : `v_budget_progress` (consommation par budget et par mois), `v_provision_status` (part mensuelle, réservé, manque), `v_space_header` (Solde, Réservé, Disponible), `v_balances_between_members` (équilibre). Toutes appliquent les règles de visibilité de l'utilisateur qui les interroge.
+**SQL views and functions**: `v_budget_progress` (consumption per budget and per month), `v_provision_status` (monthly share, reserved amount, shortfall), `v_space_header` (Balance, Reserved, Available), `v_balances_between_members` (balance). All apply the visibility rules of the user who queries them.
 
-## Sécurité et confidentialité
+## Security and privacy
 
-Les règles de visibilité sont appliquées par Postgres (Row Level Security) et testées automatiquement ; aucun secret bancaire n'est jamais sur un téléphone.
+The visibility rules are applied by Postgres (Row Level Security) and tested automatically; no bank secret is ever on a phone.
 
-### Droits d'accès dans la base
+### Access rights in the database
 
-- RLS activée sur toutes les tables, sans exception. Une fonction `can_see_account(account_id)` centralise la règle : propriétaire, membre de l'espace du compte commun, ou niveau de visibilité « balance » ou « full » accordé à un espace dont on est membre.
-- Les transactions d'un compte au niveau « balance » ne sont jamais renvoyées ; seule une transaction découpée vers un espace partagé est visible de ses membres.
-- Les vues utilisent `security_invoker` pour hériter des règles de l'utilisateur qui les interroge.
-- Les écritures sensibles (changement de réglage partagé, accord, autorisation globale) passent par des fonctions RPC qui vérifient les droits et enregistrent l'historique, jamais par un `update` direct.
-- Chaque règle est couverte par un test pgTAP : un scénario par niveau de visibilité, par rôle et par cas de sortie d'un espace.
+- RLS enabled on all the tables, without exception. A `can_see_account(account_id)` function centralizes the rule: owner, member of the space of the joint account, or visibility level "balance" or "full" granted to a space one is a member of.
+- The transactions of an account at the "balance" level are never returned; only a transaction split towards a shared space is visible to its members.
+- The views use `security_invoker` to inherit the rules of the user who queries them.
+- Sensitive writes (change of a shared setting, agreement, global authorization) go through RPC functions that check the rights and record the history, never through a direct `update`.
+- Each rule is covered by a pgTAP test: one scenario per visibility level, per role and per case of leaving a space.
 
 ### Secrets
 
-- Clé privée Enable Banking et identifiants de session bancaire : uniquement dans Supabase Vault, lus par les Edge Functions.
-- La clé `service_role` ne quitte jamais le serveur ; l'app n'utilise que la clé publique et le jeton de l'utilisateur.
-- Les Edge Functions vérifient le jeton de l'utilisateur et le propriétaire de la connexion bancaire avant chaque appel.
+- Enable Banking private key and bank session identifiers: only in Supabase Vault, read by the Edge Functions.
+- The `service_role` key never leaves the server; the app only uses the public key and the token of the user.
+- The Edge Functions check the token of the user and the owner of the bank connection before each call.
 
-### Sur le téléphone
+### On the phone
 
-- Verrouillage par empreinte (ou code de l'appareil) à l'ouverture et après 5 minutes en arrière-plan, activable dans les paramètres.
-- Base drift chiffrée (SQLite3 Multiple Ciphers), clé dans le Keystore Android via flutter\_secure\_storage. Elle appartient à la session : se déconnecter, ou perdre sa session, l'efface, et elle ne part dans aucune sauvegarde.
-- Écrans masqués dans la liste des applications récentes et captures refusées (`FLAG_SECURE`). La variante `dev` ne masque que la liste, et à partir d'Android 13, pour que les testeurs puissent envoyer des captures.
-- Option « Notifications discrètes » : aucun montant sur l'écran verrouillé.
-- Le widget ne reçoit que ce qu'il affiche, et le garde chiffré ; se déconnecter, verrouiller ou masquer les montants efface aussitôt ce qu'il montrait.
+- Fingerprint lock (or device code) on opening and after 5 minutes in the background, which can be turned on in the settings.
+- Encrypted drift database (SQLite3 Multiple Ciphers), key in the Android Keystore through flutter\_secure\_storage. It belongs to the session: signing out, or losing one's session, erases it, and it goes into no backup.
+- Screens hidden in the list of recent applications and screenshots refused (`FLAG_SECURE`). The `dev` flavor only hides the list, and from Android 13 on, so that the testers can send screenshots.
+- "Discreet notifications" option: no amount on the lock screen.
+- The widget only receives what it displays, and keeps it encrypted; signing out, locking or hiding the amounts immediately erases what it was showing.
 
-### Données personnelles
+### Personal data
 
-- Suppression de compte depuis l'app : comptes, transactions, règles et connexions bancaires effacés ; consentements révoqués chez le fournisseur. La personne quitte d'abord ses espaces partagés, puis ses dépenses y disparaissent de l'historique sans changer ce que les autres membres se doivent.
-- Export de ses données, dans les paramètres et avant de supprimer son compte : un fichier CSV pour les opérations, les comptes, les budgets, les objectifs, les paiements réguliers, les règles et les remboursements, réunis dans un zip. Les opérations d'un compte ou d'une recherche s'exportent aussi seules. Tout marche sans réseau ; Zeni sait relire ses propres fichiers.
-- Projet Supabase hébergé dans une région de l'Union européenne.
+- Account deletion from the app: accounts, transactions, rules and bank connections erased; consents revoked at the provider. The person first leaves their shared spaces, then their expenses disappear from the history there without changing what the other members owe one another.
+- Export of one's data, in the settings and before deleting one's account: a CSV file for the transactions, the accounts, the budgets, the goals, the regular payments, the rules and the repayments, gathered in a zip. The transactions of an account or of a search can also be exported alone. Everything works without a network; Zeni can read its own files back.
+- Supabase project hosted in a region of the European Union.
 
-## Hors-ligne, traduction, distribution et qualité
+## Offline, translation, distribution and quality
 
-L'app s'ouvre sans réseau en affichant les dernières données, existe en français et en anglais dès la V1, et se distribue par Firebase App Distribution pendant les tests.
+The app opens without a network showing the last data, exists in French and English from V1, and is distributed through Firebase App Distribution during the tests.
 
-### Hors-ligne
+### Offline
 
-Sans réseau, Zeni montre vos dernières données et garde sur le téléphone les gestes du quotidien, qu'elle enregistre toute seule dès que la connexion revient.
+Without a network, Zeni shows your last data and keeps the everyday gestures on the phone, which it saves by itself as soon as the connection is back.
 
-- **Bandeau.** En bas de chaque écran : « Pas de connexion — données du \<date et heure>, elles peuvent ne pas refléter l'état actuel de vos finances. » Il disparaît à la première actualisation réussie.
-- **Ce qui marche sans réseau.** Trier une opération (aussi avec le tri rapide), la répartir entre plusieurs catégories, noter le solde d'un compte manuel, lire ses alertes.
-- **Ce qui attend.** Tout le reste dit en une phrase qu'il attend la connexion : créer quoi que ce soit, voter, partager une dépense, noter un remboursement, changer un budget. Saisir une opération à la main n'existe pas encore : le solde du compte sert aux espèces.
-- **Ce que l'on voit.** La ligne change aussitôt, avec une petite horloge « Pas encore enregistré » et un bouton Annuler. Le bandeau compte les changements gardés ; un appui les liste.
-- **Les totaux ne devinent rien.** Budgets, disponible et patrimoine gardent les derniers chiffres sûrs, avec la mention « Sans vos derniers changements ».
-- **Au retour du réseau.** Rien à faire, aucun message : les horloges partent et les totaux se recalculent.
-- **Si quelque chose a changé entre-temps.** Le serveur compare ce que le téléphone affichait à ce qu'il a maintenant, jamais des heures. Un choix fait ailleurs à la main reste (une catégorie, une répartition, un solde) ; ce qu'une règle ou la banque a trié entre-temps cède. Une carte en tête de « À faire » le dit, avec le bouton qui remet votre choix en un appui.
-- **Ce qui ne peut plus s'enregistrer.** L'opération n'est plus là (la banque a remplacé une opération en attente, le compte a changé d'espace, vous avez quitté l'espace), la catégorie a été supprimée, le compte manuel a disparu ou est désormais relié à une banque, la dépense est devenue entièrement commune : le changement revient dans « À faire » avec ce qu'il reste à faire. Une opération cachée répond comme une opération qui n'existe pas.
-- **Jamais deux fois, jamais en silence.** Chaque changement porte un numéro fait par le téléphone : le serveur l'enregistre une seule fois et redonne la même réponse si le téléphone redemande, même des mois plus tard. S'il ne peut pas l'être, il revient dans « À faire ».
-- **Les règles restent celles du réseau.** Un changement envoyé plus tard passe par les mêmes contrôles qu'en ligne : il faut être membre de l'espace du compte, et un changement gardé par une autre personne sur le même téléphone n'est jamais envoyé.
-- **Déconnexion.** S'il reste des changements gardés, l'app prévient qu'ils seront perdus avant de vous déconnecter.
+- **Banner.** At the bottom of each screen: "No connection — data from \<date and time>, it may not reflect the current state of your finances." It disappears at the first successful refresh.
+- **What works without a network.** Sorting a transaction (also with quick sort), splitting it between several categories, noting the balance of a manual account, reading one's alerts.
+- **What waits.** Everything else says in one sentence that it waits for the connection: creating anything, voting, sharing an expense, noting a repayment, changing a budget. Entering a transaction by hand does not exist yet: the balance of the account serves for cash.
+- **What you see.** The line changes at once, with a small clock "Not saved yet" and an Undo button. The banner counts the changes kept; a tap lists them.
+- **Totals guess nothing.** Budgets, available amount and net worth keep the last sure figures, with the mention "Without your latest changes".
+- **When the network is back.** Nothing to do, no message: the clocks go away and the totals are recomputed.
+- **If something changed meanwhile.** The server compares what the phone was showing with what it has now, never times. A choice made elsewhere by hand stays (a category, a split, a balance); what a rule or the bank sorted meanwhile gives way. A card at the top of "To do" says so, with the button that puts your choice back in one tap.
+- **What can no longer be saved.** The transaction is no longer there (the bank replaced a pending transaction, the account changed space, you left the space), the category was deleted, the manual account disappeared or is now linked to a bank, the expense became entirely shared: the change comes back in "To do" with what is left to do. A hidden transaction answers like a transaction that does not exist.
+- **Never twice, never silently.** Each change carries a number made by the phone: the server saves it only once and gives the same answer again if the phone asks again, even months later. If it cannot be saved, it comes back in "To do".
+- **The rules stay those of the network.** A change sent later goes through the same checks as online: one must be a member of the space of the account, and a change kept by another person on the same phone is never sent.
+- **Signing out.** If there are still kept changes, the app warns that they will be lost before signing you out.
 
-### Traduction
+### Translation
 
-- Français et anglais dès le départ (fichiers ARB, `gen-l10n`), aucun texte en dur dans les widgets (règle de lint).
-- Montants, dates et pourcentages formatés selon la langue (`intl`).
-- Catégories par défaut stockées par clé de traduction (`name_key`), catégories créées stockées telles que saisies.
-- Langue de l'app = langue du téléphone, modifiable dans les paramètres.
+- French and English from the start (ARB files, `gen-l10n`), no hardcoded text in the widgets (lint rule).
+- Amounts, dates and percentages formatted according to the language (`intl`).
+- Default categories stored by translation key (`name_key`), created categories stored as entered.
+- Language of the app = language of the phone, editable in the settings.
 
 ### Distribution
 
-- Pendant les tests : Firebase App Distribution (gratuit). Chaque version est envoyée par la CI ; vous recevez un e-mail et l'installez depuis l'app Firebase App Tester.
-- Plus tard : Google Play Console, piste de test interne, puis publication. Les plantages sont suivis par Firebase Crashlytics, sans aucune donnée financière dans les rapports : le type de l'erreur et sa place dans le code, jamais son texte. L'accord est demandé la première fois qu'il y a un rapport à envoyer, pas avant, et se change dans les paramètres ; d'ici là, rien ne quitte le téléphone. Le retour du consentement bancaire et les App Links passent par une adresse Firebase Hosting gratuite (.web.app), remplaçable par un domaine propre (VPS prévu en 2027).
-- Deux variantes de build (`dev` sur un projet Supabase de test avec la sandbox Enable Banking, `prod` sur le projet réel), installables côte à côte.
+- During the tests: Firebase App Distribution (free). Each version is sent by the CI; you receive an email and install it from the Firebase App Tester app.
+- Later: Google Play Console, internal test track, then publication. Crashes are tracked by Firebase Crashlytics, with no financial data in the reports: the type of the error and its place in the code, never its text. Consent is asked the first time there is a report to send, not before, and can be changed in the settings; until then, nothing leaves the phone. The return from the bank consent and the App Links go through a free Firebase Hosting address (.web.app), replaceable by an own domain (VPS planned in 2027).
+- Two build flavors (`dev` on a test Supabase project with the Enable Banking sandbox, `prod` on the real project), installable side by side.
 
-### Qualité du code
+### Code quality
 
-- Lint strict (`very_good_analysis`), formatage imposé, aucun avertissement accepté en CI.
-- Couverture de 100 % exigée sur la couche domain, bloquante en CI. Tests unitaires sur `domain` et les dépôts (mocktail), tests de widgets sur les écrans clés. Les parcours des utilisateurs se jouent dans l'app entière, sur un faux serveur dont les hypothèses sont vérifiées contre le vrai schéma : captures d'écran comparées, accessibilité, gestes au hasard (voir `docs/app.md`).
-- Tests SQL pgTAP sur les règles d'accès et les vues de calcul (provisions, disponible, équilibre).
-- CI GitHub Actions : analyse, tests, migrations Supabase appliquées sur une base éphémère, build de l'APK, envoi sur App Distribution.
-- Un fichier `CLAUDE.md` à la racine décrit les conventions, pour que Claude Code les suive.
+- Strict lint (`very_good_analysis`), enforced formatting, no warning accepted in CI.
+- 100% coverage required on the domain layer, blocking in CI. Unit tests on `domain` and the repositories (mocktail), widget tests on the key screens. The users' journeys are played in the whole app, on a fake server whose assumptions are checked against the real schema: screenshots compared, accessibility, random gestures (see `docs/app.md`).
+- pgTAP SQL tests on the access rules and the calculation views (provisions, available amount, balance).
+- GitHub Actions CI: analysis, tests, Supabase migrations applied on an ephemeral database, build of the APK, upload to App Distribution.
+- A `CLAUDE.md` file at the root describes the conventions, so that Claude Code follows them.
 
-## Jalons de livraison
+## Delivery milestones
 
-Huit jalons, chacun installé sur vos deux téléphones et utilisable avant de passer au suivant ; chaque jalon correspond à une ou plusieurs sessions Claude Code.
+Eight milestones, each installed on your two phones and usable before moving on to the next; each milestone corresponds to one or several Claude Code sessions.
 
-1. **Socle** — monorepo, projet Flutter, variantes dev/prod, lint, CI, Firebase App Distribution, projet Supabase (région UE), connexion Google, profil, espace perso créé automatiquement, français/anglais, thème.
-   - Terminé quand : vous vous connectez tous les deux sur une app installée par App Distribution.
-2. **Banques** — `BankDataProvider`, Edge Functions de liaison et de synchronisation, tâche quotidienne, comptes manuels, types de comptes, écran Comptes et Patrimoine, date d'expiration du consentement.
-   - Terminé quand : tous vos comptes (Boursorama, Crédit Agricole, BNP Paribas) sont liés et leurs soldes justes ; la liste de ce que chaque banque fournit est vérifiée.
-3. **Transactions et catégories** — liste et détail des transactions, dédoublonnage, virements internes, catégories et sous-catégories, icônes, règles par défaut et apprises, découpage.
-   - Terminé quand : un mois de transactions est catégorisé à plus de 90 % sans intervention après une semaine de corrections.
-4. **Budgets** — budgets de catégorie, objectif d'épargne, projets à date, mois budgétaire, vues SQL de calcul, écran d'accueil.
-   - Terminé quand : les montants de l'accueil correspondent à un calcul fait à la main sur un mois réel.
-5. **Provisions et récurrents** — provisions, rapprochement à l'échéance, détection des prélèvements récurrents et abonnements, en-tête Solde / Réservé / Disponible, solde prévu en fin de mois.
-   - Terminé quand : une provision de test traverse une échéance sans être comptée deux fois.
-6. **Partage** — espaces partagés, invitations, compte commun, visibilité à trois niveaux, « Total », vue combinée, demandes d'accord, autorisation globale, historique, Realtime, tests pgTAP complets.
-   - Terminé quand : tous les tests d'accès passent et un compte caché reste invisible depuis l'autre téléphone.
-7. **Dépenses communes** — marquage, répartition, équilibre, règlements, mode réglable de l'espace.
-   - Terminé quand : l'équilibre d'un mois réel est juste.
-8. **Alertes et finitions V1** — seuils configurables (80 % et 100 % par défaut), rappels de reconnexion, notifications, empreinte, base chiffrée, mode hors-ligne avec bandeau, suppression de compte.
-   - Terminé quand : un mois complet d'utilisation réelle sans retour bloquant.
+1. **Foundation** — monorepo, Flutter project, dev/prod flavors, lint, CI, Firebase App Distribution, Supabase project (EU region), Google sign-in, profile, personal space created automatically, French/English, theme.
+   - Done when: you both sign in on an app installed through App Distribution.
+2. **Banks** — `BankDataProvider`, linking and synchronization Edge Functions, daily task, manual accounts, account types, Accounts and Net worth screen, consent expiry date.
+   - Done when: all your accounts (Boursorama, Crédit Agricole, BNP Paribas) are linked and their balances right; the list of what each bank provides is checked.
+3. **Transactions and categories** — list and detail of the transactions, deduplication, internal transfers, categories and subcategories, icons, default and learned rules, splitting.
+   - Done when: a month of transactions is categorized at more than 90% without intervention after a week of corrections.
+4. **Budgets** — category budgets, savings goal, dated projects, budget month, SQL calculation views, home screen.
+   - Done when: the amounts of the home match a computation made by hand on a real month.
+5. **Provisions and recurring** — provisions, matching at the due date, detection of recurring debits and subscriptions, Balance / Reserved / Available header, balance expected at the end of the month.
+   - Done when: a test provision goes through a due date without being counted twice.
+6. **Sharing** — shared spaces, invitations, joint account, three-level visibility, "Total", combined view, agreement requests, global authorization, history, Realtime, complete pgTAP tests.
+   - Done when: all the access tests pass and a hidden account stays invisible from the other phone.
+7. **Shared expenses** — marking, split, balance, settlements, adjustable mode of the space.
+   - Done when: the balance of a real month is right.
+8. **Alerts and V1 finishing touches** — configurable thresholds (80% and 100% by default), reconnection reminders, notifications, fingerprint, encrypted database, offline mode with banner, account deletion.
+   - Done when: a full month of real use without a blocking issue.
 
-Ensuite, V1.1 : contributions au prorata, récap mensuel, widget, export et import CSV.
+Afterwards, V1.1: pro rata contributions, monthly recap, widget, CSV export and import.
 
-Puis, V2 :
+Then, V2:
 
-9. **Changements hors-ligne** — trier, répartir, noter le solde d'un compte manuel et lire ses alertes sans réseau ; envoi au retour de la connexion, une seule fois, avec une réponse du serveur pour chaque cas (enregistré, choix fait ailleurs gardé, opération, catégorie ou compte disparu, refusé).
-   - Terminé quand : un changement fait dans le métro arrive une seule fois, et un choix fait entre-temps sur l'autre téléphone n'est jamais écrasé sans le dire.
+9. **Offline changes** — sorting, splitting, noting the balance of a manual account and reading one's alerts without a network; sent when the connection is back, only once, with an answer from the server for each case (saved, choice made elsewhere kept, transaction, category or account gone, refused).
+   - Done when: a change made in the subway arrives only once, and a choice made meanwhile on the other phone is never overwritten without saying so.
 
-### Démarrer dans Claude Code
+### Getting started in Claude Code
 
-Copier ce cahier des charges dans `docs/SPECS.md` du dépôt, puis demander le jalon 1 en citant la section concernée. Un jalon par session, avec relecture et installation avant le suivant.
+Copy this specification into `docs/SPECS.md` of the repository, then ask for milestone 1 quoting the relevant section. One milestone per session, with review and installation before the next.
 
-## Outillage et identité
+## Tooling and identity
 
-Le code vit dans un dépôt GitHub privé ; Claude Code tourne dans le terminal du développeur, avec Flutter, l'émulateur et un Pixel en USB.
+The code lives in a private GitHub repository; Claude Code runs in the developer's terminal, with Flutter, the emulator and a Pixel on USB.
 
-### Plugins Claude Code à installer
+### Claude Code plugins to install
 
-| Plugin | Éditeur | Apport |
+| Plugin | Publisher | Contribution |
 | --- | --- | --- |
-| Dart and Flutter | Équipe Flutter (officiel) | Serveur MCP Dart : analyse, tests, lancement et rechargement de l'app ; skills de tests, routing, localisation |
-| supabase | Supabase (officiel) | MCP Supabase (migrations, logs, Edge Functions) et bonnes pratiques Postgres |
-| Flutter Skills | Communauté | Skills alignés sur cette stack : Riverpod 3, drift, argent en objets valeur, résultats typés, i18n, CI |
-| firebase | Google (officiel) | Configuration FCM, Crashlytics, App Distribution, Hosting |
-| github | GitHub (officiel) | Issues, pull requests, suivi de la CI |
-| feature-dev | Anthropic | Déroulé exploration, conception, revue pour chaque jalon |
-| code-review | Anthropic | Revue automatique de chaque pull request |
+| Dart and Flutter | Flutter team (official) | Dart MCP server: analysis, tests, launch and reload of the app; skills for tests, routing, localization |
+| supabase | Supabase (official) | Supabase MCP (migrations, logs, Edge Functions) and Postgres best practices |
+| Flutter Skills | Community | Skills aligned with this stack: Riverpod 3, drift, money as value objects, typed results, i18n, CI |
+| firebase | Google (official) | Configuration of FCM, Crashlytics, App Distribution, Hosting |
+| github | GitHub (official) | Issues, pull requests, CI tracking |
+| feature-dev | Anthropic | Exploration, design, review sequence for each milestone |
+| code-review | Anthropic | Automatic review of each pull request |
 
-Écarté : Very Good AI Flutter Plugin, centré sur BLoC, dont les conventions entreraient en conflit avec Riverpod. À ajouter avant la V1 publique : une revue de sécurité (plugin Spec Security Review ou équivalent).
+Ruled out: Very Good AI Flutter Plugin, centered on BLoC, whose conventions would conflict with Riverpod. To add before the public V1: a security review (Spec Security Review plugin or equivalent).
 
-### Connecteurs claude.ai utiles
+### Useful claude.ai connectors
 
-- **Supabase** : consulter le schéma et les données de test depuis une conversation.
-- **Figma**, le jour où les maquettes existent.
+- **Supabase**: look at the schema and the test data from a conversation.
+- **Figma**, the day the mockups exist.
 
-### Nom et identifiant
+### Name and identifier
 
-- **Nom : Zeni.** Zeni (銭) veut dire « l'argent » en japonais, et le mot contient « zen ».
-- **Identifiant Android : io.github.quentinemusee.zeni** ; variante de développement io.github.quentinemusee.zeni.dev, installable à côté. Il suit la convention du domaine inversé avec un domaine que le développeur possède déjà (quentinemusee.github.io). Il devient définitif dès la première publication sur le Play Store : à remplacer avant cette publication si un domaine dédié à Zeni est acheté.
+- **Name: Zeni.** Zeni (銭) means "money" in Japanese, and the word contains "zen".
+- **Android identifier: io.github.quentinemusee.zeni**; development flavor io.github.quentinemusee.zeni.dev, installable alongside. It follows the reverse domain convention with a domain the developer already owns (quentinemusee.github.io). It becomes final from the first publication on the Play Store: to be replaced before that publication if a domain dedicated to Zeni is bought.
 
-## Risques et points ouverts
+## Risks and open points
 
-Le principal risque est la dépendance à un accès bancaire gratuit qui peut changer de conditions, comme GoCardless l'a fait en fermant ses inscriptions.
+The main risk is the dependence on a free bank access whose conditions can change, as GoCardless did by closing its sign-ups.
 
-| Risque | Effet | Parade |
+| Risk | Effect | Mitigation |
 | --- | --- | --- |
-| Enable Banking modifie ou supprime le mode restreint gratuit | Plus de synchronisation | Interface `BankDataProvider` ; import du fichier CSV de la banque |
-| Une banque ne fournit pas un type de compte (livrets, placements) par la DSP2 | Solde manquant | Comptes manuels ; vérification banque par banque au jalon 2 |
-| Historique limité au premier lien (souvent quelques mois) | Pas d'historique ancien | Import du fichier CSV de la banque |
-| Consentement expiré sans reconnexion | Données figées sans le savoir | Rappels quotidiens 7 jours avant ; bandeau « synchronisation arrêtée » |
-| Projet Supabase gratuit mis en pause après 7 jours d'inactivité | App inaccessible | La synchro quotidienne génère de l'activité ; surveillance de l'e-mail d'avertissement |
-| Erreur dans une règle RLS | Fuite d'un compte caché vers l'autre membre | Tests pgTAP obligatoires en CI sur chaque règle |
-| Produit public | Contrat Enable Banking payant, ou enregistrement PSIC auprès de l'ACPR | Décision reportée au lancement du produit |
+| Enable Banking changes or removes the free restricted mode | No more synchronization | `BankDataProvider` interface; import of the bank's CSV file |
+| A bank does not provide an account type (savings accounts, investments) through PSD2 | Missing balance | Manual accounts; check bank by bank at milestone 2 |
+| History limited at the first link (often a few months) | No old history | Import of the bank's CSV file |
+| Consent expired without reconnection | Data frozen without knowing it | Daily reminders 7 days before; "syncing has stopped" banner |
+| Free Supabase project paused after 7 days of inactivity | App unreachable | The daily sync generates activity; watching for the warning email |
+| Error in an RLS rule | Leak of a hidden account to the other member | Mandatory pgTAP tests in CI on each rule |
+| Public product | Paid Enable Banking contract, or PSIC registration with the ACPR | Decision postponed to the launch of the product |
 
-### Points à trancher pendant le développement
+### Points to settle during development
 
-- Liste exacte des catégories et règles par défaut (proposition à valider au jalon 3).
+- Exact list of the default categories and rules (proposal to validate at milestone 3).
 
-Tranché depuis : la couleur de marque est un vert jade, et l'icône un trait de pinceau en anneau, celui de l'accueil ; le verrouillage automatique vient après 5 minutes.
+Settled since: the brand color is a jade green, and the icon a brush stroke in a ring, that of the home; the automatic lock comes after 5 minutes.
 
 ### Sources
 
-- [Enable Banking – comptes liés en mode restreint](https://enablebanking.com/docs/api/linked-accounts/)
-- [Firefly III – mode restreint gratuit d'Enable Banking](https://docs.firefly-iii.org/tutorials/data-importer/eb/)
-- [Firefly III – fermeture des inscriptions GoCardless](https://docs.firefly-iii.org/how-to/data-importer/import/gocardless/)
-- [Supabase – mise en pause des projets gratuits](https://supabase.com/docs/guides/platform/project-pausing)
-- [ACPR – instruction sur l'enregistrement des PSIC](https://acpr.banque-france.fr/sites/default/files/media/2024/11/20/20241120_instruction_2019-i-22.pdf)
+- [Enable Banking – linked accounts in restricted mode](https://enablebanking.com/docs/api/linked-accounts/)
+- [Firefly III – free restricted mode of Enable Banking](https://docs.firefly-iii.org/tutorials/data-importer/eb/)
+- [Firefly III – closing of the GoCardless sign-ups](https://docs.firefly-iii.org/how-to/data-importer/import/gocardless/)
+- [Supabase – pausing of free projects](https://supabase.com/docs/guides/platform/project-pausing)
+- [ACPR – instruction on the registration of PSICs](https://acpr.banque-france.fr/sites/default/files/media/2024/11/20/20241120_instruction_2019-i-22.pdf)
