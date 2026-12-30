@@ -12,6 +12,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/late_changes/domain/usecases/make_change.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 
 part 'accounts_controller.g.dart';
 
@@ -127,10 +128,16 @@ class AccountsController extends _$AccountsController {
     bool Function()? totals,
   }) async {
     final refresher = ref.read(totalsRefresherProvider.notifier);
+    final spaces = ref.read(spacesRepositoryProvider);
     state = const AsyncLoading();
     final result = await action();
-    // The balance of the space may have moved, once the server has it.
-    if (result.isOk && (totals?.call() ?? true)) refresher.soon();
+    // The balance of the space may have moved, once the server has it, and
+    // its main currency with its current accounts. A failure stays silent:
+    // the change itself was saved, and the next sync tells.
+    if (result.isOk && (totals?.call() ?? true)) {
+      await spaces.refresh();
+      refresher.soon();
+    }
     if (!ref.mounted) return result;
     state = switch (result) {
       Ok() => const AsyncData(null),

@@ -59,7 +59,7 @@ A personal expense marked as shared (see the section Shared expenses) becomes vi
 
 ### Agreements between members and global authorization
 
-Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
+Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
 
 - Each member can **give their authorization for everything** in a shared space: the changes proposed by the other members then apply immediately, without waiting for their confirmation.
 - If all the members except the author of the change have given this authorization, the change applies as soon as it is made.
@@ -172,6 +172,19 @@ At the center of the home of each space, the **Available**; a tap on it shows th
 - **Available** = Balance − Reserved − expenses planned until the end of the month (detected recurring debits).
 
 Savings and investments are shown apart, in the Net worth of the Accounts tab.
+
+### Several currencies
+
+A space can hold accounts in several currencies. **Nothing is ever converted**: no rate is fetched, and no amount in one currency is added to an amount in another.
+
+- **Main currency.** Each space has one. It is the currency of most of its current accounts (EUR without any; when two currencies have as many accounts, it does not move) until a member chooses another one, or until the space plans something: a budget, a goal of the month, a provision or contributions never change currency by themselves, only by a member's choice. A chosen currency no longer follows the accounts, unless the member asks for the automatic choice again. In a shared space the choice is a shared setting: it goes through a request, like a budget, and can be undone from the history: undoing gives back the previous currency and the way it was set, whatever the accounts became since.
+- **What is planned is in the main currency**: budgets, the savings goal of the month, provisions, contributions. Changing the main currency keeps every amount and changes its currency (a €400 budget becomes a CHF 400 budget); the app says so before the change. Contributions change from the next month: the months already asked keep their currency, so that nobody who paid becomes late. A project starts in the main currency, or in that of the account it follows, and keeps it whatever the space chooses.
+- **Totals are given per currency**: balance header, summary of the month, net worth, balance of the shared expenses. One line per currency, never a sum of them.
+- **"Not counted".** Budgets and the ring only count the expenses in the main currency. What was spent in another currency during the budget month is shown beside them, per currency, as "not counted", instead of being left out silently. An expense in another currency attached to a provision is listed too. In the same way, a contribution is paid in the currency of the plan only: a transfer in another currency pays no part, and is shown beside the member who sent it as "not counted". Bars that compare months are in one currency, and tell what they leave out.
+- **Search.** An amount typed with a currency only finds that currency; typed without one, it finds all of them.
+- **Transfers.** Two transactions are recognized as the two sides of a transfer only when they have the same currency and opposite amounts. A transfer between two currencies never has equal amounts and is not guessed: the member gives each side the "Internal transfer" category by hand, which takes both out of the income and of the expenses. In the same way, a transaction pays a provision by itself only in the currency of the provision; a member can still attach one in another currency by hand. A provision only starts from a past payment in its own currency.
+- **Alerts.** The ceiling of the large expenses is an amount in the main currency of the space of the account: an expense in another currency is not compared with it. Budget alerts follow the budgets. The summary of a finished month speaks of the main currency.
+- **Later, if wanted:** a net worth converted at the daily rate of the ECB.
 
 ## Categories and categorization
 
@@ -349,7 +362,8 @@ V1 covers daily use by two; V1.1 adds comfort; V2 prepares the product.
 | Everyday offline changes (sorting, splitting, balance of a manual account, reading the alerts), saved when the network is back | V2 | Conflict handling deserves its own milestone |
 | Offline shared expenses and repayments | V2, afterwards | They first need a safeguard against duplicates; they will go through the same mechanism |
 | Offline votes, creations, budgets, provisions and settings | Out of scope | An agreement given on a stale screen would apply to something other than what was read |
-| Other sign-in methods, multi-currency, iOS | V2 | Useful for a product, not for the two of you |
+| Several currencies without conversion (main currency per space, totals per currency, "not counted" expenses) | V2 | One of the two may be paid or spend in another currency |
+| Other sign-in methods, converted net worth, iOS | V2, afterwards | Useful for a product, not for the two of you |
 | Statistics over several months (trends, comparisons) | V2 | Several months of history are needed |
 
 ## Technical architecture

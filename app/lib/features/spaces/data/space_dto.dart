@@ -15,14 +15,20 @@ abstract class SpaceDto with _$SpaceDto {
     @Default('common_balanced') String sharedExpenseMode,
     String? name,
     Map<String, int>? expenseSplit,
+    String? mainCurrency,
+    @Default(false) bool mainCurrencyChosen,
   }) = _SpaceDto;
 
   factory fromJson(Map<String, Object?> json) => _$SpaceDtoFromJson(json);
 
-  /// The columns to select.
-  static const columns =
+  /// The columns every server has.
+  static const columnsBeforeCurrencies =
       'id, kind, name, budget_month_start_day, combined_view, '
       'shared_expense_mode, expense_split';
+
+  /// The columns to select.
+  static const columns =
+      '$columnsBeforeCurrencies, main_currency, main_currency_chosen';
 }
 
 /// Converts [SharedExpenseMode] to and from its Postgres name.

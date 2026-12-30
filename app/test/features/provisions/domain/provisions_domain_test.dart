@@ -131,9 +131,12 @@ void main() {
 
     final francs = header(Currency('CHF'));
     final euros = header(Currency.eur);
-    expect(mainHeader([francs, euros]), euros);
-    expect(mainHeader([francs]), francs);
-    expect(mainHeader(const []), isNull);
+    final chf = Currency('CHF');
+    expect(mainHeader([francs, euros], Currency.eur), euros);
+    expect(mainHeader([francs, euros], chf), francs);
+    // Nothing in the main currency: the first there is.
+    expect(mainHeader([francs], Currency.eur), francs);
+    expect(mainHeader(const [], Currency.eur), isNull);
   });
 
   group('ProvisionChanges', () {

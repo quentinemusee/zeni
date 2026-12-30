@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:zeni/core/database/app_database.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
@@ -45,6 +46,8 @@ class DriftSpacesRepository implements SpacesRepository {
               expenseSplit: Value(
                 dto.expenseSplit == null ? null : jsonEncode(dto.expenseSplit),
               ),
+              mainCurrency: Value(dto.mainCurrency),
+              mainCurrencyChosen: Value(dto.mainCurrencyChosen),
             ),
         ]),
       );
@@ -65,5 +68,9 @@ extension on SpaceRow {
         : (jsonDecode(expenseSplit!) as Map<String, Object?>).map(
             (user, percent) => MapEntry(user, (percent! as num).toInt()),
           ),
+    givenCurrency: mainCurrency == null
+        ? null
+        : Currency.fromCode(mainCurrency!),
+    mainCurrencyChosen: mainCurrencyChosen,
   );
 }

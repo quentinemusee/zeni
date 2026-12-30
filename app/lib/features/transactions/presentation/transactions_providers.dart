@@ -398,6 +398,20 @@ List<MonthFlow> transactionMonths(Ref ref) {
     last: current,
     startDay: space.budgetMonthStartDay,
     count: 36,
+    main: space.mainCurrency,
+  );
+}
+
+/// What the matching transactions moved during [transactionMonths] in the
+/// other currencies, which those months leave out.
+@riverpod
+List<MoneyFlow> uncountedMonthFlows(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  if (space == null) return const [];
+  return MonthFlow.leftOut(
+    ref.watch(transactionMonthsProvider),
+    ref.watch(matchingTransactionsProvider),
+    startDay: space.budgetMonthStartDay,
   );
 }
 

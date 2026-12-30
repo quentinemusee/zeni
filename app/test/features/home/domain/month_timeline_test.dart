@@ -191,6 +191,19 @@ void main() {
       expect(timeline(budget: 30000).perDay, const Money.eur(0));
     });
 
+    test('leaves out a budget in another currency than the balance', () {
+      final month = MonthTimeline.build(
+        header: header(),
+        startsOn: DateTime(2026, 12),
+        endsOn: DateTime(2026, 12, 10),
+        today: DateTime(2026, 12, 6),
+        spent: const Money.eur(40000),
+        budget: Money(50000, Currency('CHF')),
+      );
+      expect(month.hasBudget, isFalse);
+      expect(month.limit, const Money.eur(102000));
+    });
+
     test('tells whether the budget sets the pace', () {
       // 100 € left in the budget, 620 € available.
       expect(timeline(budget: 50000).budgetSetsPace, isTrue);

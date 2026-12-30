@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_overview.dart';
 import 'package:zeni/features/budgets/domain/entities/spending_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
@@ -38,16 +39,20 @@ class SubjectOfBudget extends _$SubjectOfBudget {
   }
 }
 
-/// What was spent in [categoryId] (everything when `null`) each budget
-/// month up to the current one, oldest first: those of a year, or since the
-/// one shown when it is older.
+/// What was spent in [categoryId] (everything when `null`), in [currency],
+/// each budget month up to the current one, oldest first: those of a year, or
+/// since the one shown when it is older.
 @riverpod
-List<SpendingMonth> spendingMonths(Ref ref, String? categoryId) {
+List<SpendingMonth> spendingMonths(
+  Ref ref,
+  String? categoryId,
+  Currency currency,
+) {
   final last = ref.watch(currentBudgetMonthProvider);
   final startDay = ref.watch(currentSpaceProvider).value?.budgetMonthStartDay;
   if (last == null || startDay == null) return const [];
   final shown = ref.watch(shownBudgetMonthProvider) ?? last;
-  final spent = ref.watch(spentCentsProvider);
+  final spent = ref.watch(spentCentsProvider(currency));
   return SpendingMonth.series(
     ref.watch(savedTransactionsProvider).value ?? const [],
     spentCents: (transaction) => spent(transaction, categoryId: categoryId),

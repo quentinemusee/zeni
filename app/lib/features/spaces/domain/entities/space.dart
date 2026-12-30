@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/money.dart';
 
 /// Whether a space belongs to one user or is shared by several members.
 enum SpaceKind {
@@ -33,6 +34,8 @@ final class Space {
     this.combinedView = false,
     this.sharedExpenseMode = SharedExpenseMode.commonBalanced,
     this.expenseSplit,
+    this.givenCurrency,
+    this.mainCurrencyChosen = false,
   });
 
   /// The space id.
@@ -59,6 +62,18 @@ final class Space {
   /// null for equal parts.
   final Map<String, int>? expenseSplit;
 
+  /// The main currency the server gave: the one of what the space plans
+  /// (budgets, goals, provisions, contributions). `null` from a server that
+  /// has none yet.
+  final Currency? givenCurrency;
+
+  /// Whether a member chose the main currency; it follows the current
+  /// accounts of the space otherwise.
+  final bool mainCurrencyChosen;
+
+  /// The main currency: the euro when the server gave none.
+  Currency get mainCurrency => givenCurrency ?? Currency.eur;
+
   /// Whether this is the user's personal space.
   bool get isPersonal => kind == SpaceKind.personal;
 
@@ -71,6 +86,8 @@ final class Space {
       other.budgetMonthStartDay == budgetMonthStartDay &&
       other.combinedView == combinedView &&
       other.sharedExpenseMode == sharedExpenseMode &&
+      other.givenCurrency == givenCurrency &&
+      other.mainCurrencyChosen == mainCurrencyChosen &&
       sameSplit(other.expenseSplit, expenseSplit);
 
   @override
@@ -82,6 +99,8 @@ final class Space {
     combinedView,
     sharedExpenseMode,
     expenseSplit?.length,
+    givenCurrency,
+    mainCurrencyChosen,
   );
 
   @override

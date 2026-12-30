@@ -22,6 +22,7 @@ import 'package:zeni/features/budgets/presentation/budget_labels.dart';
 import 'package:zeni/features/budgets/presentation/budget_tile.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/budgets/presentation/months_page.dart';
@@ -62,6 +63,10 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
     });
     final overview = ref.watch(budgetOverviewProvider).value;
     final recap = ref.watch(monthRecapProvider);
+    // The main currency first; how the month went, and what one usually
+    // costs, are told in one currency.
+    final main = ref.watch(mainCurrencyProvider);
+    final told = ref.watch(shownMonthCurrencyProvider);
     // They tell what comes next, not how a month went.
     final provisions = recap == null
         ? ref.watch(provisionsProvider).value ?? const <Provision>[]
@@ -103,14 +108,19 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
             if (overview == null)
               const WaitingForSync()
             else ...[
-              for (final (index, summary) in overview.summaries.indexed)
+              if (recap != null) CurrencySwitch.ofMonth(overview),
+              for (final currency in overview.currencies(main)) ...[
+                if (currency != overview.currencies(main).first)
+                  const SizedBox(height: 8),
                 _Summary(
-                  summary: summary,
+                  summary: overview.summaryIn(currency)!,
                   overview: overview,
-                  // It is about the first currency only, as the months are.
-                  recap: index == 0 ? recap : null,
-                  months: index == 0,
+                  recap: currency == told ? recap : null,
+                  months: currency == told,
                 ),
+              ],
+              if (overview.uncounted.isNotEmpty)
+                _Uncounted(amounts: overview.uncounted),
               if (overview.totalBudget case final total?) ...[
                 const SizedBox(height: 12),
                 _Total(progress: total, overview: overview),
@@ -118,14 +128,11 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
               if (recap == null && noTargets) invitation,
               if (recap != null && recap.changes.isNotEmpty) ...[
                 SectionHeader(title: l10n.recapChanges),
-                MonthChanges(
-                  recap: recap,
-                  currency: overview.summaries.first.currency,
-                ),
+                MonthChanges(recap: recap, currency: told),
               ],
               if (recap != null && recap.unusual.isNotEmpty) ...[
                 SectionHeader(title: l10n.recapUnusual),
-                UnusualExpenses(recap: recap),
+                UnusualExpenses(recap: recap, currency: told),
               ],
               if (overview.categoryBudgets.isNotEmpty) ...[
                 SectionHeader(title: l10n.budgetByCategory),
@@ -179,6 +186,38 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What the month spent in other currencies than the main one: no budget
+/// counts it, and nothing is converted.
+class _Uncounted extends StatelessWidget {
+  const new({required this.amounts});
+
+  final List<Money> amounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.l10n.uncountedSpending(
+                amounts.map((amount) => context.money(amount)).join(', '),
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ),
+        ],
       ),
     );
   }

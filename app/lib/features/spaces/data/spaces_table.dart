@@ -20,6 +20,11 @@ class SpacesTable extends Table {
   /// equal parts.
   TextColumn get expenseSplit => text().nullable()();
 
+  /// ISO 4217; null from a server that has no main currency yet.
+  TextColumn get mainCurrency => text().nullable()();
+  BoolColumn get mainCurrencyChosen =>
+      boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

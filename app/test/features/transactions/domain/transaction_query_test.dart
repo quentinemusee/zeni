@@ -6,16 +6,19 @@ import 'package:zeni/features/transactions/domain/entities/transaction_query.dar
 /// Wednesday.
 final today = DateTime(2026, 12, 16, 10, 30);
 
-AccountTransaction transaction(int cents, [DateTime? bookedAt]) =>
-    AccountTransaction(
-      id: 't',
-      accountId: 'a',
-      spaceId: 's',
-      bookedAt: bookedAt ?? DateTime(2026, 12, 5),
-      amount: Money.eur(cents),
-      rawLabel: '',
-      normalizedLabel: '',
-    );
+AccountTransaction transaction(
+  int cents, [
+  DateTime? bookedAt,
+  Currency currency = Currency.eur,
+]) => AccountTransaction(
+  id: 't',
+  accountId: 'a',
+  spaceId: 's',
+  bookedAt: bookedAt ?? DateTime(2026, 12, 5),
+  amount: Money(cents, currency),
+  rawLabel: '',
+  normalizedLabel: '',
+);
 
 TransactionQuery parse(String text) =>
     TransactionQuery.parse(text, today: today);
@@ -69,6 +72,44 @@ void main() {
       expect(amounts('50 €'), (5000, 5000));
       expect(amounts('50eur'), (5000, 5000));
       expect(amounts('1 000 000 €'), (100000000, 100000000));
+    });
+
+    test('looks for an amount in the currency it was typed with', () {
+      Currency? typed(String text) =>
+          (parse(text).parts.single as AmountPart).currency;
+      bool finds(String text, int cents, String code) =>
+          parse(text)
+              .matches(transaction(cents, null, Currency.fromCode(code)), '');
+      expect(typed('100,00'), isNull);
+      expect(typed('> 100'), isNull);
+      expect(typed('100 €'), Currency.eur);
+      expect(typed('100 euros'), Currency.eur);
+      expect(typed('100chf'), Currency('CHF'));
+      expect(typed(r'100 $'), Currency('USD'));
+      expect(typed('1 000 £'), Currency('GBP'));
+      expect(typed('entre 10 et 20 CHF'), Currency('CHF'));
+      expect(typed('entre 10 € et 20'), Currency.eur);
+      // No amount is between euros and francs.
+      expect(
+        [
+          for (final part in parse('entre 10 € et 20 CHF').parts)
+            (part as AmountPart).currency,
+        ],
+        [Currency.eur, Currency('CHF')],
+      );
+
+      for (final code in ['EUR', 'CHF']) {
+        expect(finds('100,00', -10000, code), isTrue, reason: code);
+        expect(finds('> 50', -10000, code), isTrue, reason: code);
+      }
+      expect(finds('100 €', -10000, 'EUR'), isTrue);
+      expect(finds('100 €', -10000, 'CHF'), isFalse);
+      expect(finds('> 50 CHF', -10000, 'EUR'), isFalse);
+      expect(finds('> 50 CHF', -10000, 'CHF'), isTrue);
+      // A yen has no hundredths.
+      expect(finds('100 ¥', -100, 'JPY'), isTrue);
+      expect(finds('100', -100, 'JPY'), isTrue);
+      expect(finds('100,00', -10000, 'JPY'), isFalse);
     });
 
     test('leaves unfinished amounts to the text', () {

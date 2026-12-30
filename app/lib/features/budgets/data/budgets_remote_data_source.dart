@@ -95,6 +95,27 @@ class BudgetsRemoteDataSource {
     month,
   )).map(BudgetProgressDto.fromJson).toList();
 
+  /// See `public.uncounted_spending`: what [month] spent in each currency
+  /// other than the main one of the space. A server that does not have it
+  /// yet tells nothing.
+  Future<List<({String currency, int spentCents})>> fetchUncounted(
+    String spaceId,
+    DateTime month,
+  ) async {
+    try {
+      return [
+        for (final row in await _rows('uncounted_spending', spaceId, month))
+          (
+            currency: row['currency'] as String,
+            spentCents: (row['spent_cents'] as num).toInt(),
+          ),
+      ];
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return const [];
+    }
+  }
+
   /// See `public.savings_goal_progress`.
   Future<List<SavingsGoalProgressDto>> fetchGoals(
     String spaceId,

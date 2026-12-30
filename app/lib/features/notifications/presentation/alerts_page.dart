@@ -12,7 +12,6 @@ import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/contributions/presentation/contribution_texts.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
-import 'package:zeni/features/notifications/domain/usecases/large_expenses.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/change_alerts.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
@@ -243,10 +242,14 @@ class _LargeExpenseAlert extends ConsumerWidget {
 
   final Money? limit;
 
-  Future<void> _chooseAnother(BuildContext context, WidgetRef ref) async {
+  Future<void> _chooseAnother(
+    BuildContext context,
+    WidgetRef ref,
+    Currency currency,
+  ) async {
     final l10n = context.l10n;
     Money? parse(String? text) =>
-        switch (Money.tryParse(text ?? '', Currency.eur)) {
+        switch (Money.tryParse(text ?? '', currency)) {
           final amount? when amount.cents > 0 => amount,
           _ => null,
         };
@@ -255,7 +258,7 @@ class _LargeExpenseAlert extends ConsumerWidget {
       title: l10n.alertsOtherAmount,
       label: l10n.alertsLargeExpensesFrom,
       keyboard: const TextInputType.numberWithOptions(decimal: true),
-      unit: Currency.eur.code,
+      unit: currency.code,
       check: (text) => parse(text) == null ? l10n.amountPositive : null,
     );
     final amount = parse(text);
@@ -266,10 +269,15 @@ class _LargeExpenseAlert extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final limit = this.limit;
     final expenses = ref.watch(largeExpensesProvider);
+    // The limit is a number: each space reads it in its main currency, and
+    // so does this page, for the space shown.
+    final limit = switch (this.limit) {
+      final limit? => Money(limit.cents, expenses.currency),
+      null => null,
+    };
     final told = [if (limit != null) ...expenses.from(limit)];
-    final offered = {...LargeExpenses.choices, ?limit}.toList()
+    final offered = {...expenses.choices, ?limit}.toList()
       ..sort((a, b) => a.compareTo(b));
     void choose(Money? amount) =>
         changeAlerts(context, ref, (s) => s.withLargeExpense(amount));
@@ -300,7 +308,8 @@ class _LargeExpenseAlert extends ConsumerWidget {
               ),
             ActionChip(
               label: Text(l10n.alertsOther),
-              onPressed: () => unawaited(_chooseAnother(context, ref)),
+              onPressed: () =>
+                  unawaited(_chooseAnother(context, ref, expenses.currency)),
             ),
           ],
         ),

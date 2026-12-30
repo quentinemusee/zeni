@@ -6,10 +6,12 @@ typedef _Counted = ({
   String? userId,
   BudgetMonth month,
   bool isExtra,
+  bool counts,
 });
 
 /// The contributions to the joint accounts, by the rules of
-/// `20261227100000_contributions.sql`. Who sent a transfer is found from what
+/// `20261227100000_contributions.sql` and `20270101100000_currencies.sql`.
+/// Who sent a transfer is found from what
 /// the user said of the one before, from the name in the label or from the
 /// amount; the server also looks at the accounts it left.
 extension _FakeContributions on FakeSupabase {
@@ -107,6 +109,7 @@ extension _FakeContributions on FakeSupabase {
       for (final series in _recurring(space))
         for (final row in data.transactions)
           if (FakeSupabase._cents(series) < 0 &&
+              row['currency'] == _currency(space) &&
               row['account_id'] == series['account_id'] &&
               row['booked_at'] == series['last_booked_on'] &&
               row['amount_cents'] == series['amount_cents'] &&
@@ -132,7 +135,7 @@ extension _FakeContributions on FakeSupabase {
           {
             'kind': kind,
             'item_id': id,
-            'currency': 'EUR',
+            'currency': _currency(space),
             'amount_cents': cents,
           },
     ];
@@ -198,7 +201,7 @@ extension _FakeContributions on FakeSupabase {
     final shares = p['p_mode'] == 'custom'
         ? weights
         : splitNeed(
-            Money.eur(need),
+            Money(need, Currency.fromCode(_currency(space))),
             weights,
           )!.map((userId, share) => MapEntry(userId, share.cents));
     return _askForPlan(space, {
@@ -208,7 +211,7 @@ extension _FakeContributions on FakeSupabase {
         space,
         _current(space),
       ).map(FakeSupabase._cents).fold<int>(0, (sum, cents) => sum + cents),
-      'currency': 'EUR',
+      'currency': _currency(space),
       'due_day': dueDay,
       'shares': <String, Object?>{...shares},
     });
@@ -235,12 +238,18 @@ extension _FakeContributions on FakeSupabase {
   void _setPlan(Object? space, Row payload) {
     final startDay = _startDay(space);
     final inForce = _planAt(space, _current(space));
-    final starts = firstContributionMonth(
+    var starts = firstContributionMonth(
       today: data.today,
       startDay: startDay,
       dueDay: (payload['due_day'] ?? inForce?['due_day'] ?? 31) as int,
       inForce: inForce == null ? null : ContributionPlan.fromState(inForce),
     );
+    // A month asked in another currency stays as it was asked.
+    if (starts == _current(space) &&
+        inForce != null &&
+        inForce['currency'] != _currency(space)) {
+      starts = starts.next;
+    }
     data.contributionPlans.removeWhere(
       (row) =>
           row['space_id'] == space &&
@@ -277,24 +286,32 @@ extension _FakeContributions on FakeSupabase {
     return byDay != 0 ? byDay : '${a['id']}'.compareTo('${b['id']}');
   }
 
-  /// The month each transfer counts in, in the order they came: the first
-  /// whose share its sender has not paid yet, of the month before, its own
-  /// one and the next.
-  List<_Counted> _ledger(Object? space) {
-    final startDay = _startDay(space);
+  /// The transfers whose sender is known, in the order they came.
+  List<(Row, String?)> _sent(Object? space) {
     final senders = {
       for (final row in data.contributions)
         if (row['space_id'] == space && row['source'] != 'rejected')
           row['transaction_id']: row['user_id'] as String?,
     };
+    return [
+      for (final row in [...data.transactions]..sort(_byDay))
+        if (senders.containsKey(row['id'])) (row, senders[row['id']]),
+    ];
+  }
+
+  /// The currency the shares of [month] are asked in.
+  Object? _askedIn(Object? space, BudgetMonth month) =>
+      _planAt(space, month)?['currency'] ?? _currency(space);
+
+  /// The month each transfer counts in, in the order they came: the first
+  /// whose share its sender has not paid yet, of the month before, its own
+  /// one and the next. One in another currency than those shares does not
+  /// count, and is told in its own month.
+  List<_Counted> _ledger(Object? space) {
+    final startDay = _startDay(space);
     final paid = <(String?, BudgetMonth), int>{};
     final counted = <_Counted>[];
-    final transfers = [
-      for (final row in data.transactions)
-        if (senders.containsKey(row['id'])) row,
-    ]..sort(_byDay);
-    for (final row in transfers) {
-      final userId = senders[row['id']];
+    for (final (row, userId) in _sent(space)) {
       final day = _dayOf(row);
       final own = BudgetMonth.containing(day, startDay: startDay);
       BudgetMonth? chosen;
@@ -305,7 +322,7 @@ extension _FakeContributions on FakeSupabase {
         own.previous,
       ].indexed) {
         final plan = _planAt(space, month);
-        if (plan == null) continue;
+        if (plan == null || plan['currency'] != row['currency']) continue;
         final share = _shareOf(plan, userId);
         final due = contributionDueOn(
           month,
@@ -328,11 +345,13 @@ extension _FakeContributions on FakeSupabase {
           ifAbsent: () => FakeSupabase._cents(row),
         );
       }
+      final counts = chosen != null || row['currency'] == _askedIn(space, own);
       counted.add((
         transaction: row,
         userId: userId,
         month: chosen ?? own,
-        isExtra: chosen == null && _planAt(space, own) != null,
+        isExtra: counts && chosen == null && _planAt(space, own) != null,
+        counts: counts,
       ));
     }
     return counted;
@@ -385,7 +404,7 @@ extension _FakeContributions on FakeSupabase {
         var (received, extra) = (0, 0);
         String? arrivedOn;
         for (final line in own) {
-          if (line.userId != userId) continue;
+          if (line.userId != userId || !line.counts) continue;
           final cents = FakeSupabase._cents(line.transaction);
           if (line.isExtra) {
             extra += cents;
@@ -401,7 +420,7 @@ extension _FakeContributions on FakeSupabase {
         rows.add({
           'month': DemoHousehold.day(month.key),
           'user_id': userId,
-          'currency': 'EUR',
+          'currency': _askedIn(space, month),
           'expected_cents': isAsked ? share : null,
           'received_cents': received,
           'extra_cents': extra,
@@ -520,7 +539,8 @@ extension _FakeContributions on FakeSupabase {
         final due = DateTime.parse('${row['due_on']}');
         final missing =
             (row['expected_cents']! as int) - (row['received_cents']! as int);
-        if (_dayOf(transfer).difference(due).inDays.abs() <= 10 &&
+        if (transfer['currency'] == row['currency'] &&
+            _dayOf(transfer).difference(due).inDays.abs() <= 10 &&
             (missing - FakeSupabase._cents(transfer)).abs() < 100) {
           (guesses[transfer['id']] ??= {}).add('${row['user_id']}');
         }
@@ -533,10 +553,12 @@ extension _FakeContributions on FakeSupabase {
     if (!_isShared(space)) return const [];
     _recognize(space);
     return [
-      for (final (:transaction, :userId, :month, :isExtra) in _ledger(space))
+      for (final (:transaction, :userId, :month, :isExtra, :counts) in _ledger(
+        space,
+      ))
         {
           'transaction_id': transaction['id'],
-          'status': 'known',
+          'status': counts ? 'known' : 'uncounted',
           'user_id': userId,
           'month': DemoHousehold.day(month.key),
           'exceptional': isExtra,

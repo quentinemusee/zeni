@@ -20,8 +20,10 @@ import 'package:zeni/features/budgets/presentation/budget_spending.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/notifications/presentation/budget_alerts.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/category.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -49,14 +51,20 @@ class BudgetDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final overview = ref.watch(budgetOverviewProvider).value;
+    // A budget is in the main currency; a category is told in the one of the
+    // months that led to it, and its budget says nothing of another one.
+    final main = ref.watch(mainCurrencyProvider);
+    final told = budgetId == null ? ref.watch(figuresCurrencyProvider) : main;
     BudgetProgress? budgetIn(BudgetOverview? overview) => overview?.budgets
         .where(
           (budget) => budgetId == null
-              ? budget.categoryId == this.categoryId
+              ? budget.categoryId == this.categoryId &&
+                    budget.amount.currency == told
               : budget.budgetId == budgetId,
         )
         .firstOrNull;
     final progress = budgetIn(overview);
+    final currency = progress?.amount.currency ?? told;
     // A budget that ended is still part of the months before.
     final current = ref.watch(currentBudgetOverviewProvider).value;
     final ongoing = budgetIn(current);
@@ -71,10 +79,10 @@ class BudgetDetailPage extends ConsumerWidget {
     final today = ref.watch(clockProvider);
     final months = subject == null
         ? const <SpendingMonth>[]
-        : ref.watch(spendingMonthsProvider(categoryId));
+        : ref.watch(spendingMonthsProvider(categoryId, currency));
     final shown = months.where((m) => m.month == month).firstOrNull;
     final operations = shown?.transactions ?? const <AccountTransaction>[];
-    final spent = ref.watch(spentCentsProvider);
+    final spent = ref.watch(spentCentsProvider(currency));
     final yearly = progress == null || shown == null
         ? 0
         : progress.spent.cents - shown.cents;
@@ -136,14 +144,11 @@ class BudgetDetailPage extends ConsumerWidget {
                                       recap: ref.watch(
                                         monthAgainstOthersProvider(
                                           overview.month,
+                                          currency,
                                         ),
                                       ),
-                                      currency:
-                                          overview
-                                              .summaries
-                                              .firstOrNull
-                                              ?.currency ??
-                                          Currency.eur,
+                                      currency: currency,
+                                      canLimit: currency == main,
                                     )
                                   // The budget did not exist this month.
                                   : Text(l10n.budgetNotThatMonth),
@@ -172,7 +177,7 @@ class BudgetDetailPage extends ConsumerWidget {
                             selected: item.month == month,
                             semanticLabel: l10n.transactionsMonthSpent(
                               l10n.formatMonth(item.month.key, today),
-                              context.money(Money.eur(item.cents)),
+                              context.money(Money(item.cents, currency)),
                             ),
                           ),
                       ],
@@ -193,7 +198,7 @@ class BudgetDetailPage extends ConsumerWidget {
                       ),
                       title: Text(l10n.budgetYearlyShare),
                       trailing: Text(
-                        context.money(-Money.eur(yearly)),
+                        context.money(-Money(yearly, currency)),
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
                       onTap: () => unawaited(
@@ -243,6 +248,7 @@ class _NoLimit extends StatelessWidget {
     required this.cents,
     required this.recap,
     required this.currency,
+    required this.canLimit,
   });
 
   final Category category;
@@ -253,6 +259,9 @@ class _NoLimit extends StatelessWidget {
   /// This month against the ones before it.
   final MonthRecap? recap;
   final Currency currency;
+
+  /// Whether a budget would count what is told: it is in the main currency.
+  final bool canLimit;
 
   @override
   Widget build(BuildContext context) {
@@ -288,7 +297,7 @@ class _NoLimit extends StatelessWidget {
                 : l10n.spendingAverage(usual),
             style: muted,
           ),
-        if (!category.isSystem) ...[
+        if (canLimit && !category.isSystem) ...[
           const SizedBox(height: 16),
           FilledButton.tonalIcon(
             icon: const Icon(Icons.speed_outlined),

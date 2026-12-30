@@ -27,6 +27,7 @@ import 'package:zeni/features/notifications/presentation/notifications_providers
 import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
 import 'package:zeni/features/settings/presentation/crash_reporting.dart';
 import 'package:zeni/features/settings/presentation/settings_controller.dart';
+import 'package:zeni/features/sharing/presentation/main_currency.dart';
 import 'package:zeni/features/sharing/presentation/member_avatar.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
@@ -131,6 +132,11 @@ class SettingsPage extends ConsumerWidget {
                     ),
                     onTap: () =>
                         unawaited(chooseMonthStart(context, ref, personal)),
+                  ),
+                if (personal != null)
+                  MainCurrencyTile(
+                    space: personal,
+                    leading: const Icon(Icons.currency_exchange),
                   ),
                 // It only serves a group.
                 if (profile != null && (hasGroup || profile.income != null))

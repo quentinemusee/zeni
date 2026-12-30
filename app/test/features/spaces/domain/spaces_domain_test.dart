@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/domain/usecases/watch_personal_space.dart';
 
@@ -22,6 +23,27 @@ void main() {
       expect(personal.hashCode, same.hashCode);
       expect(personal, isNot(shared));
       expect(shared.toString(), contains('Home'));
+    });
+
+    test('has the main currency the server gave, the euro without one', () {
+      final chf = Currency('CHF');
+      final swiss = Space(
+        id: 's1',
+        kind: SpaceKind.personal,
+        givenCurrency: chf,
+        mainCurrencyChosen: true,
+      );
+      expect(swiss.mainCurrency, chf);
+      expect(swiss, isNot(personal));
+      expect(
+        swiss,
+        isNot(Space(id: 's1', kind: SpaceKind.personal, givenCurrency: chf)),
+      );
+      expect(swiss.hashCode, isNot(personal.hashCode));
+      // An older server tells nothing.
+      expect(personal.givenCurrency, isNull);
+      expect(personal.mainCurrency, Currency.eur);
+      expect(personal.mainCurrencyChosen, isFalse);
     });
 
     test('compares default splits by member and part', () {

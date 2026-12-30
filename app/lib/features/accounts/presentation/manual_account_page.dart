@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/sync/edited_item.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
+import 'package:zeni/core/ui/choose_one.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/read_only.dart';
@@ -15,6 +17,7 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
+import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// Creates a manual account, or edits the one with [accountId]; gives the id
@@ -52,6 +55,10 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
   late final TextEditingController _institution;
   late final TextEditingController _balance;
   late AccountKind _kind;
+
+  /// The currency chosen for a new account; the main one of the space until
+  /// then.
+  Currency? _chosen;
   bool _balanceInitialized = false;
 
   @override
@@ -88,7 +95,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
-    final currency = widget.account?.balance.currency ?? Currency.eur;
+    final currency = _currency(space);
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final changes = ref.read(lateChangesProvider.notifier);
@@ -107,13 +114,21 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     if (mounted) closePage(context, saved.id);
   }
 
+  /// The currency of the account: its own, which never changes, or for a new
+  /// one the choice of the user, the main currency of [space] first.
+  Currency _currency(Space? space) =>
+      widget.account?.balance.currency ??
+      _chosen ??
+      space?.mainCurrency ??
+      Currency.eur;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final busy = ref.watch(accountsControllerProvider).isLoading;
     // Keeps the personal space loaded for _save.
-    ref.watch(currentSpaceProvider);
-    final currency = widget.account?.balance.currency ?? Currency.eur;
+    final space = ref.watch(currentSpaceProvider).value;
+    final currency = _currency(space);
     // Without a connection the phone keeps a balance, and nothing else.
     final balanceOnly =
         widget.account != null && ReadOnly.keeping(context, 'balance');
@@ -175,6 +190,31 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
                   : (selection) => setState(() => _kind = selection.single),
             ),
             const SizedBox(height: 24),
+            if (widget.account == null) ...[
+              // A page of its own rather than a menu: with large letters,
+              // the end of a menu goes under the buttons of the phone.
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.fieldCurrency),
+                subtitle: Text(currency.code),
+                trailing: const Icon(Icons.expand_more),
+                onTap: () async {
+                  final chosen = await chooseOne(
+                    context,
+                    title: l10n.fieldCurrency,
+                    options: offeredCurrencies(
+                      space?.mainCurrency ?? Currency.eur,
+                    ),
+                    current: currency,
+                    label: (offered) => offered.code,
+                  );
+                  if (chosen != null && mounted) {
+                    setState(() => _chosen = chosen);
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
             TextFormField(
               controller: _balance,
               decoration: InputDecoration(

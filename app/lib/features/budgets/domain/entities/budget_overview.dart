@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_progress.dart';
@@ -17,6 +18,7 @@ final class BudgetOverview {
     this.summaries = const [],
     this.budgets = const [],
     this.goals = const [],
+    this.uncounted = const [],
   });
 
   /// The space.
@@ -39,6 +41,19 @@ final class BudgetOverview {
 
   /// The monthly savings goal and the projects.
   final List<SavingsGoalProgress> goals;
+
+  /// What the month spent in each currency other than the main one of the
+  /// space, by code: no budget counts it.
+  final List<Money> uncounted;
+
+  /// The currencies the month has figures in, [main] first when it is one of
+  /// them, then by code.
+  List<Currency> currencies(Currency main) =>
+      mainFirst(summaries.map((summary) => summary.currency), main);
+
+  /// The figures of the month in [currency], `null` when it has none.
+  MonthSummary? summaryIn(Currency currency) =>
+      summaries.where((summary) => summary.currency == currency).firstOrNull;
 
   /// The budget of the month's total spending, if any.
   BudgetProgress? get totalBudget =>
@@ -73,11 +88,7 @@ final class BudgetOverview {
 
   /// What was spent in [currency].
   Money spentIn(Currency currency) =>
-      summaries
-          .map((summary) => summary.spent)
-          .where((spent) => spent.currency == currency)
-          .firstOrNull ??
-      Money.zero(currency);
+      summaryIn(currency)?.spent ?? Money.zero(currency);
 
   /// The monthly savings goal, if any.
   SavingsGoalProgress? get monthlyGoal =>

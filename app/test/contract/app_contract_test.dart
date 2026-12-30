@@ -38,8 +38,13 @@ const _embedded = {
 };
 
 String _contract(FakeSupabase server) {
-  // What starts empty: columns, tables, and the only kind of notification
-  // Camille has not received.
+  // What starts empty: columns, tables, the only kind of notification
+  // Camille has not received, and what a second currency brings.
+  server.data.addSwissAccount();
+  server.functions['set_space_currency']!.run({
+    'p_space_id': DemoHousehold.homeSpace,
+    'p_currency': 'CHF',
+  });
   server.data.profiles.single['monthly_income_cents'] = 240000;
   server.data.notifications.add({
     'id': 'notification-contribution',

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/entities/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/budget_spending.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/presentation/notifications_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -15,19 +17,13 @@ import 'package:zeni/features/transactions/presentation/transactions_providers.d
 
 part 'month_recap_providers.g.dart';
 
-/// [month] against the ones before it, in the space shown and in the
-/// currency of its figures; `null` until synced.
+/// [month] against the ones before it, in the space shown and in [currency]:
+/// amounts of two currencies are never compared. `null` until synced.
 @riverpod
-MonthRecap? monthAgainstOthers(Ref ref, BudgetMonth month) {
+MonthRecap? monthAgainstOthers(Ref ref, BudgetMonth month, Currency currency) {
   final space = ref.watch(currentSpaceProvider).value;
   final transactions = ref.watch(savedTransactionsProvider).value;
-  final currency = ref
-      .watch(budgetOverviewProvider)
-      .value
-      ?.summaries
-      .firstOrNull
-      ?.currency;
-  if (space == null || transactions == null || currency == null) return null;
+  if (space == null || transactions == null) return null;
   return MonthRecap.of(
     transactions.where((t) => t.amount.currency == currency),
     month: month,
@@ -41,14 +37,19 @@ MonthRecap? monthAgainstOthers(Ref ref, BudgetMonth month) {
   );
 }
 
-/// How the month shown went; `null` until it is over.
+/// How the month shown went, in the currency it is told in; `null` until it
+/// is over, or when it has no figures.
 @riverpod
 MonthRecap? monthRecap(Ref ref) {
-  final shown = ref.watch(budgetOverviewProvider).value?.month;
+  final overview = ref.watch(budgetOverviewProvider).value;
   final current = ref.watch(currentBudgetMonthProvider);
-  return shown == null || current == null || shown.compareTo(current) >= 0
+  final currency = ref.watch(shownMonthCurrencyProvider);
+  return overview == null ||
+          current == null ||
+          overview.month.compareTo(current) >= 0 ||
+          overview.summaryIn(currency) == null
       ? null
-      : ref.watch(monthAgainstOthersProvider(shown));
+      : ref.watch(monthAgainstOthersProvider(overview.month, currency));
 }
 
 /// How many transactions of [month] are still to sort.
@@ -103,7 +104,7 @@ BudgetMonth? endedMonth(Ref ref) {
 
   final ended = overview.month.previous;
   final spending = ref
-      .watch(spendingMonthsProvider(null))
+      .watch(spendingMonthsProvider(null, ref.watch(mainCurrencyProvider)))
       .where((spending) => spending.month == ended)
       .firstOrNull;
   if (spending == null || spending.transactions.isEmpty) return null;
