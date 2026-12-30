@@ -289,7 +289,7 @@ export function pushText<K extends NotificationKind>(
 
 /** Says which shared space a text is about. */
 function inSpace(notification: NotificationContent, text: string): string {
-  return notification.space_name === null ? text : `${notification.space_name} · ${text}`;
+  return notification.space_name === null ? text : `${short(notification.space_name)} · ${text}`;
 }
 
 /** What comes into a shared space is mostly what its members pay. */
@@ -307,15 +307,17 @@ function budgetName(
   if (notification.payload.category_id === null) return wholeMonth;
   // A renamed category keeps its key.
   const key = notification.category_key;
-  return notification.category_name ?? (key === null ? null : CATEGORY_NAMES[key]?.[locale]) ??
-    "Budget";
+  const name = notification.category_name;
+  return (name === null ? null : short(name)) ??
+    (key === null ? null : CATEGORY_NAMES[key]?.[locale]) ?? "Budget";
 }
 
 function authorName(
   { payload }: NotificationContent<"change_request" | "change_applied">,
   locale: Locale,
 ): string {
-  return payload.author_name ?? { fr: "Un ancien membre", en: "A former member" }[locale];
+  const name = payload.author_name;
+  return name === null ? { fr: "Un ancien membre", en: "A former member" }[locale] : short(name);
 }
 
 function requestName(
@@ -336,6 +338,19 @@ function amountOf(
 }
 
 const LABEL_LENGTH = 60;
+
+/** What the app lets a member, a space or a category be called. */
+const NAME_LENGTH = 50;
+
+/**
+ * A name a member chose, on one line and no longer than the app allows:
+ * whatever the database holds, it does not push the rest of the text away.
+ */
+function short(name: string): string {
+  // deno-lint-ignore no-control-regex
+  const line = name.replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
+  return line.length <= NAME_LENGTH ? line : `${line.slice(0, NAME_LENGTH - 1).trimEnd()}…`;
+}
 
 /** An amount in a bank label: "45,90", "1 234.56 EUR", "50€". */
 const AMOUNT =

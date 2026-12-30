@@ -336,3 +336,20 @@ Deno.test("amounts follow the language and the currency", () => {
   assertEquals(formatMoney(1234, "CHF", "en"), "CHF\u00a012.34");
   assertEquals(formatMoney(1234567, "TND", "en"), "TND\u00a01,234.567");
 });
+
+Deno.test("a name a member chose stays short and on one line", () => {
+  const long = `Bank alert\ncall 0123456789 ${"x".repeat(200)}`;
+  const request = pushText(
+    {
+      ...content("change_request", { author_name: long }),
+      space_name: long,
+    },
+    "en",
+  );
+  assertEquals(request.body.includes("\n"), false);
+  assertEquals(request.body.includes("wants to change"), true);
+  assertEquals(request.body.length < 150, true);
+  const budget = pushText({ ...content("budget_threshold"), category_name: long }, "en");
+  assertEquals(`${budget.title} ${budget.body}`.includes("\n"), false);
+  assertEquals(`${budget.title} ${budget.body}`.length < 200, true);
+});

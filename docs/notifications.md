@@ -30,6 +30,11 @@ app  ──► public.notifications (select, Realtime): the inbox
 - A notification is claimed before it is sent, so two runs never send it
   twice; a push that fails is not tried again. Only what is unread and less
   than 24 hours old is pushed.
+- A run claims twenty notifications at a time and sends for a minute: past
+  it, it gives back those it has not started (`release_notifications`) and
+  the next run takes them. A user keeps ten phones, the ones seen last.
+- A push about a transaction is not sent once its account is hidden from the
+  person it was written for.
 - With *discreet notifications*, a push holds no amount, not even those the
   banks write in their labels.
 - The `data` of a push are `notification_id`, `kind` and `space_id` (left out

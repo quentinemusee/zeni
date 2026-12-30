@@ -36,6 +36,7 @@ function fakes({ evaluation }: { evaluation?: Error } = {}) {
       waiting = [];
       return Promise.resolve(claimed);
     },
+    release: () => Promise.resolve(),
     forgetDevices: () => Promise.resolve(),
   };
   const sender: PushSender = {
