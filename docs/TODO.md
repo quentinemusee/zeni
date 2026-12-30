@@ -30,6 +30,15 @@ Last update: 30 December 2026.
   (Authentication, Providers) whether it is open on `zeni-dev` beside Google,
   and close it if it is not wanted.
 
+## Decided by default, say so if you want otherwise
+
+- [ ] **Several currencies**: built without conversion. Each space has a main
+  currency (the one of most current accounts, changeable); budgets and the
+  ring are in it; every total is given per currency; what is in another
+  currency is shown as "not counted" instead of being left out silently. A
+  transfer between two currencies is only paired by hand. A converted net
+  worth at the daily rate of the ECB can come later if wanted.
+
 ## For the coming milestones
 
 - [ ] **Other sign-in methods**: choose which ones (email, Apple…), then set
