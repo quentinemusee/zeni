@@ -25,6 +25,9 @@ enum SpaceRequestKind {
 
   /// The main currency of the space.
   mainCurrency,
+
+  /// Two common accounts that are the same one.
+  accountMerge,
 }
 
 /// Where a request stands.
@@ -96,12 +99,13 @@ final class SpaceRequest {
   bool get isDeletion => payload['deleted'] == true;
 
   /// Whether [userId] can undo it: an applied change that did without them
-  /// (they neither asked for it nor accepted it), a combined view excepted
-  /// (it is asked for again instead). The server also refuses a change that
-  /// another one replaced since.
+  /// (they neither asked for it nor accepted it). A combined view is asked for
+  /// again instead, and merged accounts do not come apart. The server also
+  /// refuses a change that another one replaced since.
   bool canBeRevertedBy(String userId) =>
       status == SpaceRequestStatus.applied &&
       kind != SpaceRequestKind.combinedView &&
+      kind != SpaceRequestKind.accountMerge &&
       createdBy != userId &&
       votes[userId] != true;
 

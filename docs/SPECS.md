@@ -59,11 +59,11 @@ A personal expense marked as shared (see the section Shared expenses) becomes vi
 
 ### Agreements between members and global authorization
 
-Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
+Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, two common accounts that are the same one, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
 
 - Each member can **give their authorization for everything** in a shared space: the changes proposed by the other members then apply immediately, without waiting for their confirmation.
 - If all the members except the author of the change have given this authorization, the change applies as soon as it is made.
-- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there.
+- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there. Accounts that became one are the exception: they do not come apart.
 - The authorization is off by default and can be withdrawn at any time.
 - It never covers what belongs to one person alone: the visibility of their personal accounts, their declared income, their personal categories. Only their owner changes them.
 
@@ -577,6 +577,10 @@ Then, V2:
    - Done when: a change made in the subway arrives only once, and a choice made meanwhile on the other phone is never overwritten without saying so.
 10. **Offline shared expenses and repayments** — sharing an expense, changing its split, stopping to share it and noting a repayment without a network, through the same mechanism.
     - Done when: a repayment noted by both members, one of them without a connection, counts once, or twice only if the user says so.
+11. **Several months and several currencies** — the months side by side; a main currency per space, nothing converted, nothing left out silently.
+    - Done when: no total mixes two currencies, and an expense that a budget does not count says so.
+
+The milestones of V1, V1.1 and V2 above are developed. What remains is marked "afterwards" in the roadmap, and the trials on a real phone are in `docs/TODO.md`.
 
 ### Getting started in Claude Code
 

@@ -12,6 +12,12 @@ Last update: 30 December 2026.
   check the lines it gives.
 - [ ] Open "Month after month" from the Budget tab with real accounts. After
   adding an account in use, the tab says which one it waits for.
+- [ ] Reconnect one bank. The code the bank returns is now bound to its request,
+  as the documentation of Enable Banking describes, which could not be tried
+  without a real bank. If the bank is refused, tell Claude: the accounts already
+  linked keep working meanwhile.
+- [ ] In airplane mode, share an expense and note a repayment, then turn the
+  network back on: both are saved, once.
 
 ## Once development is finished
 

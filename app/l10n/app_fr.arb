@@ -907,6 +907,7 @@
   "mainCurrencyFollowHint": "La devise de la plupart des comptes courants",
   "mainCurrencyWarning": "Les budgets, l'objectif du mois et les dépenses annuelles gardent leurs montants et changent de devise : 400 reste 400. Les contributions font de même dès le mois prochain. Les projets gardent leur devise. Rien n'est converti.",
   "mainCurrencyChange": "Changer de devise",
+  "requestAccountMerge": "Réunir « {account} » avec « {into} » : un seul compte, définitivement",
   "requestMainCurrency": "Devise principale : {currency}",
   "requestMainCurrencyAutomatic": "Devise principale : automatique ({currency})",
   "uncountedSpending": "Non compté dans les budgets : {amounts} dépensés dans une autre devise.",

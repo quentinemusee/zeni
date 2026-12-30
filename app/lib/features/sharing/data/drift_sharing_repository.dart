@@ -34,6 +34,7 @@ class DriftSharingRepository implements SharingRepository {
     SpaceRequestKind.expenseSplit => 'expense_split',
     SpaceRequestKind.contributionPlan => 'contribution_plan',
     SpaceRequestKind.mainCurrency => 'main_currency',
+    SpaceRequestKind.accountMerge => 'account_merge',
   };
 
   @override

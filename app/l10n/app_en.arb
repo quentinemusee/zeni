@@ -1841,6 +1841,8 @@
   "@mainCurrencyWarning": {"description": "Warning shown before the main currency of a space changes"},
   "mainCurrencyChange": "Change the currency",
   "@mainCurrencyChange": {"description": "Button that confirms mainCurrencyWarning"},
+  "requestAccountMerge": "Join “{account}” with “{into}”: one account, for good",
+  "@requestAccountMerge": {"description": "A request saying that two common accounts of a shared space are the same one; it cannot be undone", "placeholders": {"account": {"type": "String", "example": "Savings"}, "into": {"type": "String", "example": "Livret A"}}},
   "requestMainCurrency": "Main currency: {currency}",
   "@requestMainCurrency": {"description": "A request choosing the main currency of a shared space", "placeholders": {"currency": {"type": "String", "example": "CHF"}}},
   "requestMainCurrencyAutomatic": "Main currency: automatic ({currency})",

@@ -47,6 +47,42 @@ void main() {
     return server;
   }
 
+  testWidgets('two common accounts become one once everybody agrees', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    // The joint account comes from the bank of Alex.
+    server.data.accounts.firstWhere(
+      (row) => row['id'] == DemoHousehold.joint,
+    )['connection_id'] = DemoHousehold.partnerBank;
+    bool stands() =>
+        server.data.accounts.any((row) => row['id'] == DemoHousehold.checking);
+
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.tap('Maison');
+    await zeni.tap('Shared space');
+    final account = find.bySemanticsLabel(
+      'Compte courant: account of the group',
+    );
+    await zeni.scrollTo(account);
+    await zeni.tapOn(account);
+    await zeni.see(
+      'Is Compte courant the same account as one already in the group? '
+      'Without an IBAN, Zeni cannot tell.',
+    );
+    await zeni.tapOn(find.text('Compte joint').last);
+    await zeni.see('Sent to the other members for agreement');
+    expect(stands(), isTrue);
+    await zeni.scrollTo(
+      find.text(
+        'Join “Compte courant” with “Compte joint”: one account, for good',
+      ),
+    );
+
+    server.answerAsAlex(accept: true);
+    expect(stands(), isFalse);
+  });
+
   group('what the others suggest', () {
     testWidgets('is accepted from the home screen', (tester) async {
       final zeni = await openGroup(tester);

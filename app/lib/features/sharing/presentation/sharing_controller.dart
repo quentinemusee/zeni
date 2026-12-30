@@ -183,7 +183,8 @@ class SharingController extends _$SharingController {
     return result.valueOrNull;
   }
 
-  /// Says that the common account [accountId] is the same as [intoId].
+  /// Says that the common account [accountId] is the same as [intoId]: they
+  /// become one once the other members agree.
   Future<bool> mergeAccount(String accountId, String intoId) async {
     final result = await _change(
       () => ref
