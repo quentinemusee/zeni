@@ -49,7 +49,7 @@ List<SpendingMonth> spendingMonths(Ref ref, String? categoryId) {
   final shown = ref.watch(shownBudgetMonthProvider) ?? last;
   final spent = ref.watch(spentCentsProvider);
   return SpendingMonth.series(
-    ref.watch(transactionsProvider).value ?? const [],
+    ref.watch(savedTransactionsProvider).value ?? const [],
     spentCents: (transaction) => spent(transaction, categoryId: categoryId),
     last: last,
     startDay: startDay,

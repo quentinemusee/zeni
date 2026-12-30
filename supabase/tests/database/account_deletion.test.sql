@@ -439,6 +439,10 @@ select c.owner_id, 'consent_expiring',
   jsonb_build_object('connection_id', c.id)
 from public.bank_connections c;
 
+-- Everyone sent a change made offline.
+insert into public.applied_changes (user_id, operation_id, kind, outcome)
+select p.id, gen_random_uuid(), 'sort', 'applied' from public.profiles p;
+
 -- ---------------------------------------------------------------------------
 -- Every row of every table
 -- ---------------------------------------------------------------------------

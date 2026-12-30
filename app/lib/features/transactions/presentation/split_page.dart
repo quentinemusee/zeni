@@ -4,8 +4,11 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_split.dart';
@@ -124,10 +127,18 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
   }
 
   Future<void> _save() async {
-    final saved = await ref
+    // The parts of a shared expense need the server: said before anything
+    // is asked, whatever the way that led here.
+    if (widget.transaction.isShared && ReadOnly.refuses(context)) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final changes = ref.read(lateChangesProvider.notifier);
+    final made = await ref
         .read(transactionsControllerProvider.notifier)
-        .split(widget.transaction.id, _draft);
-    if (saved && mounted) closePage(context);
+        .split(widget.transaction, _draft);
+    if (made == null) return;
+    tellKept(messenger, l10n, changes, made);
+    if (mounted) closePage(context);
   }
 
   @override

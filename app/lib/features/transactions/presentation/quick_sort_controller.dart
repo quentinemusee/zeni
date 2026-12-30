@@ -204,12 +204,16 @@ class QuickSort extends _$QuickSort {
     );
   }
 
+  /// Tells whether the decision is saved, or kept until the server can be
+  /// reached.
   static Future<bool> _save(
     TransactionsController controller,
     SortDecision decision,
-  ) => controller.setCategory(
-    decision.group.latest.id,
-    decision.categoryId,
-    applyToPast: decision.group.count > 1,
-  );
+  ) async =>
+      await controller.setCategory(
+        decision.group.latest,
+        decision.categoryId,
+        applyToPast: decision.group.count > 1,
+      ) !=
+      null;
 }

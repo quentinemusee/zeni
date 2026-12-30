@@ -8,6 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:zeni/core/database/cache_file.dart';
+import 'package:zeni/core/database/waiting_database.dart';
+import 'package:zeni/core/database/waiting_file.dart';
 import 'package:zeni/core/platform/crash_reports.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/documents.dart';
@@ -50,6 +52,73 @@ class MemoryCache implements CacheFile {
 
   @override
   Future<void> delete() async => _files.clear();
+}
+
+/// The file of the changes kept on the phone, in memory: it belongs to one
+/// user and only exists while something waits, as the real one.
+class MemoryWaiting implements WaitingFile {
+  Database? _file;
+  String? _owner;
+  bool _lost = false;
+
+  /// Whether the file holds changes.
+  bool get exists => _file != null && !_isEmpty;
+
+  bool get _isEmpty {
+    final file = _file!;
+    return file
+            .select(
+              "select 1 from sqlite_master where name = 'waiting_changes'",
+            )
+            .isEmpty ||
+        file.select('select 1 from waiting_changes').isEmpty;
+  }
+
+  /// The phone no longer gives the key of the file: what it holds cannot be
+  /// read any more.
+  void loseKey() => _owner = null;
+
+  @override
+  DatabaseConnection open(String userId) {
+    if (_file != null && _owner != userId) {
+      // Nobody's: work is lost. Someone else's goes in silence.
+      _lost = _owner == null;
+      _drop();
+    }
+    _owner = userId;
+    return DatabaseConnection(
+      NativeDatabase.opened(
+        _file ??= sqlite3.openInMemory(),
+        closeUnderlyingOnClose: false,
+      ),
+      closeStreamsSynchronously: true,
+    );
+  }
+
+  @override
+  Future<void> close(WaitingDatabase database) async {
+    await database.close();
+    if (_file != null && _isEmpty) _drop();
+  }
+
+  @override
+  Future<void> delete() async => _drop();
+
+  @override
+  Future<bool> takeLost() async {
+    final lost = _lost;
+    _lost = false;
+    return lost;
+  }
+
+  @override
+  Future<bool> lasts() async => true;
+
+  void _drop() {
+    _file?.close();
+    _file = null;
+    _owner = null;
+  }
 }
 
 /// The network of the phone, for a test to cut and to give back.

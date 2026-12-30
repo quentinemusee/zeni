@@ -19,6 +19,9 @@ import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
 import 'package:zeni/features/accounts/presentation/net_worth_card.dart';
+import 'package:zeni/features/late_changes/presentation/figures_without.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 /// What the space owns: the net worth, the way to every operation, then
@@ -70,6 +73,10 @@ class AccountsPage extends ConsumerWidget {
               )
             else if (accounts.isNotEmpty) ...[
               const NetWorthCard(),
+              FiguresWithout(
+                spaceId: ref.watch(currentSpaceProvider).value?.id,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+              ),
               const SizedBox(height: 12),
               const AllTransactionsTile(),
               for (final MapEntry(key: kind, value: group)
@@ -182,11 +189,20 @@ class AccountTile extends ConsumerWidget {
                     l10n.accountSpentThisMonth(context.money(spent)),
                     style: muted,
                   )
-          : Text(
-              context.money(account.expectedBalance ?? account.balance),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WaitingMark(
+                  account.id,
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                ),
+                Text(
+                  context.money(account.expectedBalance ?? account.balance),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
       onTap: () => unawaited(openAccount(context, account.id)),
     );

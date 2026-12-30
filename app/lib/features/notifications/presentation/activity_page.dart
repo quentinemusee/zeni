@@ -8,6 +8,8 @@ import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/ui/sections.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/notifications/data/notifications_data_providers.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
 import 'package:zeni/features/notifications/presentation/notification_tile.dart';
@@ -70,17 +72,20 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     }
   }
 
-  /// What shows is read, here and in the status bar. Without a network it
-  /// stays unread, until the next sync brings the inbox here again.
+  /// What shows is read, here and in the status bar. Without a network the
+  /// phone remembers it, when the server takes it late; else it stays unread
+  /// until the next sync brings the inbox here again.
   void _see(List<AppNotification> inbox) {
     unawaited(ref.read(pushesProvider).clear());
     final unread = inbox.where((notification) => !notification.isRead);
     if (unread.isEmpty) return;
     _new.addAll(unread.map((notification) => notification.id));
+    final until = unread.first.createdAt;
+    final repository = ref.read(notificationsRepositoryProvider);
     unawaited(
       ref
-          .read(notificationsRepositoryProvider)
-          .markRead(unread.first.createdAt),
+          .read(lateChangesProvider.notifier)
+          .make(ReadChange(until), attempt: () => repository.markRead(until)),
     );
   }
 

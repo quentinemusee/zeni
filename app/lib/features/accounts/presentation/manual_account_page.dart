@@ -5,6 +5,7 @@ import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/close_page.dart';
 import 'package:zeni/core/ui/page_margin.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/save_button.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
@@ -12,6 +13,8 @@ import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_controller.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/budgets/presentation/amount_field.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// Creates a manual account, or edits the one with [accountId]; gives the id
@@ -86,17 +89,22 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     final space = ref.read(currentSpaceProvider).value;
     if (space == null) return;
     final currency = widget.account?.balance.currency ?? Currency.eur;
-    final id = await ref
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final changes = ref.read(lateChangesProvider.notifier);
+    final saved = await ref
         .read(accountsControllerProvider.notifier)
         .saveManual(
           spaceId: widget.account?.spaceId ?? space.id,
-          accountId: widget.account?.id,
+          account: widget.account,
           name: _name.text,
           kind: _kind,
           balance: Money.tryParse(_balance.text, currency)!,
           institutionName: _institution.text,
         );
-    if (id != null && mounted) closePage(context, id);
+    if (saved == null) return;
+    tellKept(messenger, l10n, changes, saved.made);
+    if (mounted) closePage(context, saved.id);
   }
 
   @override
@@ -106,6 +114,9 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
     // Keeps the personal space loaded for _save.
     ref.watch(currentSpaceProvider);
     final currency = widget.account?.balance.currency ?? Currency.eur;
+    // Without a connection the phone keeps a balance, and nothing else.
+    final balanceOnly =
+        widget.account != null && ReadOnly.keeping(context, 'balance');
 
     return Scaffold(
       appBar: AppBar(
@@ -120,8 +131,20 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
         child: ListView(
           padding: const EdgeInsets.all(16).aboveNavigationBar(context),
           children: [
+            if (balanceOnly)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(l10n.offlineBalanceOnly)),
+                  ],
+                ),
+              ),
             TextFormField(
               controller: _name,
+              enabled: !balanceOnly,
               decoration: InputDecoration(labelText: l10n.fieldName),
               textCapitalization: TextCapitalization.sentences,
               maxLength: 100,
@@ -130,6 +153,7 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
             ),
             TextFormField(
               controller: _institution,
+              enabled: !balanceOnly,
               decoration: InputDecoration(labelText: l10n.fieldInstitution),
               maxLength: 100,
             ),
@@ -146,8 +170,9 @@ class _ManualAccountFormState extends ConsumerState<_ManualAccountForm> {
                   ),
               ],
               selected: {_kind},
-              onSelectionChanged: (selection) =>
-                  setState(() => _kind = selection.single),
+              onSelectionChanged: balanceOnly
+                  ? null
+                  : (selection) => setState(() => _kind = selection.single),
             ),
             const SizedBox(height: 24),
             TextFormField(

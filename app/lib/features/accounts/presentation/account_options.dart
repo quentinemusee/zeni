@@ -139,8 +139,11 @@ class _AccountOptions extends ConsumerWidget {
             leading: const Icon(Icons.edit_outlined),
             title: Text(l10n.accountEdit),
             onTap: () => run(
-              (context, _) =>
-                  openForm(context, ManualAccountRoute(id: account.id)),
+              (context, _) => openForm(
+                context,
+                ManualAccountRoute(id: account.id),
+                keeps: 'balance',
+              ),
             ),
           ),
         ImportTiles(account: account, run: run),

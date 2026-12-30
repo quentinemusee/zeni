@@ -5,7 +5,10 @@ import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/streams.dart';
 import 'package:zeni/core/supabase/guard.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/usecases/lay_over.dart';
 import 'package:zeni/features/transactions/data/transactions_dtos.dart';
 import 'package:zeni/features/transactions/data/transactions_remote_data_source.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
@@ -18,10 +21,23 @@ import 'package:zeni/features/transactions/domain/repositories/transactions_repo
 /// [TransactionsRepository] backed by the drift cache and Supabase.
 class DriftTransactionsRepository implements TransactionsRepository {
   /// Creates the repository.
-  new(this._database, this._remote);
+  new(this._database, this._remote, {this._waiting});
 
   final AppDatabase _database;
   final TransactionsRemoteDataSource _remote;
+
+  /// The changes kept on the phone, to show above what the cache holds;
+  /// `null` to read what the server said.
+  final Stream<List<WaitingChange>> Function()? _waiting;
+
+  /// [saved] with what [layOver] makes of the changes that wait.
+  Stream<T> _asLeft<T>(
+    Stream<T> saved,
+    T Function(T saved, List<WaitingChange> changes) layOver,
+  ) => switch (_waiting) {
+    null => saved,
+    final waiting => combineLatest(saved, waiting(), layOver),
+  };
 
   /// SQLite limits the number of variables in one statement.
   static const _idsPerStatement = 500;
@@ -37,13 +53,15 @@ class DriftTransactionsRepository implements TransactionsRepository {
   }
 
   @override
-  Stream<List<AccountTransaction>> watchTransactions() =>
-      (_database.select(_database.transactionsTable)..orderBy([
-            (table) => OrderingTerm.desc(table.bookedAt),
-            (table) => OrderingTerm.asc(table.id),
-          ]))
-          .watch()
-          .map((rows) => [for (final row in rows) row.toEntity()]);
+  Stream<List<AccountTransaction>> watchTransactions() => _asLeft(
+    (_database.select(_database.transactionsTable)..orderBy([
+          (table) => OrderingTerm.desc(table.bookedAt),
+          (table) => OrderingTerm.asc(table.id),
+        ]))
+        .watch()
+        .map((rows) => [for (final row in rows) row.toEntity()]),
+    layOverTransactions,
+  );
 
   @override
   Stream<List<Category>> watchCategories() => _database
@@ -52,12 +70,14 @@ class DriftTransactionsRepository implements TransactionsRepository {
       .map((rows) => [for (final row in rows) row.toEntity()]);
 
   @override
-  Stream<List<TransactionSplit>> watchSplits(String transactionId) =>
-      (_database.select(_database.transactionSplitsTable)
-            ..where((table) => table.transactionId.equals(transactionId))
-            ..orderBy([(table) => OrderingTerm.asc(table.amountCents)]))
-          .watch()
-          .map((rows) => [for (final row in rows) _split(row)]);
+  Stream<List<TransactionSplit>> watchSplits(String transactionId) => _asLeft(
+    (_database.select(_database.transactionSplitsTable)
+          ..where((table) => table.transactionId.equals(transactionId))
+          ..orderBy([(table) => OrderingTerm.asc(table.amountCents)]))
+        .watch()
+        .map((rows) => [for (final row in rows) _split(row)]),
+    (saved, changes) => layOverSplits(transactionId, saved, changes),
+  );
 
   @override
   Stream<Map<String, List<TransactionSplit>>> watchParts() {
@@ -76,14 +96,17 @@ class DriftTransactionsRepository implements TransactionsRepository {
                 transactions.sharedSpaceId.isNotNull(),
           )
           ..orderBy([OrderingTerm.asc(splits.amountCents)]);
-    return query.watch().map((rows) {
-      final parts = <String, List<TransactionSplit>>{};
-      for (final row in rows) {
-        final split = _split(row.readTable(splits));
-        (parts[split.transactionId] ??= []).add(split);
-      }
-      return parts;
-    });
+    return _asLeft(
+      query.watch().map((rows) {
+        final parts = <String, List<TransactionSplit>>{};
+        for (final row in rows) {
+          final split = _split(row.readTable(splits));
+          (parts[split.transactionId] ??= []).add(split);
+        }
+        return parts;
+      }),
+      layOverParts,
+    );
   }
 
   static TransactionSplit _split(TransactionSplitRow row) => TransactionSplit(

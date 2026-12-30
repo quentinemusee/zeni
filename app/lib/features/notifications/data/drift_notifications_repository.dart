@@ -6,8 +6,11 @@ import 'package:zeni/core/database/app_database.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/streams.dart';
 import 'package:zeni/core/supabase/guard.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/usecases/lay_over.dart';
 import 'package:zeni/features/notifications/data/notifications_remote_data_source.dart';
 import 'package:zeni/features/notifications/domain/entities/alert_settings.dart';
 import 'package:zeni/features/notifications/domain/entities/app_notification.dart';
@@ -18,10 +21,14 @@ import 'package:zeni/features/sharing/domain/entities/space_request.dart';
 /// [NotificationsRepository] backed by the drift cache and Supabase.
 class DriftNotificationsRepository implements NotificationsRepository {
   /// Creates the repository.
-  new(this._database, this._remote);
+  new(this._database, this._remote, {this._waiting});
 
   final AppDatabase _database;
   final NotificationsRemoteDataSource _remote;
+
+  /// The changes kept on the phone: what the user saw without a connection
+  /// shows as read. `null` to read what the server said.
+  final Stream<List<WaitingChange>> Function()? _waiting;
 
   /// The last change on its way: the next one waits for it, or the server
   /// could get them in the wrong order.
@@ -43,13 +50,19 @@ class DriftNotificationsRepository implements NotificationsRepository {
   };
 
   @override
-  Stream<List<AppNotification>> watchInbox() =>
-      (_database.select(_database.notificationsTable)..orderBy([
-            (table) => OrderingTerm.desc(table.createdAt),
-            (table) => OrderingTerm.asc(table.id),
-          ]))
-          .watch()
-          .map((rows) => [for (final row in rows) ?_notification(row)]);
+  Stream<List<AppNotification>> watchInbox() {
+    final saved =
+        (_database.select(_database.notificationsTable)..orderBy([
+              (table) => OrderingTerm.desc(table.createdAt),
+              (table) => OrderingTerm.asc(table.id),
+            ]))
+            .watch()
+            .map((rows) => [for (final row in rows) ?_notification(row)]);
+    return switch (_waiting) {
+      null => saved,
+      final waiting => combineLatest(saved, waiting(), layOverInbox),
+    };
+  }
 
   static AppNotification? _notification(NotificationRow row) {
     final event = eventOf(

@@ -144,6 +144,6 @@ HomeWidgetReader homeWidgetReader(Ref ref) => HomeWidgetReader(
     ref.watch(budgetsRepositoryProvider),
     ref.watch(provisionsRepositoryProvider),
   ),
-  ref.watch(transactionsRepositoryProvider),
+  ref.watch(savedTransactionsRepositoryProvider),
   ref.watch(lastSyncStoreProvider),
 );

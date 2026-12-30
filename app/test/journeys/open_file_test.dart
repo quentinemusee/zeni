@@ -208,12 +208,12 @@ void main() {
     await zeni.see('Which account is it for?');
     await zeni.loseNetwork();
     await zeni.tap('PEA');
-    await zeni.see(RegExp('^You can look at everything'));
+    await zeni.see(RegExp('^This waits for the connection'));
     await zeni.tap('Close');
     await zeni.back();
     // The user learns it before they choose anything.
     await open(zeni, 'n26.csv', bankFiles['N26']!);
-    await zeni.see(RegExp('^You can look at everything'));
+    await zeni.see(RegExp('^This waits for the connection'));
     zeni.dontSee('Which account is it for?');
   });
 

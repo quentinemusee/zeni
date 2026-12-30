@@ -23,6 +23,8 @@ import 'package:zeni/features/contributions/presentation/contributions_providers
 import 'package:zeni/features/home/presentation/home_providers.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_tiles.dart';
 import 'package:zeni/features/home_widget/presentation/home_widget_updates.dart';
+import 'package:zeni/features/late_changes/presentation/returned_cards.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
 import 'package:zeni/features/notifications/presentation/alerts_offer.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 import 'package:zeni/features/settings/presentation/crash_report_tiles.dart';
@@ -79,7 +81,10 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
         : ref.watch(requestsForMeProvider(space.id));
 
     final items = [
-      // First, while the user still knows what they were doing.
+      // What the user thinks is done, and is not: before anything else.
+      for (final card in ref.watch(returnedCardsProvider))
+        ReturnedTile(card, key: ValueKey(card.first.id)),
+      // Then, while the user still knows what they were doing.
       if (ref.watch(crashReportingProvider).value == CrashReportStatus.waiting)
         const CrashOfferTile(),
       // It has just been put on the home screen, where it shows nothing.
@@ -176,7 +181,8 @@ class _SortTile extends StatelessWidget {
         thisMonth > 0 && older > 0 ? l10n.todoOlder(older) : l10n.todoSortHint,
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => unawaited(openForm(context, const QuickSortRoute())),
+      onTap: () =>
+          unawaited(openForm(context, const QuickSortRoute(), keeps: 'sort')),
     );
   }
 }

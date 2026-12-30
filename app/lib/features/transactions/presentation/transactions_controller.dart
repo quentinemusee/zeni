@@ -3,11 +3,17 @@ import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
+import 'package:zeni/features/late_changes/domain/usecases/make_change.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
+import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/domain/entities/split_draft.dart';
 import 'package:zeni/features/transactions/domain/repositories/transactions_repository.dart';
+import 'package:zeni/features/transactions/domain/usecases/identical_transactions.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 part 'transactions_controller.g.dart';
@@ -18,25 +24,110 @@ class TransactionsController extends _$TransactionsController {
   @override
   FutureOr<void> build() {}
 
-  /// Puts a transaction in a category and learns its label.
-  Future<bool> setCategory(
-    String transactionId,
+  /// Puts [transaction] in a category and learns its label; with
+  /// [applyToPast], those that read alike follow. Tells whether the server
+  /// has it or the phone keeps it for later, `null` when it failed.
+  Future<Made?> setCategory(
+    AccountTransaction transaction,
     String categoryId, {
     required bool applyToPast,
-  }) => _run(
-    () => ref
-        .read(transactionsRepositoryProvider)
-        .setCategory(
-          transactionId,
-          categoryId,
-          learn: true,
-          applyToPast: applyToPast,
-        ),
-  );
+  }) async {
+    // A last decision may arrive while the whole app closes.
+    if (!ref.mounted) return null;
+    final repository = ref.read(transactionsRepositoryProvider);
+    Future<Result<void, Failure>> online() => repository.setCategory(
+      transaction.id,
+      categoryId,
+      learn: true,
+      applyToPast: applyToPast,
+    );
+    final category = ref.read(categoriesByIdProvider)[categoryId];
+    // The cache cannot tell the personal part of a shared expense from the
+    // others: it is only sorted with the server.
+    if (transaction.isShared || category == null) {
+      return await _run(online) ? const Made.saved() : null;
+    }
+    final also = applyToPast
+        ? identicalTransactions(
+            ref.read(transactionsProvider).value ?? const [],
+            transaction.id,
+          )
+        : const <AccountTransaction>[];
+    final seen = await _seen(transaction);
+    if (!ref.mounted) return null;
+    return await _make(
+      SortChange(
+        transactionId: transaction.id,
+        categoryId: categoryId,
+        applyToPast: applyToPast,
+        also: [for (final twin in also) twin.id],
+        seen: seen,
+        spaceId: transaction.spaceId,
+        label: transaction.title,
+        amount: transaction.amount,
+        categoryName: categoryName(ref.read(translationsProvider), category),
+      ),
+      online,
+    );
+  }
 
-  /// Splits a transaction.
-  Future<bool> split(String transactionId, SplitDraft draft) =>
-      _run(() => ref.read(splitTransactionProvider)(transactionId, draft));
+  /// Splits [transaction]. Tells whether the server has it or the phone
+  /// keeps it for later, `null` when it failed.
+  Future<Made?> split(AccountTransaction transaction, SplitDraft draft) async {
+    if (!ref.mounted) return null;
+    final split = ref.read(splitTransactionProvider);
+    Future<Result<void, Failure>> online() => split(transaction.id, draft);
+    if (!draft.isValid || transaction.isShared) {
+      return await _run(online) ? const Made.saved() : null;
+    }
+    final seen = await _seen(transaction);
+    if (!ref.mounted) return null;
+    return await _make(
+      SplitChange(
+        transactionId: transaction.id,
+        parts: [
+          for (final part in draft.parts)
+            (categoryId: part.categoryId!, cents: part.amount.cents),
+        ],
+        seen: seen,
+        spaceId: transaction.spaceId,
+        label: transaction.title,
+        amount: transaction.amount,
+      ),
+      online,
+    );
+  }
+
+  /// The parts of [transaction] as the screen shows them: the server keeps
+  /// a choice made by hand since.
+  Future<List<ChangePart>> _seen(AccountTransaction transaction) async {
+    final category = transaction.categoryId;
+    if (category != null) return [(categoryId: category, cents: null)];
+    final parts = await ref
+        .read(transactionsRepositoryProvider)
+        .watchSplits(transaction.id)
+        .first;
+    return [
+      for (final part in parts)
+        (categoryId: part.categoryId, cents: part.amount.cents),
+    ];
+  }
+
+  /// Makes [change]: [online] when the server answers, kept on the phone
+  /// when it cannot be reached and takes such changes late.
+  Future<Made?> _make(
+    Change change,
+    Future<Result<void, Failure>> Function() online,
+  ) async {
+    final late = ref.read(lateChangesProvider.notifier);
+    Made? made;
+    await _run(() async {
+      final result = await late.make(change, attempt: online);
+      made = result.valueOrNull;
+      return result;
+    }, totals: () => !(made?.isKept ?? false));
+    return made;
+  }
 
   /// Creates a category; returns its id, or null when it failed.
   Future<String?> createCategory({
@@ -136,14 +227,17 @@ class TransactionsController extends _$TransactionsController {
     return done;
   }
 
-  Future<bool> _run<T>(Future<Result<T, Failure>> Function() action) async {
+  Future<bool> _run<T>(
+    Future<Result<T, Failure>> Function() action, {
+    bool Function()? totals,
+  }) async {
     // A last decision may arrive while the whole app closes.
     if (!ref.mounted) return false;
-    final totals = ref.read(totalsRefresherProvider.notifier);
+    final refresher = ref.read(totalsRefresherProvider.notifier);
     state = const AsyncLoading();
     final result = await action();
-    // What a category holds moves the budgets.
-    if (result.isOk) totals.soon();
+    // What a category holds moves the budgets, once the server has it.
+    if (result.isOk && (totals?.call() ?? true)) refresher.soon();
     if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),

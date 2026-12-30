@@ -472,7 +472,8 @@ class _QuickSortCard extends StatelessWidget {
         title: Text(l10n.sortTitle),
         subtitle: Text(l10n.todoSortHint),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => unawaited(openForm(context, const QuickSortRoute())),
+        onTap: () =>
+            unawaited(openForm(context, const QuickSortRoute(), keeps: 'sort')),
       ),
     );
   }

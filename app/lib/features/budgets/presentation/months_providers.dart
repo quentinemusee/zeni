@@ -32,7 +32,7 @@ Stream<Map<BudgetMonth, List<MonthSummary>>?> monthSummaries(Ref ref) {
 MonthsStory? monthsStory(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
   final current = ref.watch(currentBudgetMonthProvider);
-  final transactions = ref.watch(transactionsProvider).value;
+  final transactions = ref.watch(savedTransactionsProvider).value;
   final summaries = ref.watch(monthSummariesProvider).value;
   if (space == null ||
       current == null ||

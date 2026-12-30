@@ -16,6 +16,12 @@ part 'spending_providers.g.dart';
 Stream<Map<String, List<TransactionSplit>>> transactionParts(Ref ref) =>
     ref.watch(transactionsRepositoryProvider).watchParts();
 
+/// The same as the server has them, for the figures: a transaction split
+/// without a connection counts as before until the server takes it.
+@riverpod
+Stream<Map<String, List<TransactionSplit>>> savedTransactionParts(Ref ref) =>
+    ref.watch(savedTransactionsRepositoryProvider).watchParts();
+
 /// What a transaction adds to the spending of the space, in cents; with
 /// `categoryId`, to this category only.
 typedef SpentCents = int Function(
@@ -63,7 +69,7 @@ _spending(Ref ref) {
     rules: SpendingRules(
       spaceId: spaceId ?? '',
       categories: ref.watch(categoriesByIdProvider),
-      splits: ref.watch(transactionPartsProvider).value ?? const {},
+      splits: ref.watch(savedTransactionPartsProvider).value ?? const {},
       provisioned: {...?ref.watch(provisionLinksProvider).value?.keys},
     ),
   );

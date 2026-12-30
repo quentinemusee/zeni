@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/last_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
+import 'package:zeni/features/late_changes/presentation/waiting_sheet.dart';
 
 /// Tells below every page that what it shows may be out of date, from a sync
 /// that fails until the next one that works.
@@ -68,6 +72,9 @@ class _Strip extends ConsumerWidget {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSecondaryContainer;
     final date = ref.watch(lastSyncProvider).value;
+    final waiting = ref.watch(
+      waitingListProvider.select((changes) => changes.length),
+    );
     return PhoneBars(
       behindButtons: theme.colorScheme.secondaryContainer,
       child: Semantics(
@@ -109,6 +116,8 @@ class _Strip extends ConsumerWidget {
                                 color: color,
                               ),
                             ),
+                          if (waiting > 0)
+                            _Waiting(count: waiting, color: color),
                         ],
                       ),
                     ),
@@ -134,6 +143,47 @@ class _Strip extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many changes the phone keeps; a tap lists them.
+class _Waiting extends StatelessWidget {
+  const new({required this.count, required this.color});
+
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () {
+        // The strip stands outside the pages: the sheet opens above them.
+        final pages = rootNavigatorKey.currentContext;
+        if (pages != null) unawaited(showWaitingChanges(pages));
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(waitingIcon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                context.l10n.waitingCount(count),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

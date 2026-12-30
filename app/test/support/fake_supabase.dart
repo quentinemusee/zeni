@@ -14,6 +14,7 @@ import 'fake_postgrest.dart';
 
 part 'fake_contributions.dart';
 part 'fake_imports.dart';
+part 'fake_late_changes.dart';
 
 /// Decodes on the spot: a real isolate never answers under fake time.
 class _InlineJson implements YAJsonIsolate {
@@ -135,7 +136,18 @@ class FakeSupabase {
     'preview_import',
     'import_lines',
     'undo_import',
+    'offline_kinds',
+    'sort_transaction_once',
+    'split_transaction_once',
+    'set_manual_balance_once',
   };
+
+  /// Who the session of the phone belongs to.
+  String user = DemoHousehold.me;
+
+  /// The changes made without a connection it has taken, by user and id:
+  /// their kind, and the word it answered.
+  final Map<String, ({String kind, String word})> appliedChanges = {};
 
   /// The phones it sends the notifications to, with the language of each.
   final Map<String, String> phones = {};
@@ -282,20 +294,20 @@ class FakeSupabase {
   // -- Auth ----------------------------------------------------------------
 
   /// A session of Camille, as the phone keeps it.
-  static String session({bool expired = false}) {
+  static String session({
+    bool expired = false,
+    String user = DemoHousehold.me,
+  }) {
     String encode(Object value) =>
         base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
     final end = DateTime.utc(expired ? 2020 : 2100);
-    final claims = {
-      'sub': DemoHousehold.me,
-      'exp': end.millisecondsSinceEpoch ~/ 1000,
-    };
+    final claims = {'sub': user, 'exp': end.millisecondsSinceEpoch ~/ 1000};
     return jsonEncode({
       'access_token': '${encode({'alg': 'none'})}.${encode(claims)}.signature',
       'token_type': 'bearer',
       'refresh_token': 'refresh-token',
       'user': {
-        'id': DemoHousehold.me,
+        'id': user,
         'aud': 'authenticated',
         'email': 'camille@example.org',
       },
@@ -307,9 +319,9 @@ class FakeSupabase {
       case ('token', 'id_token'):
         knowsSession = true;
         if (data.profiles.isEmpty) data.welcomeCamille();
-        return jsonResponse(jsonDecode(session()), request: request);
+        return jsonResponse(jsonDecode(session(user: user)), request: request);
       case ('token', 'refresh_token') when knowsSession:
-        return jsonResponse(jsonDecode(session()), request: request);
+        return jsonResponse(jsonDecode(session(user: user)), request: request);
       case ('token', 'refresh_token'):
         return jsonResponse(
           {'error_code': 'refresh_token_not_found', 'msg': 'Not found'},
@@ -650,6 +662,7 @@ class FakeSupabase {
     ..._expenseFunctions,
     ..._contributionFunctions,
     ..._importFunctions,
+    ..._lateChangeFunctions,
     ..._notificationFunctions,
   };
 

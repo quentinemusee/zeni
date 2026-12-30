@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/core/database/waiting_file.dart';
+import 'package:zeni/core/mistakes.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
+import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/notifications/presentation/phone_alerts.dart';
 
 part 'settings_controller.g.dart';
@@ -44,16 +47,50 @@ class SettingsController extends _$SettingsController {
     return done;
   }
 
-  /// Closes the session.
+  /// Tries once more to send what the phone keeps, then tells how many
+  /// changes signing out would lose.
+  Future<int> unsavedBeforeSignOut() async {
+    final changes = ref.read(lateChangesProvider.notifier);
+    state = const AsyncLoading();
+    await changes.send().timeout(
+      PhoneAlerts.patience,
+      onTimeout: () => (ids: const <String>[], isCut: true),
+    );
+    final unsaved = await changes.unsaved();
+    if (ref.mounted) state = const AsyncData(null);
+    return unsaved;
+  }
+
+  /// Closes the session. Nothing of what the phone kept for this user stays
+  /// on it.
   Future<bool> signOut() {
     final auth = ref.read(authRepositoryProvider);
     final alerts = ref.read(phoneAlertsProvider.notifier);
-    return _run(() => alerts.forget().then((_) => auth.signOut()));
+    return _run(() => alerts.forget().then((_) => _leave(auth.signOut)));
   }
 
   /// Deletes the account for good, then closes the session.
   Future<bool> deleteAccount() =>
-      _run(ref.read(authRepositoryProvider).deleteAccount);
+      _run(() => _leave(ref.read(authRepositoryProvider).deleteAccount));
+
+  /// Runs [leave], that closes the session by the will of the user; then
+  /// forgets the changes the phone kept. A session that the server closes
+  /// keeps them: the same user finds them again.
+  Future<Result<void, Failure>> _leave(
+    Future<Result<void, Failure>> Function() leave,
+  ) async {
+    final file = ref.read(waitingFileProvider);
+    final left = await leave();
+    if (left.isOk) {
+      try {
+        await file.delete();
+      } on Object catch (error, stack) {
+        // The next user's sign-in deletes what is not theirs.
+        reportMistake(error, stack);
+      }
+    }
+    return left;
+  }
 
   Future<bool> _run(Future<Result<void, Failure>> Function() action) async {
     state = const AsyncLoading();
