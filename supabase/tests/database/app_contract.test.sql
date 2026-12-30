@@ -71,12 +71,26 @@ language sql
 as $$
   select pg_temp.column_problem(
     (
-      select jsonb_object_agg(a.attname, a.atttypid::bigint)
-      from pg_catalog.pg_attribute a
-      where a.attrelid = to_regclass('public.' || p_table)
-        and a.attnum > 0
-        and not a.attisdropped
-        and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select')
+      select jsonb_object_agg(c.name, c.type::bigint)
+      from (
+        select a.attname as name, a.atttypid as type
+        from pg_catalog.pg_attribute a
+        where a.attrelid = to_regclass('public.' || p_table)
+          and a.attnum > 0
+          and not a.attisdropped
+          and has_column_privilege(
+            'authenticated', a.attrelid, a.attnum, 'select')
+        union all
+        -- A computed field: the API answers a function of the whole row to who
+        -- names it among the columns.
+        select f.proname, f.prorettype
+        from pg_catalog.pg_proc f
+        join pg_catalog.pg_class t on t.oid = to_regclass('public.' || p_table)
+        where f.pronamespace = t.relnamespace
+          and f.pronargs = 1
+          and f.proargtypes[0] = t.reltype
+          and has_function_privilege('authenticated', f.oid, 'execute')
+      ) c
     ),
     p_fake
   )

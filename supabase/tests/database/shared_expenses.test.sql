@@ -288,8 +288,15 @@ select throws_ok(
 -- Settlements
 -- ---------------------------------------------------------------------------
 
--- Bob pays Alice back by transfer: both legs come with the next syncs.
+-- Bob pays Alice back by transfer: both legs come with the next syncs, on
+-- accounts that Home sees in full (see private_matches.test.sql for others).
 reset role;
+insert into public.account_visibilities (account_id, space_id, level)
+values
+  ('a0000000-0000-0000-0000-000000000001', current_setting('test.home')::uuid,
+   'full'),
+  ('b0000000-0000-0000-0000-000000000001', current_setting('test.home')::uuid,
+   'full');
 set local role service_role;
 select public.bank_ingest_transactions(
   'b0000000-0000-0000-0000-000000000001', null,
@@ -304,12 +311,14 @@ select public.bank_ingest_transactions(
 reset role;
 
 select results_eq(
-  $$select from_user, to_user, amount_cents, transaction_id is not null
-    from public.settlements where space_id = current_setting('test.home')::uuid$$,
+  $$select from_user, to_user, amount_cents, exists (
+      select from public.settlement_transfers x where x.settlement_id = s.id)
+    from public.settlements s where space_id = current_setting('test.home')::uuid$$,
   $$values ('22222222-2222-2222-2222-222222222222'::uuid,
     '11111111-1111-1111-1111-111111111111'::uuid, 4500::bigint, true)$$,
   'a transfer of exactly what is owed settles it'
 );
+delete from public.account_visibilities;
 
 select is_empty(
   $$select * from private.space_nets(current_setting('test.home')::uuid)$$,

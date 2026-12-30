@@ -10,6 +10,7 @@ import { createSupabase, runScript } from "./supabase.mjs";
 import { migrate } from "./run.mjs";
 
 const CURRENCIES = "20270101100000_currencies.sql";
+const TRANSFERS = "20270103100000_private_matches.sql";
 
 const user = (n) => n.toString(16).repeat(8) + "-1111-1111-1111-111111111111";
 
@@ -117,10 +118,31 @@ const EXPECTED = {
   beside: ["EUR", "budget EUR, project USD"],
 };
 
+/** Two settlements of one space: one recognized from a transfer. */
+const SETTLED = `
+insert into public.spaces (id, kind, name)
+values ('50000000-0000-0000-0000-000000000001', 'shared', 'Home');
+insert into public.transactions
+  (id, account_id, fingerprint, booked_at, amount_cents, currency, raw_label,
+   status)
+select '70000000-0000-0000-0000-000000000001', a.id, 'f', '2026-12-01', -500,
+  a.currency, 'VIR', 'booked'
+from public.accounts a limit 1;
+insert into public.settlements
+  (space_id, from_user, to_user, amount_cents, currency, transaction_id)
+values
+  ('50000000-0000-0000-0000-000000000001', '${user(1)}', '${user(2)}', 500,
+   'EUR', '70000000-0000-0000-0000-000000000001'),
+  ('50000000-0000-0000-0000-000000000001', '${user(1)}', '${user(2)}', 600,
+   'EUR', null);
+`;
+
 const db = await createSupabase();
 await migrate(db, (name) => name < CURRENCIES);
 await runScript(db, BEFORE);
-await migrate(db, (name) => name >= CURRENCIES);
+await migrate(db, (name) => name >= CURRENCIES && name < TRANSFERS);
+await runScript(db, SETTLED);
+await migrate(db, (name) => name >= TRANSFERS);
 
 const { rows } = await db.query(AFTER);
 let failed = 0;
@@ -134,6 +156,19 @@ for (const { name, main_currency, main_currency_chosen, plans } of rows) {
       (passed ? "" : ` instead of ${currency}, "${planned}"`),
   );
 }
+
+const settled = (await db.query(`
+  select s.amount_cents::integer as cents, x.transaction_id
+  from public.settlements s
+  left join public.settlement_transfers x on x.settlement_id = s.id
+  order by 1`)).rows;
+const moved = JSON.stringify(settled) === JSON.stringify([
+  { cents: 500, transaction_id: "70000000-0000-0000-0000-000000000001" },
+  { cents: 600, transaction_id: null },
+]);
+if (!moved) failed++;
+console.log(`${moved ? "ok    " : "FAILED"} settlements keep their transfer`);
+
 await db.close();
-console.log(`${rows.length} cases, ${failed} failed`);
+console.log(`${rows.length + 1} cases, ${failed} failed`);
 if (failed > 0 || rows.length !== PEOPLE.length) process.exitCode = 1;
