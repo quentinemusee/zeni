@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(25);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice shows Main and Card in full to Home, and hides Savings and
@@ -211,10 +211,30 @@ select throws_ok(
 select results_eq(
   $$select id, transfer_pair_id from public.v_transactions order by id$$,
   $$values
-    ('b0000000-0000-0000-0000-000000000001'::uuid, null::uuid),
+    ('b0000000-0000-0000-0000-000000000001'::uuid,
+     'b0000000-0000-0000-0000-000000000001'::uuid),
     ('b0000000-0000-0000-0000-000000000003', null)$$,
-  'a transfer to a hidden account is paired with nothing for the others'
+  'a transfer to a hidden account stays a transfer, paired with itself'
 );
+reset role;
+update public.transaction_splits
+set category_id = 'c0000000-0000-0000-0000-000000000002'
+where transaction_id = 'b0000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(
+  (select transfer_pair_id from public.v_transactions
+   where id = 'b0000000-0000-0000-0000-000000000001'),
+  null,
+  'and with nothing once its category no longer tells a transfer'
+);
+reset role;
+update public.transaction_splits
+set category_id = (
+  select c.id from public.categories c
+  where c.space_id = current_setting('test.alice_space')::uuid
+    and c.system_kind = 'transfer')
+where transaction_id = 'b0000000-0000-0000-0000-000000000001';
+set local role authenticated;
 select results_eq(
   $$select id from public.transactions order by id$$,
   $$values ('b0000000-0000-0000-0000-000000000001'::uuid),

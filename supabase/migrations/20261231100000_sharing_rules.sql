@@ -7,8 +7,10 @@
 --   its author is: it stops when they are no longer a member.
 -- * `transactions.transfer_pair_id` and `transactions.mirror_of` are no
 --   longer readable: they pointed at accounts their reader may not see. The
---   views give the pair only to who can read it, and a card line that repeats
---   another one shows to the members of its account's space only.
+--   views give the pair only to who can read it (the others get the
+--   transaction's own id, while its category tells a transfer anyway), and a
+--   card line that repeats another one shows to the members of its account's
+--   space only.
 -- * An account shown in full gives the categories its visible transactions
 --   use, not every category of its owner.
 
@@ -381,16 +383,40 @@ as $$
   where t.id = p_transaction_id;
 $$;
 
+-- Whether the caller, who reads a transaction and not its other leg, still
+-- reads that it is a transfer: its parts say so, by their category. The list
+-- then keeps counting it as a transfer, not as an expense or an income.
+create function public.shown_as_transfer(p_transaction_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.transactions t
+    join public.transaction_splits s on s.transaction_id = t.id
+    join public.categories c on c.id = s.category_id
+    where t.id = p_transaction_id
+      and t.transfer_pair_id is not null
+      and c.system_kind = 'transfer'
+      and public.can_see_transaction(t.id)
+  );
+$$;
+
 revoke execute on function
   public.is_account_member(uuid),
   public.is_card_mirror(uuid),
-  public.visible_transfer_pair(uuid)
+  public.visible_transfer_pair(uuid),
+  public.shown_as_transfer(uuid)
 from public, anon;
 
 grant execute on function
   public.is_account_member(uuid),
   public.is_card_mirror(uuid),
-  public.visible_transfer_pair(uuid)
+  public.visible_transfer_pair(uuid),
+  public.shown_as_transfer(uuid)
 to authenticated, service_role;
 
 -- Every column but `mirror_of` and `transfer_pair_id`. A column added later
@@ -403,7 +429,10 @@ grant select (
   normalized_label, signature, version, remittance_lines, import_id
 ) on public.transactions to authenticated;
 
--- Same columns; the pair is null for who cannot read it.
+-- Same columns. Who cannot read the other leg of a transfer gets the
+-- transaction's own id as its pair when its category already tells a
+-- transfer: the app only asks whether there is a pair, and the id points at
+-- nothing hidden. Otherwise the pair is null.
 create or replace view public.v_transactions
 with (security_invoker = true)
 as
@@ -419,7 +448,10 @@ select
   t.normalized_label,
   t.counterparty,
   t.status,
-  public.visible_transfer_pair(t.id) as transfer_pair_id,
+  coalesce(
+    public.visible_transfer_pair(t.id),
+    case when public.shown_as_transfer(t.id) then t.id end
+  ) as transfer_pair_id,
   s.split_count,
   case when s.split_count = 1 then s.category_id end as category_id,
   coalesce(s.manual, false) as manually_categorized,
