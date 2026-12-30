@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { check } from "../supabase_store.ts";
 import type { AlertStore } from "./alerts.ts";
-import type { ClaimedNotification } from "./push.ts";
+import { CLAIM_SIZE, type ClaimedNotification } from "./push.ts";
 
 export class SupabaseNotificationStore implements AlertStore {
   constructor(private readonly db: SupabaseClient) {}
@@ -13,7 +13,13 @@ export class SupabaseNotificationStore implements AlertStore {
   }
 
   async claim(): Promise<ClaimedNotification[]> {
-    return check(await this.db.rpc("claim_notifications")) as ClaimedNotification[];
+    return check(
+      await this.db.rpc("claim_notifications", { p_limit: CLAIM_SIZE }),
+    ) as ClaimedNotification[];
+  }
+
+  async release(ids: string[]): Promise<void> {
+    check(await this.db.rpc("release_notifications", { p_ids: ids }));
   }
 
   async forgetDevices(tokens: string[]): Promise<void> {
