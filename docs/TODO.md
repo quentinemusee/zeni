@@ -5,14 +5,9 @@ milestone; tick or delete a line once it is done.
 
 Last update: 30 December 2026.
 
-## Blocking a feature
-
-- [ ] **Push notifications**: create the key of the Firebase service account
-  and set it as the secret `FCM_SERVICE_ACCOUNT` on the `zeni-dev` project.
-  Without it no notification is sent. Steps: `docs/notifications.md`.
-
 ## To try on a real phone
 
+- [ ] Receive a real notification (the secret `FCM_SERVICE_ACCOUNT` is set).
 - [ ] Import the real CSV file of a bank (Boursorama, Crédit Agricole, BNP) and
   check the lines it gives.
 - [ ] Open "Month after month" from the Budget tab with real accounts. Known
@@ -26,6 +21,10 @@ Last update: 30 December 2026.
 
 ## Later
 
+- [ ] **Sign-in by email and password**: written, set aside in the draft pull
+  request 53, because it needs a mail server (SMTP) for the links it sends.
+  Until then, turn *Authentication*, *Sign In / Providers*, *Email* off on
+  `zeni-dev`. The steps to set it up are in `docs/TODO.md` of that branch.
 - [ ] **iOS**, and signing in with Apple with it: needs a Mac and an Apple
   developer account; not possible from this PC.
 - [ ] **Production project**: create the production Supabase project, then
