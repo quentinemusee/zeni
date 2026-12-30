@@ -92,11 +92,15 @@ final class SpaceRequest {
   /// Whether it deletes something.
   bool get isDeletion => payload['deleted'] == true;
 
-  /// Whether it can be undone: an applied change, a combined view excepted
-  /// (it is asked for again instead).
-  bool get canRevert =>
+  /// Whether [userId] can undo it: an applied change that did without them
+  /// (they neither asked for it nor accepted it), a combined view excepted
+  /// (it is asked for again instead). The server also refuses a change that
+  /// another one replaced since.
+  bool canBeRevertedBy(String userId) =>
       status == SpaceRequestStatus.applied &&
-      kind != SpaceRequestKind.combinedView;
+      kind != SpaceRequestKind.combinedView &&
+      createdBy != userId &&
+      votes[userId] != true;
 
   /// Whether [userId] can still answer it.
   bool awaits(String userId) =>
