@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(13);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at)
 values
@@ -62,14 +62,30 @@ where email = 'google@example.com';
 select is(pg_temp.password_of('google@example.com'), 'added',
   'a Google account, confirmed from the start, may be given a password');
 
+select throws_ok(
+  $$update auth.users set email_change = 'victim@example.com'
+    where email = 'google@example.com'$$,
+  '42501', null, 'an account cannot ask for another address');
+select lives_ok(
+  $$update auth.users set email_change = '', updated_at = now()
+    where email = 'google@example.com'$$,
+  'clearing the request is allowed');
+select lives_ok(
+  $$update auth.users set email_change = 'x', deleted_at = now()
+    where email = 'waiting@example.com'$$,
+  'so is deleting a user the soft way');
+
 select ok(
   not exists (
     select 1 from unnest(array['anon', 'authenticated']) r
-    where has_function_privilege(r, 'private.forget_unproven_password()',
-      'execute')
+    where has_function_privilege(r, f, 'execute')
   ),
-  'no client can call the function'
-);
+  'no client can call ' || f
+)
+from unnest(array[
+  'private.forget_unproven_password()',
+  'private.refuse_email_change()'
+]) f;
 
 select * from finish();
 rollback;

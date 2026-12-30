@@ -101,6 +101,10 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   create an account: it sends a random one that nobody sees, and
   `AuthLinkPage` asks for the real one once the link has opened the session.
   Deploy that migration before a version of the app that creates accounts.
+- **An address does not change.** The app does not offer it, and the trigger
+  `on_auth_user_email_change` refuses it: an account could otherwise ask for
+  the address of someone else, and keep its password and its sessions once
+  they open the mail.
 - Whoever leaves before choosing one, or confirms on another device, has an
   account without a password: "Forgot password?" gives it one, and the texts
   say so. The app cannot tell such an account from another:
