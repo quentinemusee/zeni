@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(60);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has two current accounts in EUR and one in CHF; she shares
@@ -569,6 +569,109 @@ select results_eq(
   'a member the change did without undoes it: the space follows its accounts'
 );
 
+-- Undoing gives back what was there, and not what the accounts would give now:
+-- the space planned something in EUR, then got more accounts in CHF.
+insert into public.budgets (space_id, category_id, currency)
+values ('50000000-0000-0000-0000-000000000001', null, 'EUR');
+insert into public.savings_goals
+  (space_id, kind, name, target_cents, currency, due_on)
+values
+  ('50000000-0000-0000-0000-000000000001', 'project', 'Boat', 100000, 'EUR',
+   current_date + 90),
+  ('50000000-0000-0000-0000-000000000001', 'project', 'Fjords', 100000, 'NOK',
+   current_date + 90);
+insert into public.accounts (id, owner_space_id, kind, name, currency)
+select v.id::uuid, '50000000-0000-0000-0000-000000000001', 'checking', v.name,
+  'CHF'
+from (values
+  ('b0000000-0000-0000-0000-000000000011', 'Francs'),
+  ('b0000000-0000-0000-0000-000000000012', 'More francs')
+) as v (id, name);
+
+-- Everybody agrees on a currency, then Dan undoes the change.
+create function pg_temp.agree(p_currency text)
+returns void
+language plpgsql
+as $$
+begin
+  perform pg_temp.as_user('alice', format(
+    'select public.set_space_currency(%L, %L)',
+    '50000000-0000-0000-0000-000000000001', p_currency));
+  perform pg_temp.as_user('bob', format(
+    'select public.respond_to_request(%L, true)', r.id))
+  from public.space_requests r where r.status = 'pending';
+end;
+$$;
+create function pg_temp.undo()
+returns void
+language sql
+as $$
+  select pg_temp.as_user('dan', format(
+    'select public.revert_request(%L)', r.id))
+  from public.space_requests r
+  where r.status = 'applied' and r.kind = 'main_currency'
+  order by r.created_at desc, r.decided_at desc
+  limit 1;
+$$;
+-- The main currency of the shared space, and the one of its budget.
+create function pg_temp.home()
+returns table (currency text, chosen boolean, budget text)
+language sql
+as $$
+  select s.main_currency, s.main_currency_chosen, b.currency
+  from public.spaces s
+  join public.budgets b on b.space_id = s.id
+  where s.id = '50000000-0000-0000-0000-000000000001'
+$$;
+
+select pg_temp.agree('USD');
+select results_eq(
+  'select * from pg_temp.home()', $$values ('USD', true, 'USD')$$,
+  'a space that planned in EUR chooses USD'
+);
+select pg_temp.undo();
+select results_eq(
+  'select * from pg_temp.home()', $$values ('EUR', false, 'EUR')$$,
+  'undoing gives EUR back, even with more accounts in CHF'
+);
+
+select results_eq(
+  $$select name, currency from public.savings_goals
+    where space_id = '50000000-0000-0000-0000-000000000001' order by 1$$,
+  $$values ('Boat', 'EUR'), ('Fjords', 'NOK')$$,
+  'and every plan its currency, one that was in another currency too'
+);
+
+select pg_temp.agree(null);
+select results_eq(
+  'select * from pg_temp.home()', $$values ('CHF', false, 'CHF')$$,
+  'following the accounts gives the currency of most of them'
+);
+select pg_temp.undo();
+select results_eq(
+  'select * from pg_temp.home()', $$values ('EUR', false, 'EUR')$$,
+  'which is undone too'
+);
+
+select pg_temp.agree('GBP');
+update public.space_requests set status = 'reverted'
+where status = 'applied';
+select pg_temp.agree('USD');
+select pg_temp.undo();
+select results_eq(
+  'select * from pg_temp.home()', $$values ('GBP', true, 'GBP')$$,
+  'undoing gives back a currency that was chosen, still chosen'
+);
+
+delete from public.space_requests;
+delete from public.savings_goals
+where space_id = '50000000-0000-0000-0000-000000000001';
+delete from public.budgets
+where space_id = '50000000-0000-0000-0000-000000000001';
+delete from public.accounts where id::text like 'b0000000%';
+update public.spaces set main_currency = 'EUR', main_currency_chosen = false
+where id = '50000000-0000-0000-0000-000000000001';
+
 -- A plan agreed after the space changed currency is in the new one.
 select pg_temp.as_user('alice', format(
   'select public.propose_contributions(%L, %L, 100000, 5)',
@@ -591,6 +694,103 @@ select results_eq(
       on r.space_id = p.space_id and r.kind = 'contribution_plan'$$,
   $$values ('EUR', 'USD', 100000::bigint)$$,
   'contributions proposed in EUR and agreed in a space now in USD are in USD'
+);
+
+-- ---------------------------------------------------------------------------
+-- Contributions: what arrives in another currency pays no share, and is told
+-- ---------------------------------------------------------------------------
+
+update public.contribution_plans
+set valid_from = current_setting('test.m')::date;
+insert into public.accounts (id, owner_space_id, kind, name, currency)
+values ('a0000000-0000-0000-0000-000000000006',
+  '50000000-0000-0000-0000-000000000001', 'checking', 'Dollars', 'USD');
+
+-- What a member was asked and paid this month.
+create function pg_temp.paid(p_name text)
+returns table (currency text, asked boolean, received bigint, extra bigint,
+  arrived boolean)
+language sql
+as $$
+  select x.currency, x.expected_cents > 33000, x.received_cents,
+    x.extra_cents, x.arrived_on is not null
+  from private.contribution_months_at(
+    '50000000-0000-0000-0000-000000000001', current_date) x
+  join auth.users u on u.id = x.user_id
+  where u.email = p_name || '@example.com'
+    and x.month = current_setting('test.m')::date
+$$;
+-- What Alice reads of the transfers.
+create function pg_temp.transfers()
+returns table (currency text, status text, who text, month date)
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims',
+    '{"sub": "11111111-1111-1111-1111-111111111111"}', true);
+  return query
+    select t.currency, x.status, split_part(u.email, '@', 1), x.month
+    from public.contribution_transfers(
+      '50000000-0000-0000-0000-000000000001') x
+    join public.transactions t on t.id = x.transaction_id
+    left join auth.users u on u.id = x.user_id
+    order by 1, 2, 3;
+end;
+$$;
+
+select pg_temp.bring(4, 'VIREMENT SALAIRE', 80000,
+  current_setting('test.m')::date);
+select pg_temp.as_user('alice', format(
+  'select public.set_contribution(%L, %L)', t.id,
+  '11111111-1111-1111-1111-111111111111'))
+from public.transactions t where t.raw_label = 'VIREMENT SALAIRE';
+select results_eq(
+  $$select * from pg_temp.paid('alice')$$,
+  $$values ('USD', true, 0::bigint, 0::bigint, false)$$,
+  '800 EUR do not pay a share in USD'
+);
+select results_eq(
+  'select * from pg_temp.transfers()',
+  $$select 'EUR', 'uncounted', 'alice', current_setting('test.m')::date$$,
+  'they are told as not counted, with who sent them and when'
+);
+
+select pg_temp.bring(4, 'VIREMENT SALAIRE', 5000,
+  current_setting('test.m')::date + 1);
+select is(
+  (select count(*)::integer from pg_temp.transfers()
+   where status = 'uncounted' and who = 'alice'),
+  2, 'the next ones with the same label are recognized and told too'
+);
+
+select pg_temp.bring(4, 'VERSEMENT', 33333,
+  current_setting('test.m')::date + 4);
+select is_empty(
+  $$select 1 from public.contributions c
+    join public.transactions t on t.id = c.transaction_id
+    where t.raw_label = 'VERSEMENT'$$,
+  '333.33 EUR are not taken for a share of 333.33 USD'
+);
+
+select pg_temp.bring(6, 'VIREMENT DOLLARS', 40000,
+  current_setting('test.m')::date);
+select pg_temp.as_user('alice', format(
+  'select public.set_contribution(%L, %L)', t.id,
+  '11111111-1111-1111-1111-111111111111'))
+from public.transactions t where t.raw_label = 'VIREMENT DOLLARS';
+select results_eq(
+  $$select * from pg_temp.paid('alice')$$,
+  $$values ('USD', true, 40000::bigint, 0::bigint, true)$$,
+  'a transfer in USD does'
+);
+
+-- Before the plan, a month where money only came in another currency.
+delete from public.contribution_plans;
+delete from public.transactions where raw_label = 'VIREMENT DOLLARS';
+select results_eq(
+  $$select * from pg_temp.paid('alice')$$,
+  $$values ('USD', null::boolean, 0::bigint, 0::bigint, false)$$,
+  'a month with nothing but another currency is told as well'
 );
 
 -- ---------------------------------------------------------------------------

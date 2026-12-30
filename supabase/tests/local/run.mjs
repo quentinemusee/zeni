@@ -26,10 +26,13 @@ async function sqlFiles(folder, suffix) {
   return names.filter((name) => name.endsWith(suffix)).sort();
 }
 
-/** Applies every migration, each in its own transaction like the CLI. */
-export async function migrate(db) {
+/**
+ * Applies the migrations, each in its own transaction like the CLI: all of
+ * them, or those whose name passes `applies`.
+ */
+export async function migrate(db, applies = () => true) {
   await connectAs(db, "postgres");
-  for (const name of await sqlFiles(MIGRATIONS, ".sql")) {
+  for (const name of (await sqlFiles(MIGRATIONS, ".sql")).filter(applies)) {
     const sql = await readFile(join(MIGRATIONS, name), "utf8");
     try {
       await db.exec("begin");
