@@ -497,7 +497,7 @@
   },
   // Edge Functions check the caller themselves: the user's JWT through
   // auth.getUser, or the cron secret for the calls of the database (scheduled
-  // bank sync, notify).
+  // bank sync, notify, exchange rates).
   "functions": {
     "bank-institutions": { "verify_jwt": false },
     "bank-link": { "verify_jwt": false },
@@ -505,6 +505,7 @@
     "bank-sync": { "verify_jwt": false },
     "bank-unlink": { "verify_jwt": false },
     "notify": { "verify_jwt": false },
+    "exchange-rates": { "verify_jwt": false },
     "delete-account": { "verify_jwt": false }
   }
 }

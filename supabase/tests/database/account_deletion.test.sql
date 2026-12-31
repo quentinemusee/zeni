@@ -502,14 +502,15 @@ create temporary table before_rows on commit drop as
 select * from pg_temp.all_rows();
 
 -- A new table fails here: give Alice a row of it above. The sessions still to
--- close say nothing of whose they are.
+-- close say nothing of whose they are, and the exchange rates are nobody's.
 select results_eq(
   $$select t.name from pg_temp.all_tables() as t (name)
     where not exists (
       select 1 from pg_temp.before_rows b
       where b.name = t.name and pg_temp.is_of_alice(b.content)
     )$$,
-  $$values ('private.default_categories'), ('private.bank_sessions_to_close')$$,
+  $$values ('private.default_categories'), ('private.bank_sessions_to_close'),
+    ('public.exchange_rates')$$,
   'every table that can has something of Alice''s'
 );
 

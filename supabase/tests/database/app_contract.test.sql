@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(129);
+select plan(130);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -189,6 +189,7 @@ select is(pg_temp.table_problem('notification_settings', '{"user_id":"string","d
 select is(pg_temp.table_problem('alert_thresholds', '{"user_id":"string","budget_id":"string","percents":"array"}'), null, 'table alert_thresholds');
 select is(pg_temp.table_problem('space_alert_mutes', '{"user_id":"string","space_id":"string"}'), null, 'table space_alert_mutes');
 select is(pg_temp.table_problem('v_net_worth', '{"space_id":"string","kind":["checking","investment","savings"],"currency":"string","balance_cents":"number","account_count":"number","expected_balance_cents":"number"}'), null, 'table v_net_worth');
+select is(pg_temp.table_problem('v_converted_net_worth', '{"space_id":"string","currency":"string","total_cents":"number","rates_on":"string","left_out":"array"}'), null, 'table v_converted_net_worth');
 select is(pg_temp.table_problem('transactions', '{"currency":"string"}'), null, 'table transactions');
 select is(pg_temp.table_problem('shared_expense_shares', '{"user_id":"string","amount_cents":"number"}'), null, 'table shared_expense_shares');
 select is(pg_temp.table_problem('space_request_votes', '{"user_id":"string","accepted":"boolean"}'), null, 'table space_request_votes');
