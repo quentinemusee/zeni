@@ -568,6 +568,10 @@ void main() {
     await zeni.tap('Create my account');
     await zeni.see('Check your inbox');
     await check('link to confirm the address');
+    await zeni.type('Code of the mail', '000000');
+    await zeni.tap('Continue');
+    await zeni.see(RegExp('^This code is not the right one'));
+    await check('code that is refused');
     await zeni.openLink(zeni.server.mails.last.appLink);
     await check('password of a new account');
     await zeni.tapOn(find.byType(CloseButton));

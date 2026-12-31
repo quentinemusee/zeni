@@ -58,7 +58,7 @@ void main() {
     await zeni.type('Email address', ' $_address ');
     zeni.dontSee('Password');
     await zeni.tap('Create my account');
-    await zeni.see(RegExp('We sent a link to $_address'));
+    await zeni.see(RegExp('We sent a mail to $_address'));
     zeni.dontSee('Hello Cam');
     expect(server.mails.single.to, _address);
     expect(server.mails.single.kind, 'signup');
@@ -67,11 +67,7 @@ void main() {
       startsWith('https://zeni-83bc3.web.app/dev/auth/confirm?code='),
     );
 
-    await zeni.tap('Send again');
-    await zeni.see('The mail is on its way again.');
-    expect(server.mails, hasLength(2));
-
-    await zeni.openLink(server.mails.last.appLink);
+    await zeni.openLink(server.mails.single.appLink);
     await zeni.see(_chooseFirst);
     await zeni.see(_address);
     zeni.dontSee('Hello Cam');
@@ -103,7 +99,7 @@ void main() {
       await zeni.type('Your name', 'Cam');
       await zeni.type('Email address', address);
       await zeni.tap('Create my account');
-      await zeni.see(RegExp('We sent a link to $address'));
+      await zeni.see(RegExp('We sent a mail to $address'));
       await zeni.tap('Back to sign-in');
     }
     final [first!, second!] = [
@@ -135,7 +131,7 @@ void main() {
     await zeni.tap('Create an account');
     await zeni.type('Your name', 'Cam');
     await zeni.tap('Create my account');
-    await zeni.see(RegExp('We sent a link to $_address'));
+    await zeni.see(RegExp('We sent a mail to $_address'));
     // Like the server, which keeps the first one until then.
     expect(server.emailAccounts[_address]!.password, _planted);
     await zeni.openLink(server.mails.single.appLink);
@@ -191,24 +187,166 @@ void main() {
     await zeni.see('Hello Cam');
   });
 
-  testWidgets('an address confirmed on another device gets its password from '
-      'another link', (tester) async {
+  testWidgets('a new account opens with the code of the mail, read on any '
+      'device', (tester) async {
+    const refused =
+        'This code is not the right one, or no longer works. Check it, or '
+        'ask for a new mail.';
     final server = FakeSupabase()..data.forgetCamille();
     final zeni = await start(tester, server: server);
     await zeni.tap('Create an account');
     await zeni.type('Your name', 'Cam');
     await zeni.type('Email address', _address);
     await zeni.tap('Create my account');
-    await zeni.see(RegExp('without a password, use “Forgot password'));
-    server.emailAccounts[_address]!.confirm();
+    final mail = server.mails.single;
+    expect(mail.code, matches(r'^\d{6}$'));
 
-    await zeni.tap('Back to sign-in');
-    await zeni.tap('Forgot password?');
-    await zeni.tap('Send the link');
-    await zeni.openLink(server.mails.last.appLink);
+    await zeni.tap('Continue');
+    await zeni.see('Type the digits of the code of the mail.');
+    expect(server.calls, isNot(contains('verify')));
+    await zeni.type('Code of the mail', '000000');
+    await zeni.tap('Continue');
+    await zeni.see(refused);
+    zeni.dontSee('Hello Cam');
+
+    // As a reader spaces them out.
+    final spaced = '${mail.code.substring(0, 3)} ${mail.code.substring(3)}';
+    await zeni.type('Code of the mail', spaced);
+    zeni.dontSee(refused);
+    await zeni.tap('Continue');
+    await zeni.see(_chooseFirst);
+    await zeni.see(_address);
     await zeni.type('New password', _password);
     await zeni.tap('Save');
     await zeni.see('Hello Cam');
+
+    // A code only works once, and its link no longer does.
+    await signOut(zeni);
+    await zeni.openLink(mail.appLink);
+    await zeni.see(_expired);
+    await zeni.tap('Continue');
+    await zeni.tap('Continue with email');
+    await signIn(zeni);
+    await zeni.see('Hello Cam');
+  });
+
+  testWidgets('a link opened on another device leaves the code of a new mail', (
+    tester,
+  ) async {
+    final server = FakeSupabase()..data.forgetCamille();
+    final zeni = await start(tester, server: server);
+    await zeni.tap('Create an account');
+    await zeni.type('Your name', 'Cam');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Create my account');
+    await zeni.see(RegExp('no longer once its link was opened'));
+    final first = server.mails.single;
+    server.openElsewhere(first);
+
+    await zeni.type('Code of the mail', first.code);
+    await zeni.tap('Continue');
+    await zeni.see(RegExp('^This code is not the right one'));
+
+    await zeni.tap('Send again');
+    await zeni.see('A new mail is on its way.');
+    await zeni.see(RegExp('^If $_address has an account'));
+    expect(server.mails.last.kind, 'recovery');
+    // Only the last code works.
+    await zeni.type('Code of the mail', first.code);
+    await zeni.tap('Continue');
+    await zeni.see(RegExp('^This code is not the right one'));
+    await zeni.type('Code of the mail', server.mails.last.code);
+    await zeni.tap('Continue');
+    await zeni.see(_choose);
+    await zeni.type('New password', _password);
+    await zeni.tap('Save');
+    await zeni.see('Hello Cam');
+  });
+
+  testWidgets('who never confirmed their address does it with the code of a '
+      'new mail', (tester) async {
+    final server = FakeSupabase()..data.forgetCamille();
+    final zeni = await start(tester, server: server);
+    await zeni.tap('Create an account');
+    await zeni.type('Your name', 'Cam');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Create my account');
+    await zeni.tap('Send again');
+    await zeni.see('A new mail is on its way.');
+    expect(server.emailAccounts[_address]!.isConfirmed, isFalse);
+
+    await zeni.type('Code of the mail', server.mails.last.code);
+    await zeni.tap('Continue');
+    await zeni.see(_choose);
+    expect(server.emailAccounts[_address]!.isConfirmed, isTrue);
+    await zeni.type('New password', _password);
+    await zeni.tap('Save');
+    await zeni.see('Hello Cam');
+  });
+
+  testWidgets('a forgotten password is replaced with the code of a mail', (
+    tester,
+  ) async {
+    const next = 'a brand new password';
+    final zeni = await start(tester);
+    await zeni.tap('Forgot password?');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Send the link');
+    await zeni.see(RegExp('^If $_address has an account'));
+
+    zeni.server.failures['verify'] = const FakePostgrestError(
+      'over_request_rate_limit',
+      'Slow down',
+      status: 429,
+    );
+    await zeni.type('Code of the mail', zeni.server.mails.single.code);
+    await zeni.tap('Continue');
+    await zeni.see('Too many tries. Wait a few minutes, then try again.');
+    zeni.server.failures.clear();
+    zeni.server.offline = true;
+    await zeni.tap('Continue');
+    await zeni.see('No connection. Check your network and try again.');
+    zeni.server.offline = false;
+    // The code was not tried: it is still good.
+    await zeni.tap('Continue');
+    await zeni.see(_choose);
+    await zeni.type('New password', next);
+    await zeni.tap('Save');
+    await zeni.see('Hello Camille');
+
+    await signOut(zeni);
+    await zeni.tap('Continue with email');
+    await signIn(zeni);
+    await zeni.see(_wrong);
+    await signIn(zeni, password: next);
+    await zeni.see('Hello Camille');
+  });
+
+  testWidgets('who leaves the page of the code finds the sign-in form, and '
+      'the app that was closed awaits no mail', (tester) async {
+    final zeni = await start(tester);
+    await zeni.tap('Forgot password?');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Send the link');
+    await zeni.tap('Back to sign-in');
+    await zeni.see('Forgot password?');
+
+    await zeni.tap('Forgot password?');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Send the link');
+    await zeni.back();
+    await zeni.see('Forgot password?');
+
+    await zeni.tap('Forgot password?');
+    await zeni.type('Email address', _address);
+    await zeni.tap('Send the link');
+    await zeni.tapOn(find.byType(CloseButton));
+    await zeni.see('Forgot password?');
+
+    await zeni.openLink('/auth/code');
+    await zeni.see(RegExp('^No mail is awaited any more'));
+    await zeni.tap('Back to sign-in');
+    await zeni.see('Forgot password?');
   });
 
   testWidgets('a mail that the server cannot send is told as it is', (
@@ -285,13 +423,13 @@ void main() {
     await zeni.tap('Create an account');
     await zeni.type('Your name', 'Someone else');
     await zeni.tap('Create my account');
-    await zeni.see(RegExp('We sent a link to nobody@example.org'));
+    await zeni.see(RegExp('We sent a mail to nobody@example.org'));
     await zeni.tap('Back to sign-in');
     await zeni.tap('Create an account');
     await zeni.type('Your name', 'Someone else');
     await zeni.type('Email address', _address);
     await zeni.tap('Create my account');
-    await zeni.see(RegExp('We sent a link to $_address'));
+    await zeni.see(RegExp('We sent a mail to $_address'));
     expect(
       [for (final mail in zeni.server.mails) mail.to],
       ['nobody@example.org'],

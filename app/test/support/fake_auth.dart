@@ -2,7 +2,8 @@ part of 'fake_supabase.dart';
 
 /// Accounts with a password, as Supabase Auth runs them once it is set to
 /// have addresses confirmed: nothing it answers tells whether an address has
-/// an account, and a link only works on the phone that asked for it.
+/// an account, a link only works on the phone that asked for it, and the code
+/// of a mail works wherever it is read.
 extension _FakeEmailAuth on FakeSupabase {
   static const _minLength = 10;
 
@@ -35,17 +36,24 @@ extension _FakeEmailAuth on FakeSupabase {
           'email': address,
           'created_at': '2026-12-16T10:00:00Z',
         };
-      case ('resend', _):
-        final account = emailAccounts['$address'];
-        if (account != null && !account.isConfirmed) {
-          _send('signup', '$address', query, body);
-        }
-        return const <String, Object?>{};
       case ('recover', _):
         if (emailAccounts.containsKey('$address')) {
           _send('recovery', '$address', query, body);
         }
         return const <String, Object?>{};
+      case ('verify', _):
+        final sent = _mailCodes['$address'];
+        final kind = body['type'];
+        if (sent == null || sent.code != body['token'] || sent.kind != kind) {
+          throw const FakePostgrestError(
+            'otp_expired',
+            'Token has expired or is invalid',
+            status: 403,
+          );
+        }
+        _mailCodes.remove('$address');
+        _authCodes.removeWhere((_, asked) => asked.email == address);
+        return _open('$address');
       case ('token', 'password'):
         final account = emailAccounts['$address'];
         if (account == null || account.password != body['password']) {
@@ -72,6 +80,7 @@ extension _FakeEmailAuth on FakeSupabase {
         if (proof != asked.challenge) {
           throw const FakePostgrestError('bad_code_verifier', 'Other phone');
         }
+        _mailCodes.remove(asked.email);
         return _open(asked.email);
       case ('user', _):
         if (!knowsSession) {
@@ -112,11 +121,15 @@ extension _FakeEmailAuth on FakeSupabase {
     }
     final code = _id('code');
     _authCodes[code] = (email: to, challenge: challenge);
+    // Six digits, another one for each mail.
+    final digits = '${100000 + (483920 + mails.length * 104729) % 900000}';
+    _mailCodes[to] = (code: digits, kind: kind);
     mails.add(
       FakeMail(
         to: to,
         kind: kind,
         link: Uri.parse(page).replace(queryParameters: {'code': code}),
+        code: digits,
       ),
     );
   }
