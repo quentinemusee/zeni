@@ -33,6 +33,9 @@ app  ──► public.notifications (select, Realtime): the inbox
 - A run claims twenty notifications at a time and sends for a minute: past
   it, it gives back those it has not started (`release_notifications`) and
   the next run takes them. A user keeps ten phones, the ones seen last.
+- The requests of one member ring the phone of another ten times an hour at
+  most (`private.request_push_counts`). Past that, the notification is only in
+  the inbox, and the request waits in the app as ever.
 - A push about a transaction is not sent once its account is hidden from the
   person it was written for.
 - With *discreet notifications*, a push holds no amount, not even those the
@@ -131,6 +134,7 @@ The migrations create the jobs (`select * from cron.job`):
 | --- | --- | --- |
 | `bank-sync-daily` | 04:00 UTC | syncs every bank, writes the alerts |
 | `notify-daily` | 07:00 UTC, 8 or 9 in the morning in Paris | consent reminders, purge, pushes |
+| `exchange-rates-daily` | 05:30 and 15:30 UTC | rates of the European Central Bank, for the converted net worth |
 
 ## Testing a push
 

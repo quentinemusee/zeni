@@ -44,11 +44,20 @@ Deno.serve(handler(async (request) => {
   if (error?.code === "42501") throw new HttpError(404, "not_found");
   if (error !== null) throw new Error(error.message);
 
-  const url = await provider.startAuthorization({
+  const { url, mark } = await provider.startAuthorization({
     institution: { name, country },
     redirectUrl: bankRedirectUrl(),
     state: state as string,
     validUntil: new Date(Date.now() + (seconds - 60) * 1000),
   });
+  // Ties the code the bank will return to this request. Without it the code is
+  // only checked against the bank: that must not keep anyone from linking one.
+  if (mark !== null) {
+    const { error: markError } = await admin.rpc("bank_mark_auth_request", {
+      p_state: state,
+      p_mark: mark,
+    });
+    if (markError !== null) console.error("Could not mark a request:", markError.code);
+  }
   return json({ url });
 }));

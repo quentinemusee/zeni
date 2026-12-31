@@ -41,6 +41,51 @@ class WaitingMark extends ConsumerWidget {
   }
 }
 
+/// Tells that [target] shows a change the phone keeps, with the way to take
+/// it back as long as it never left; nothing when no change waits for it.
+class NotSavedMark extends ConsumerWidget {
+  /// Creates the line of the transaction or the debt [target].
+  const new({required this.target, super.key});
+
+  /// What the change is about.
+  final String target;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(waitingTargetsProvider).contains(target)) {
+      return const SizedBox.shrink();
+    }
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    // Its own change: one that only follows another is taken back there.
+    final change = ref
+        .watch(waitingListProvider)
+        .where((change) => change.about == target && !change.left)
+        .lastOrNull;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(waitingIcon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            l10n.waitingMark,
+            style: theme.textTheme.bodyMedium?.copyWith(color: color),
+          ),
+        ),
+        if (change != null)
+          TextButton(
+            onPressed: () => unawaited(
+              ref.read(lateChangesProvider.notifier).undo(change.id),
+            ),
+            child: Text(l10n.undo),
+          ),
+      ],
+    );
+  }
+}
+
 /// Tells on [messenger] that a change is kept on the phone, with the way to
 /// take it back as long as it never left; nothing when the server has it.
 void tellKept(

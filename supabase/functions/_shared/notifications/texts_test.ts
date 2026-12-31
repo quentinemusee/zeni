@@ -275,6 +275,7 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "rule",
     "contribution_plan",
     "main_currency",
+    "account_merge",
   ];
   assertEquals(kinds.map((kind) => body(kind, "fr")), [
     "Un ancien membre propose de modifier la vue combinée",
@@ -285,6 +286,7 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "Un ancien membre propose de modifier une règle de catégorisation",
     "Un ancien membre propose de modifier les contributions",
     "Un ancien membre propose de modifier la devise principale",
+    "Un ancien membre propose de modifier les comptes communs",
   ]);
   assertEquals(kinds.map((kind) => body(kind, "en")), [
     "A former member wants to change the combined view",
@@ -295,6 +297,7 @@ Deno.test("every kind of request has a name, whoever asked", () => {
     "A former member wants to change a categorization rule",
     "A former member wants to change the contributions",
     "A former member wants to change the main currency",
+    "A former member wants to change the common accounts",
   ]);
   assertThrows(() => body("unknown" as RequestKind, "fr"));
 });

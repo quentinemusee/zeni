@@ -75,6 +75,11 @@ void main() {
     await check('group');
     await zeni.tap('Balance');
     await check('balance');
+    zeni.server.data.debtPaidOn = '2026-12-10';
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see(RegExp('a transfer of this amount'));
+    await check('debt a transfer may have paid');
   }
 
   /// Opens the sheets, the dialogs and the forms, and checks each.
@@ -390,6 +395,54 @@ void main() {
     await check('changes that came back');
   }
 
+  /// Shares an expense and settles a debt without the network, and checks
+  /// what shows it, then what comes back.
+  Future<void> visitLateExpenses(ZeniTester zeni, Check check) async {
+    await zeni.loseNetwork();
+    await zeni.openTab('Transactions');
+    await zeni.type('Lidl, > 50 €, November…', 'edf');
+    await zeni.see('EDF Clients');
+    await zeni.tapOn(find.text('EDF Clients').first);
+    await zeni.tap('Shared expense');
+    await zeni.tap('Share');
+    await zeni.wait(const Duration(seconds: 11));
+    await check('shared expense not saved yet');
+    await zeni.back();
+    await zeni.openTab('Home');
+    await zeni.tap('Maison');
+    await zeni.tap('Settle');
+    await zeni.tapOn(find.text('Settle').last);
+    await zeni.wait(const Duration(seconds: 11));
+    await check('debt with a repayment kept');
+    await zeni.tap('Shared space');
+    await zeni.tap('Balance');
+    await check('repayment not saved yet');
+    await zeni.back();
+    await zeni.back();
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final data = zeni.server.data;
+    data
+      ..shareExpense(
+        data.transactions.lastWhere(
+          (row) => '${row['raw_label']}'.contains('EDF'),
+        ),
+        DemoHousehold.homeSpace,
+        DemoHousehold.me,
+        part: -1000,
+      )
+      ..settlements.add({
+        ...data.settlements.first,
+        'id': 'settlement-2',
+        'from_user': DemoHousehold.me,
+        'to_user': DemoHousehold.partner,
+        'amount_cents': 5353,
+      });
+    await zeni.findNetwork();
+    await zeni.see(RegExp('^Not counted'));
+    await check('expenses that came back');
+  }
+
   /// Locks the app, and checks what hides it.
   Future<void> visitLock(ZeniTester zeni, Check check) async {
     zeni.deviceAuth.answer = DeviceAuthResult.refused;
@@ -574,6 +627,8 @@ void main() {
     await zeni.back();
     await zeni.openTab('Accounts');
     await check('net worth in two currencies');
+    await zeni.tap('Total in EUR');
+    await check('converted net worth');
     await zeni.openTab('Transactions');
     await zeni.see(RegExp('^Bars in EUR'));
     await check('transactions in two currencies');
@@ -630,6 +685,7 @@ void main() {
     'page of a file without a server': visitFileUnprepared,
     'page of a month that is over': visitMonthOver,
     'offline page': visitOffline,
+    'page with expenses kept': visitLateExpenses,
     'locked page': visitLock,
     'page of a silent phone': visitSilence,
     'page with a widget': visitHomeWidget,

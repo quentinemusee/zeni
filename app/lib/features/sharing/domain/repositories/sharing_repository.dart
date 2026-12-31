@@ -61,7 +61,8 @@ abstract interface class SharingRepository {
     String spaceId,
   );
 
-  /// Says that the common account [accountId] is the same as [intoId].
+  /// Says that the common account [accountId] is the same as [intoId]: they
+  /// become one for good once the other members agree.
   Future<Result<void, Failure>> mergeCommonAccount(
     String accountId,
     String intoId,

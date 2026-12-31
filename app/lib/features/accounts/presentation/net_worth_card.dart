@@ -8,6 +8,7 @@ import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
 import 'package:zeni/features/accounts/domain/entities/net_worth.dart';
 import 'package:zeni/features/accounts/presentation/account_kind_labels.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/converted_worth.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 
 /// What the space owns: the total, then what it is made of, one currency
@@ -35,11 +36,15 @@ class NetWorthCard extends ConsumerWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            // One total per currency, the main one first: they are never
-            // added together.
+            // One total per currency, the main one first: they are only added
+            // together below, for who asks for it.
             for (final (index, currency) in currencies.indexed) ...[
               if (index > 0) const Divider(height: 32),
               _CurrencyWorth(netWorth: netWorth, currency: currency),
+            ],
+            if (netWorth.converted case final converted?) ...[
+              const Divider(height: 32),
+              ConvertedWorthSection(converted),
             ],
           ],
         ),

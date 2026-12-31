@@ -16,7 +16,8 @@ export type RequestKind =
   | "provision"
   | "rule"
   | "contribution_plan"
-  | "main_currency";
+  | "main_currency"
+  | "account_merge";
 
 interface RequestPayload {
   request_id: string;
@@ -108,6 +109,7 @@ const REQUESTS: Record<RequestKind, Record<Locale, string>> = {
   rule: { fr: "une règle de catégorisation", en: "a categorization rule" },
   contribution_plan: { fr: "les contributions", en: "the contributions" },
   main_currency: { fr: "la devise principale", en: "the main currency" },
+  account_merge: { fr: "les comptes communs", en: "the common accounts" },
 };
 
 const FRENCH: Writer = {

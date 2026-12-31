@@ -118,7 +118,8 @@ function fakeProvider(
   return {
     id: "fake",
     listInstitutions: () => Promise.resolve([]),
-    startAuthorization: () => Promise.resolve(""),
+    startAuthorization: () => Promise.resolve({ url: "", mark: null }),
+    sessionMark: () => Promise.resolve(null),
     completeAuthorization: () => Promise.reject(new Error("unused")),
     revoke: () => Promise.resolve(),
     consentExpiry: () => Promise.resolve({ state: options.state ?? "active", expiresAt: FUTURE }),

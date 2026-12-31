@@ -241,6 +241,8 @@ void main() {
     await zeni.back();
     await zeni.openTab('Comptes');
     await zeni.screenshot('currencies_accounts');
+    await zeni.tap('Total en EUR');
+    await zeni.screenshot('currencies_converted');
     await zeni.openTab('Opérations');
     await zeni.screenshot('currencies_transactions');
     await zeni.openTab('Budget');
@@ -336,6 +338,11 @@ void main() {
     await zeni.screenshot('group');
     await zeni.tap('Équilibre');
     await zeni.screenshot('balance');
+    zeni.server.data.debtPaidOn = '2026-12-10';
+    zeni.realtime.push();
+    await zeni.wait(const Duration(seconds: 2));
+    await zeni.see(RegExp('un virement de ce montant'));
+    await zeni.screenshot('balance_maybe_paid');
     await zeni.back();
     await zeni.back();
     await zeni.openTab('Comptes');
@@ -524,6 +531,54 @@ void main() {
     )['balance_cents'] = 600000;
     await zeni.findNetwork();
     await zeni.screenshot('returned_cards');
+  });
+
+  screens('shared expenses kept without a network', (zeni) async {
+    await zeni.loseNetwork();
+    await zeni.openTab('Opérations');
+    await zeni.type('Lidl, > 50 €, novembre…', 'edf');
+    await zeni.tapOn(find.text('EDF Clients').first);
+    await zeni.tap('Dépense commune');
+    await zeni.tap('Partager');
+    await zeni.wait(const Duration(seconds: 11));
+    await zeni.screenshot('kept_share');
+    await zeni.back();
+    await zeni.openTab('Accueil');
+    await zeni.tap('Maison');
+    await zeni.tap('Régler');
+    await zeni.tapOn(find.text('Régler').last);
+    await zeni.wait(const Duration(seconds: 11));
+    await zeni.screenshot('kept_debt');
+    await zeni.tap('2 changements gardés sur ce téléphone');
+    await zeni.screenshot('kept_expenses_list');
+    await zeni.back();
+    await zeni.tap('Espace partagé');
+    await zeni.tap('Équilibre');
+    await zeni.screenshot('kept_settlement');
+    await zeni.back();
+    await zeni.back();
+
+    // Both were done meanwhile, otherwise.
+    final data = zeni.server.data;
+    data
+      ..shareExpense(
+        data.transactions.lastWhere(
+          (row) => '${row['raw_label']}'.contains('EDF'),
+        ),
+        DemoHousehold.homeSpace,
+        DemoHousehold.me,
+        part: -1000,
+      )
+      ..settlements.add({
+        ...data.settlements.first,
+        'id': 'settlement-2',
+        'from_user': DemoHousehold.me,
+        'to_user': DemoHousehold.partner,
+        'amount_cents': 5353,
+      });
+    await zeni.findNetwork();
+    await zeni.see("L'ajouter aussi");
+    await zeni.screenshot('returned_expenses');
   });
 
   screens('dark', brightness: Brightness.dark, (zeni) async {

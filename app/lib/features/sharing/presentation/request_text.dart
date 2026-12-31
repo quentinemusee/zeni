@@ -184,6 +184,11 @@ String requestText(
       return payload['chosen'] == false
           ? l10n.requestMainCurrencyAutomatic(currency.code)
           : l10n.requestMainCurrency(currency.code);
+    case SpaceRequestKind.accountMerge:
+      return l10n.requestAccountMerge(
+        '${payload['account_name'] ?? ''}',
+        '${payload['into_name'] ?? ''}',
+      );
     case SpaceRequestKind.rule:
       final pattern =
           (payload['pattern'] ?? previous?['pattern'] ?? '') as String;

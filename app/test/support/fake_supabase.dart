@@ -198,6 +198,8 @@ class FakeSupabase {
     mainCurrency,
     'set_space_currency',
     'uncounted_spending',
+    'settle_plan_payments',
+    'v_converted_net_worth',
   };
 
   /// In [missing]: the spaces have no main currency yet, and a `select` that
@@ -373,7 +375,11 @@ class FakeSupabase {
     'space_alert_mutes': data.mutedSpaces,
   };
 
-  Map<String, List<Row>> get tables => {..._fixed, 'v_net_worth': _netWorth()};
+  Map<String, List<Row>> get tables => {
+    ..._fixed,
+    'v_net_worth': _netWorth(),
+    'v_converted_net_worth': _convertedNetWorth(),
+  };
 
   void _patch(String table, Map<String, String> filters, Row changes) {
     // Without a projection, these are the rows of the table themselves.
@@ -1722,6 +1728,45 @@ class FakeSupabase {
     return lines.values.toList();
   }
 
+  /// The same in the main currency of the space, when it holds another one
+  /// that has a rate.
+  List<Row> _convertedNetWorth() {
+    final rates = data.exchangeRates;
+    final worth = _netWorth();
+    return [
+      for (final space in data.spaces)
+        if (rates[space['main_currency']] case final main?)
+          if (worth.where((line) => line['space_id'] == space['id']).toList()
+              case final lines
+              when lines.any(
+                (line) =>
+                    line['currency'] != space['main_currency'] &&
+                    rates.containsKey(line['currency']),
+              ))
+            {
+              'space_id': space['id'],
+              'currency': space['main_currency'],
+              'total_cents': lines
+                  .map(
+                    (line) => switch (rates[line['currency']]) {
+                      final rate? =>
+                        (line['expected_balance_cents']! as int) / rate * main,
+                      null => 0,
+                    },
+                  )
+                  .fold<double>(0, (sum, part) => sum + part)
+                  .round(),
+              'rates_on': DemoHousehold.day(
+                data.today.subtract(const Duration(days: 1)),
+              ),
+              'left_out': {
+                for (final line in lines)
+                  if (!rates.containsKey(line['currency'])) line['currency'],
+              }.toList(),
+            },
+    ];
+  }
+
   // -- Sharing -------------------------------------------------------------
 
   void _decide(Row request, String status, {String? by}) {
@@ -1752,6 +1797,8 @@ class FakeSupabase {
         _space(space)['expense_split'] = payload['split'];
       case 'combined_view':
         _space(space)['combined_view'] = true;
+      case 'account_merge':
+        data.accounts.removeWhere((row) => row['id'] == payload['account_id']);
       case 'main_currency':
         _setCurrency(
           space,
@@ -1920,8 +1967,14 @@ class FakeSupabase {
       },
     ),
     'merge_common_account': FakeFunction(const ['p_account_id', 'p_into'], (p) {
-      data.accounts.removeWhere((row) => row['id'] == p['p_account_id']);
-      return const _Nothing();
+      final account = _account(p['p_account_id']);
+      final into = _account(p['p_into']);
+      return _changeShared(account['owner_space_id'], 'account_merge', {
+        'account_id': account['id'],
+        'account_name': account['name'],
+        'into_id': into['id'],
+        'into_name': into['name'],
+      }, () => data.accounts.remove(account));
     }),
     'unshare_account': FakeFunction(const ['p_account_id'], (p) {
       _account(p['p_account_id'])['owner_space_id'] = DemoHousehold.meSpace;
@@ -2051,6 +2104,23 @@ class FakeSupabase {
           },
       ];
     }),
+    'settle_plan_payments': FakeFunction(
+      const ['p_space_id'],
+      returns: 'rows',
+      (p) {
+        final plan = _expenseFunctions['space_settle_plan']!.run(p)!;
+        return [
+          if (data.debtPaidOn case final day?)
+            for (final debt in (plan as List<Object?>).cast<Row>())
+              {
+                'currency': debt['currency'],
+                'from_user': debt['from_user'],
+                'to_user': debt['to_user'],
+                'booked_on': day,
+              },
+        ];
+      },
+    ),
     'share_expense': FakeFunction(
       const ['p_transaction_id', 'p_space_id', 'p_amount_cents', 'p_shares'],
       (p) {
@@ -2135,6 +2205,7 @@ class FakeSupabase {
           'amount_cents': p['p_amount_cents'],
           'currency': p['p_currency'],
           'transaction_id': null,
+          'created_by': user,
           'created_at': '${DemoHousehold.day(data.today)}T10:00:00Z',
         });
         return const _Nothing();

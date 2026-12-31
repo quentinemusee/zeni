@@ -123,6 +123,7 @@ final class MonthsStory {
     required this.currency,
     required this.months,
     this.knownSince,
+    this.waitsFor,
     this.base,
     this.changes = const [],
     this.shares = const [],
@@ -152,7 +153,7 @@ final class MonthsStory {
     final expenses = <BudgetMonth, List<Map<String, int>>>{};
     // The accounts that the last three months over are made of: the months
     // before must have them whole, as for the recap of a month.
-    final used = <String>{};
+    final spent = <String, int>{};
     for (final transaction in transactions) {
       final its = BudgetMonth.containing(
         transaction.bookedAt,
@@ -163,9 +164,16 @@ final class MonthsStory {
       final parts = spentByCategory(transaction);
       if (parts.isEmpty) continue;
       (expenses[its] ??= []).add(parts);
-      if (age > 0 && age <= _compared) used.add(transaction.accountId);
+      if (age > 0 && age <= _compared) {
+        final account = transaction.accountId;
+        spent[account] = parts.values.fold(
+          spent[account] ?? 0,
+          (sum, cents) => sum + cents,
+        );
+      }
     }
 
+    final used = accountsThatWeigh(spent, months: _compared);
     final from = wholeFrom(firsts, used);
     final oldest = firsts.values.fold(
       current,
@@ -190,6 +198,7 @@ final class MonthsStory {
       currency: currency,
       months: months,
       knownSince: from?.previous,
+      waitsFor: _newest(firsts, used, current),
     );
     final recent = story._recent;
     final base = story._baseOf(recent);
@@ -243,6 +252,7 @@ final class MonthsStory {
       currency: currency,
       months: months,
       knownSince: story.knownSince,
+      waitsFor: story.waitsFor,
       base: base,
       changes: [
         ...(changes
@@ -296,6 +306,10 @@ final class MonthsStory {
   /// The month the accounts in use are known from, itself not whole; `null`
   /// when none is known.
   final BudgetMonth? knownSince;
+
+  /// The account added since that keeps the months from being compared, where
+  /// the others are known for long enough; `null` when there is none.
+  final String? waitsFor;
 
   /// What the last three months are compared with; `null` when the history
   /// is too short.
@@ -383,6 +397,26 @@ final class MonthsStory {
             recent.any((one) => one.month.monthsAfter(month.month) == back))
           month,
     ];
+  }
+
+  /// The account of [used] known for the shortest, when there are too few
+  /// whole months up to the [current] one because of it alone or of others
+  /// as new, by the [firsts] months the accounts are known from.
+  static String? _newest(
+    Map<String, BudgetMonth> firsts,
+    Set<String> used,
+    BudgetMonth current,
+  ) {
+    bool isNew(String account) =>
+        current.monthsAfter(firsts[account]!) <= enoughMonths;
+    if (used.every(isNew)) return null;
+    String? newest;
+    for (final account in used.where(isNew)) {
+      if (newest == null || firsts[account]!.compareTo(firsts[newest]!) > 0) {
+        newest = account;
+      }
+    }
+    return newest;
   }
 
   /// The average of a [figure] of [months], rounded to the cent; zero

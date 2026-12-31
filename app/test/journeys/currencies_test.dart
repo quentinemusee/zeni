@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/demo_household.dart';
@@ -285,5 +286,63 @@ void main() {
     await zeni.tapIcon('Profile and settings');
     await zeni.see('Budget month starts on');
     zeni.dontSee('Main currency');
+  });
+
+  testWidgets('the net worth is converted for who asks for it', (tester) async {
+    final zeni = await ZeniTester.start(tester, server: swiss());
+    await zeni.openTab('Accounts');
+    await zeni.see('Total in EUR');
+    zeni.dontSee(RegExp('≈'));
+    await zeni.tap('Total in EUR');
+    // 2,450 francs at 0.921 for a euro, on top of the euros.
+    await zeni.see('≈ €18,737.35');
+    await zeni.see(RegExp(r'^European Central Bank rates of \w+ \d+, 2026$'));
+    zeni.dontSee(RegExp('^Not counted'));
+    // Each currency keeps its own total.
+    await zeni.see('€16,077.20');
+    await zeni.see('CHF2,450.00');
+
+    // The choice stays, and needs no network.
+    await zeni.relaunch();
+    await zeni.loseNetwork();
+    await zeni.openTab('Accounts');
+    await zeni.see('≈ €18,737.35');
+    await zeni.tap('Total in EUR');
+    zeni.dontSee(RegExp('≈'));
+  });
+
+  testWidgets('a currency without a rate is told, not counted', (tester) async {
+    final server = swiss();
+    server.data.accounts.add({
+      ...server.data.accounts.firstWhere(
+        (row) => row['id'] == DemoHousehold.swiss,
+      ),
+      'id': 'acc-pesos',
+      'name': 'Buenos Aires',
+      'currency': 'ARS',
+    });
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.openTab('Accounts');
+    await zeni.tap('Total in EUR');
+    await zeni.see('≈ €18,737.35');
+    await zeni.see('Not counted, no rate available: ARS');
+  });
+
+  testWidgets('nothing is offered without something to convert', (
+    tester,
+  ) async {
+    for (final server in [
+      FakeSupabase(),
+      swiss()..data.exchangeRates.clear(),
+      swiss()..missing.add('v_converted_net_worth'),
+    ]) {
+      final zeni = await ZeniTester.start(tester, server: server);
+      await zeni.openTab('Accounts');
+      await zeni.see('€16,077.20');
+      zeni
+        ..dontSee(RegExp('^Total in'))
+        ..dontSee("Your data couldn't be refreshed");
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

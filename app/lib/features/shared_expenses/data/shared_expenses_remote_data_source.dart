@@ -50,6 +50,24 @@ class SharedExpensesRemoteDataSource {
     ];
   }
 
+  /// The transfers of the user that may have paid a debt of [spaceId]. A
+  /// server that does not look for them yet tells nothing.
+  Future<List<DebtPaymentDto>> fetchPayments(String spaceId) async {
+    try {
+      final rows = await _client.rpc<List<dynamic>>(
+        'settle_plan_payments',
+        params: {'p_space_id': spaceId},
+      );
+      return [
+        for (final row in rows)
+          DebtPaymentDto.fromJson(row as Map<String, Object?>),
+      ];
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return const [];
+    }
+  }
+
   /// Calls [function] with [params]; returns its result.
   Future<T> call<T>(String function, Map<String, Object?> params) =>
       _client.rpc<T>(function, params: params);

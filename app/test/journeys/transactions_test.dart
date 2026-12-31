@@ -5,6 +5,7 @@ import 'package:zeni/features/transactions/presentation/transaction_tile.dart';
 
 import '../support/demo_household.dart';
 import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
 
 /// Finding, understanding and correcting operations.
@@ -222,6 +223,34 @@ void main() {
     await zeni.tapOn(find.byTooltip('Delete').first);
     await zeni.tap('Delete');
     expect(zeni.server.data.rules, hasLength(before));
+  });
+
+  testWidgets('a label is told without the oddities of the bank', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    for (final (index, label) in const [
+      r'BOULANGERIE\FREJUS LA\ FR',
+      // The bank cut the name of who it was sent to at 24 characters.
+      'VIR INST MONSIEUR MARTINO ALEXAND',
+      'VIR SEPA DE MONSIEUR MARTINO ALEXANDRE',
+    ].indexed) {
+      server.data.addTransaction(
+        'odd-$index',
+        DemoHousehold.checking,
+        server.data.today,
+        label,
+        -1000 - index,
+        'groceries',
+      );
+    }
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.openTab('Transactions');
+    await zeni.tap('Boulangerie Frejus');
+    await zeni.see('BOULANGERIE FREJUS LA FR');
+    await zeni.back();
+    expect(find.text('Monsieur Martino Alexandre'), findsNWidgets(2));
+    zeni.dontSee('Monsieur Martino Alexand');
   });
 
   testWidgets('a purchase leads to its account', (tester) async {

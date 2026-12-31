@@ -196,6 +196,9 @@ select is_empty(
   'a transfer a member wrote finds no sender in a hidden account'
 );
 
+-- Bob shows it.
+insert into public.account_visibilities (account_id, space_id, level)
+values (pg_temp.account('bob'), pg_temp.home(), 'full');
 select pg_temp.bank('joint', 10, 41000, 'VIR INST');
 select results_eq(
   $$select t.raw_label, c.user_id, c.source::text
@@ -215,7 +218,8 @@ select pg_temp.as_user('Alice', format(
   'select public.share_expense(%L, %L)', pg_temp.id_of('COURSES'),
   pg_temp.home()));
 
--- Bob has paid that amount from the account he hides: Alice asks.
+-- Bob has paid that amount from the account he hides again: Alice asks.
+delete from public.account_visibilities;
 select pg_temp.bank('bob', 8, -4500, 'VIR ALICE');
 select pg_temp.import('Alice', 2, pg_temp.account('alice'), 8, 4500, 'P2');
 select is_empty(
@@ -234,10 +238,15 @@ select is_empty(
 );
 select pg_temp.undo('Bob', 3);
 
+insert into public.account_visibilities (account_id, space_id, level)
+values
+  (pg_temp.account('alice'), pg_temp.home(), 'full'),
+  (pg_temp.account('bob'), pg_temp.home(), 'full');
 select pg_temp.bank('alice', 7, 4500, 'VIR BOB');
 select results_eq(
-  'select from_user, to_user, amount_cents, transaction_id
-    from public.settlements',
+  'select from_user, to_user, amount_cents, x.transaction_id
+    from public.settlements s
+    join public.settlement_transfers x on x.settlement_id = s.id',
   $$values (pg_temp.who('Bob'), pg_temp.who('Alice'), 4500::bigint,
     pg_temp.id_of('VIR ALICE'))$$,
   'the two legs the banks gave still settle what is owed'

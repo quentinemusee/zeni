@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(38);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice and Bob both imported their joint account; Carol is not
@@ -288,10 +288,92 @@ select public.merge_common_account(current_setting('test.livret_b')::uuid,
   current_setting('test.savings_a')::uuid);
 
 select results_eq(
+  $$select status::text, payload ->> 'account_name', payload ->> 'into_name'
+    from public.space_requests where kind = 'account_merge'$$,
+  $$values ('pending', 'Livret', 'Savings')$$,
+  'a merge waits for the other member, who reads both names'
+);
+
+select isnt_empty(
+  $$select 1 from public.accounts
+    where id = current_setting('test.livret_b')::uuid$$,
+  'nothing is merged before they agree'
+);
+
+select public.merge_common_account(current_setting('test.livret_b')::uuid,
+  current_setting('test.savings_a')::uuid);
+
+select results_eq(
+  $$select status::text, count(*)::integer from public.space_requests
+    where kind = 'account_merge' group by status order by status::text$$,
+  $$values ('cancelled', 1), ('pending', 1)$$,
+  'asked again, the last request replaces the one that waited'
+);
+
+-- The account goes back to Bob meanwhile, then is shared again.
+select public.unshare_account(current_setting('test.livret_b')::uuid);
+select set_config('request.jwt.claims',
+  '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
+  true);
+select lives_ok(
+  $$select public.respond_to_request((select id from public.space_requests
+     where kind = 'account_merge' and status = 'pending'), true)$$,
+  'agreeing to a merge that no longer holds is no failure'
+);
+
+select is_empty(
+  $$select 1 from public.space_requests
+    where kind = 'account_merge' and status <> 'cancelled'$$,
+  'it is withdrawn instead'
+);
+
+select set_config('request.jwt.claims',
+  '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}',
+  true);
+select set_config('test.livret_b', (
+  select a.id::text from public.accounts a
+  where a.name = 'Livret'
+    and a.owner_space_id = current_setting('test.bob_space')::uuid
+), true);
+select public.share_account(current_setting('test.livret_b')::uuid,
+  current_setting('test.shared')::uuid);
+select public.merge_common_account(current_setting('test.livret_b')::uuid,
+  current_setting('test.savings_a')::uuid);
+
+select set_config('request.jwt.claims',
+  '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}',
+  true);
+select public.respond_to_request((select id from public.space_requests
+   where kind = 'account_merge' and status = 'pending'), true);
+
+select is_empty(
+  $$select 1 from public.accounts
+    where id = current_setting('test.livret_b')::uuid$$,
+  'once they agree, there is one account'
+);
+
+select results_eq(
   $$select owner_id from public.account_sources
     where account_id = current_setting('test.savings_a')::uuid$$,
   $$values ('22222222-2222-2222-2222-222222222222'::uuid)$$,
-  'a member merges an account without IBAN into the one they name'
+  'an account without IBAN is merged into the one its member named'
+);
+
+select throws_ok(
+  $$select public.revert_request((select id from public.space_requests
+    where kind = 'account_merge' and status = 'applied'))$$,
+  '42501', null,
+  'a merge is not undone by who agreed to it'
+);
+
+select set_config('request.jwt.claims',
+  '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}',
+  true);
+select throws_ok(
+  $$select public.revert_request((select id from public.space_requests
+    where kind = 'account_merge' and status = 'applied'))$$,
+  '42501', null,
+  'nor by who asked for it'
 );
 
 -- ---------------------------------------------------------------------------

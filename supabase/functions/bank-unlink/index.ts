@@ -1,4 +1,7 @@
-/** Removes a bank connection and its accounts, and closes the consent. */
+/**
+ * Removes a bank connection and its accounts, and closes the consent; the
+ * daily bank-sync tries again when the provider does not answer.
+ */
 
 import { closeSession } from "../_shared/bank/consent.ts";
 import { adminClient, bankProvider, requireUser } from "../_shared/context.ts";
@@ -15,7 +18,7 @@ Deno.serve(handler(async (request) => {
   if (connection === undefined) throw new HttpError(404, "not_found");
 
   const sessionId = await store.sessionId(connectionId).catch(() => null);
-  if (sessionId !== null) await closeSession(bankProvider(), sessionId);
+  if (sessionId !== null) await closeSession(bankProvider(), sessionId, store);
 
   const { error } = await admin.rpc("bank_delete_connection", {
     p_connection_id: connectionId,

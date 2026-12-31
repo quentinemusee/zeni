@@ -17,6 +17,10 @@ abstract interface class SharedExpensesRepository {
   /// The payments that settle [spaceId], from the cache.
   Stream<List<SettleTransfer>> watchPlan(String spaceId);
 
+  /// The transfers of the user that may have paid a debt of [spaceId], from
+  /// the cache.
+  Stream<List<DebtPayment>> watchPayments(String spaceId);
+
   /// Fetches every shared expense and settlement, and the balances and
   /// plan of [spaceId].
   Future<Result<void, Failure>> refresh(String spaceId);

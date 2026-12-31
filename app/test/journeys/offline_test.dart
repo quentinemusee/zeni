@@ -16,7 +16,8 @@ void main() {
     const strip = 'No connection';
     const explanation =
         'This waits for the connection. Sorting your transactions and noting '
-        'a balance still work.';
+        'a balance still work, and so do sharing an expense and settling a '
+        'debt.';
 
     testWidgets('every page tells the date of what it shows', (tester) async {
       final zeni = await ZeniTester.start(tester);
@@ -87,7 +88,6 @@ void main() {
       await zeni.tap('Maison');
       await refuses(icon('Accept'));
       await refuses(icon('Refuse'));
-      await refuses(find.text('Settle'));
 
       await zeni.tap('Shared space');
       await refuses(icon('Rename'));
@@ -116,7 +116,6 @@ void main() {
       await zeni.openTab('Transactions');
       await zeni.tapOn(find.text('Decathlon Bron').first);
       await refuses(find.text('Yearly expense'));
-      await refuses(find.text('Shared expense'));
       await zeni.back();
       await zeni.tapIcon('Show menu');
       await zeni.tap('Categories');
@@ -258,12 +257,12 @@ void main() {
     await zeni.see('€35.11 left');
   });
 
-  testWidgets('a debt stays due', (tester) async {
+  testWidgets('a debt stays due until its repayment is saved', (tester) async {
     final zeni = await open(tester);
     await zeni.tap('Maison');
     await zeni.tap('Settle');
     await zeni.tapOn(find.text('Settle').last);
-    await zeni.see(offline);
+    await zeni.see(RegExp('^Kept on this phone'));
     await zeni.see('You owe €53.53 to Alex Martin');
     expect(zeni.server.data.settlements, hasLength(1));
   });

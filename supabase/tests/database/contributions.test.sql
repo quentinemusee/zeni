@@ -616,7 +616,10 @@ select results_eq(
   'the whole name of one member tells who a transfer comes from'
 );
 
--- The same amount left a personal account.
+-- The same amount left a personal account that the space sees in full.
+insert into public.account_visibilities (account_id, space_id, level)
+select a.id, pg_temp.home(), 'full'
+from public.accounts a where a.provider_account_ref = 'bob';
 select pg_temp.bank(jsonb_build_array(
   jsonb_build_object('account', 'joint', 'on', current_date - 30,
     'cents', 40000, 'label', 'VIR INST'),

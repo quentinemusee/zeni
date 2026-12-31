@@ -269,7 +269,8 @@ select throws_ok(
 select pg_temp.i_am('11111111-1111-1111-1111-111111111111');
 
 select is(
-  public.offline_kinds(), array['sort', 'split', 'balance', 'read'],
+  public.offline_kinds(),
+  array['sort', 'split', 'balance', 'read', 'share', 'settle'],
   'the server tells the kinds of change it takes late'
 );
 

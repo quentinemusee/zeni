@@ -16,6 +16,7 @@ import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/late_changes/domain/repositories/waiting_changes_repository.dart';
 import 'package:zeni/features/late_changes/domain/usecases/make_change.dart';
 import 'package:zeni/features/late_changes/domain/usecases/send_waiting_changes.dart';
+import 'package:zeni/features/shared_expenses/data/shared_expenses_data_providers.dart';
 import 'package:zeni/features/transactions/data/transactions_data_providers.dart';
 
 part 'late_changes.g.dart';
@@ -35,6 +36,9 @@ typedef SentChanges = ({List<String> ids, bool isCut});
 @Riverpod(keepAlive: true)
 class LateChanges extends _$LateChanges {
   Future<SentChanges>? _sending;
+
+  /// The changes the user asked to make again, by id.
+  final _again = <String, Future<Result<Made, Failure>>>{};
 
   @override
   void build() {
@@ -197,17 +201,70 @@ class LateChanges extends _$LateChanges {
   }
 
   /// Makes again a change that gave way to a choice made elsewhere, above
-  /// that choice this time.
-  Future<Result<Made, Failure>> putBack(WaitingChange returned) async {
+  /// that choice this time. Two quick taps make it once: a repayment would
+  /// count twice.
+  Future<Result<Made, Failure>> putBack(WaitingChange returned) =>
+      _again[returned.id] ??= _putBack(returned).then((made) {
+        if (!made.isOk) unawaited(_again.remove(returned.id));
+        return made;
+      });
+
+  Future<Result<Made, Failure>> _putBack(WaitingChange returned) async {
     final change = switch (returned.change) {
       final PartsChange change => change.withSeen(null),
       final BalanceChange change => change.withSeen(null),
+      final ShareChange change => change.withSeen(null),
+      // Beside those the phone shows by now, and no other.
+      final SettleChange change => change.withSeen(
+        await seenSettlements(
+          change.spaceId,
+          from: change.fromUser,
+          to: change.toUser,
+        ),
+      ),
       final change => change,
     };
-    final made = await make(change, attempt: () => _online(change));
+    final made = switch (change) {
+      // The way it went the first time: it is made once, or not at all.
+      ShareChange() || SettleChange() => await _sendAgain(change),
+      _ => await make(change, attempt: () => _online(change)),
+    };
     if (made.isOk) await dismiss([returned.id]);
     return made;
   }
+
+  /// Keeps [change] and sends it at once.
+  Future<Result<Made, Failure>> _sendAgain(Change change) async {
+    final userId = ref.read(authUserIdProvider);
+    final sync = ref.read(appSyncProvider.notifier);
+    final waiting = WaitingChange(
+      id: ref.read(idsProvider).next(),
+      userId: userId ?? '',
+      madeAt: ref.read(clockProvider),
+      change: change,
+    );
+    final made = userId == null
+        ? null
+        : await _quietly(() => MakeChange(_changes).keep(waiting));
+    if (made == null) return const Err(UnexpectedFailure('not kept'));
+    unawaited(sync.refresh());
+    return Ok(made);
+  }
+
+  /// The repayments between two members of [spaceId] that the phone knows
+  /// the server has.
+  Future<List<String>> seenSettlements(
+    String spaceId, {
+    required String from,
+    required String to,
+  }) async => [
+    for (final settlement
+        in await ref
+            .read(savedSharedExpensesRepositoryProvider)
+            .watchSettlements(spaceId)
+            .first)
+      if (settlement.fromUser == from && settlement.toUser == to) settlement.id,
+  ];
 
   /// Asks the server for [change] as the app does online.
   Future<Result<void, Failure>> _online(Change change) async {
@@ -239,7 +296,7 @@ class LateChanges extends _$LateChanges {
           institutionName: account.institutionName,
         );
         return saved.isOk ? await accounts.refresh() : saved;
-      case ReadChange() || LostChanges():
+      case ShareChange() || SettleChange() || ReadChange() || LostChanges():
         return const Ok(null);
     }
   }

@@ -151,12 +151,47 @@ void main() {
       expect(story.knownSince, BudgetMonth(2026, 8));
     });
 
+    test('do not wait for a new account that pays for next to nothing', () {
+      final story = storyOf([
+        ...since(BudgetMonth(2025, 6)),
+        ...since(BudgetMonth(2026, 10), account: 'b', cents: 400),
+      ]);
+      expect(story.knownSince, BudgetMonth(2025, 5));
+      expect(story.isEnough, isTrue);
+      expect(story.waitsFor, isNull);
+    });
+
+    test('count the accounts that weigh something together', () {
+      expect(accountsThatWeigh(const {}), isEmpty);
+      // The largest one always does.
+      expect(accountsThatWeigh({'a': 100}), {'a'});
+      expect(accountsThatWeigh({'a': 100000, 'b': 1900}), {'a'});
+      // 19 € each is under 2 % of the month; the two are over.
+      expect(accountsThatWeigh({'a': 100000, 'b': 1900, 'c': 1900}), {
+        'a',
+        'c',
+      });
+      expect(accountsThatWeigh({'a': 1000, 'b': 1000}), {'a', 'b'});
+      // A refund weighs as much as an expense.
+      expect(accountsThatWeigh({'a': 100000, 'b': -30000}), {'a', 'b'});
+      // Over three months, 57 € is 19 € a month.
+      expect(accountsThatWeigh({'a': 300000, 'b': 5700}, months: 3), {'a'});
+    });
+
     test('wait for an account added since, when it is in use', () {
       final old = since(BudgetMonth(2025, 6));
       // An account that came in October, with its history from September.
       final added = since(BudgetMonth(2026, 10), account: 'b');
       expect(storyOf([...old, ...added]).knownSince, BudgetMonth(2026, 9));
       expect(storyOf([...old, ...added]).isEnough, isFalse);
+      expect(storyOf([...old, ...added]).waitsFor, 'b');
+      // The newest one is the one to wait for.
+      final last = since(BudgetMonth(2026, 11), account: 'c');
+      expect(storyOf([...old, ...added, ...last]).waitsFor, 'c');
+      expect(storyOf([...old, ...last, ...added]).waitsFor, 'c');
+      // Alone, the history is what is short.
+      expect(storyOf(added).waitsFor, isNull);
+      expect(storyOf(old).waitsFor, isNull);
       // One that only receives money says nothing about the spending.
       final savings = since(
         BudgetMonth(2026, 10),

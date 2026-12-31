@@ -1,6 +1,7 @@
 /** `SyncStore` and connection queries backed by the service-role client. */
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
+import type { OpenSessions } from "./bank/consent.ts";
 import type { BankAccount } from "./bank/provider.ts";
 import {
   type ConnectionStatus,
@@ -33,7 +34,7 @@ export interface ConnectionRow {
   status: ConnectionStatus;
 }
 
-export class SupabaseSyncStore implements SyncStore {
+export class SupabaseSyncStore implements SyncStore, OpenSessions {
   constructor(private readonly db: SupabaseClient) {}
 
   async beginSync(connectionId: string, trigger: SyncTrigger): Promise<string> {
@@ -71,6 +72,22 @@ export class SupabaseSyncStore implements SyncStore {
     ) as string | null;
     if (sessionId === null) throw new Error("Connection has no session");
     return sessionId;
+  }
+
+  async keepOpenSession(sessionId: string): Promise<void> {
+    check(await this.db.rpc("bank_keep_session_to_close", { p_session_id: sessionId }));
+  }
+
+  async claimOpenSessions(): Promise<{ id: string; sessionId: string }[]> {
+    const rows = check(await this.db.rpc("bank_claim_sessions_to_close")) as {
+      id: string;
+      session_id: string;
+    }[];
+    return rows.map((row) => ({ id: row.id, sessionId: row.session_id }));
+  }
+
+  async forgetOpenSession(id: string): Promise<void> {
+    check(await this.db.rpc("bank_session_closed", { p_id: id }));
   }
 
   async accounts(connectionId: string): Promise<StoredAccount[]> {

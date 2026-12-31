@@ -60,11 +60,11 @@ A personal expense marked as shared (see the section Shared expenses) becomes vi
 
 ### Agreements between members and global authorization
 
-Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
+Every shared setting that needs everyone's agreement (combined view, split of the contributions, mode of the shared expenses, main currency, two common accounts that are the same one, shared budgets and provisions, categorization rules of the space) goes through a request that each member accepts or refuses.
 
 - Each member can **give their authorization for everything** in a shared space: the changes proposed by the other members then apply immediately, without waiting for their confirmation.
 - If all the members except the author of the change have given this authorization, the change applies as soon as it is made.
-- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there.
+- The member is still told by a notification ("Léa changed a budget"); they find the detail (€400 → €450) in the history of the space and can undo the change there. Accounts that became one are the exception: they do not come apart.
 - The authorization is off by default and can be withdrawn at any time.
 - It never covers what belongs to one person alone: the visibility of their personal accounts, their declared income, their personal categories. Only their owner changes them.
 
@@ -176,7 +176,7 @@ Savings and investments are shown apart, in the Net worth of the Accounts tab.
 
 ### Several currencies
 
-A space can hold accounts in several currencies. **Nothing is ever converted**: no rate is fetched, and no amount in one currency is added to an amount in another.
+A space can hold accounts in several currencies. **Nothing is converted unless a user asks for it**, and then only the total of the net worth: no other amount in one currency is ever added to an amount in another.
 
 - **Main currency.** Each space has one. It is the currency of most of its current accounts (EUR without any; when two currencies have as many accounts, it does not move) until a member chooses another one, or until the space plans something: a budget, a goal of the month, a provision or contributions never change currency by themselves, only by a member's choice. A chosen currency no longer follows the accounts, unless the member asks for the automatic choice again. In a shared space the choice is a shared setting: it goes through a request, like a budget, and can be undone from the history: undoing gives back the previous currency and the way it was set, whatever the accounts became since.
 - **What is planned is in the main currency**: budgets, the savings goal of the month, provisions, contributions. Changing the main currency keeps every amount and changes its currency (a €400 budget becomes a CHF 400 budget); the app says so before the change. Contributions change from the next month: the months already asked keep their currency, so that nobody who paid becomes late. A project starts in the main currency, or in that of the account it follows, and keeps it whatever the space chooses.
@@ -185,7 +185,7 @@ A space can hold accounts in several currencies. **Nothing is ever converted**: 
 - **Search.** An amount typed with a currency only finds that currency; typed without one, it finds all of them.
 - **Transfers.** Two transactions are recognized as the two sides of a transfer only when they have the same currency and opposite amounts. A transfer between two currencies never has equal amounts and is not guessed: the member gives each side the "Internal transfer" category by hand, which takes both out of the income and of the expenses. In the same way, a transaction pays a provision by itself only in the currency of the provision; a member can still attach one in another currency by hand. A provision only starts from a past payment in its own currency.
 - **Alerts.** The ceiling of the large expenses is an amount in the main currency of the space of the account: an expense in another currency is not compared with it. Budget alerts follow the budgets. The summary of a finished month speaks of the main currency.
-- **Later, if wanted:** a net worth converted at the daily rate of the ECB.
+- **Converted net worth.** Under the totals per currency of the net worth, a switch, off by default and remembered on the phone, adds an approximate total in the main currency, at the daily reference rates of the European Central Bank. The day of the rates is always shown, and a currency without a rate is said to be "not counted". The switch only shows when there is something to convert. No budget, alert or balance between members uses a rate.
 
 ## Categories and categorization
 
@@ -208,6 +208,10 @@ Categories have two levels, are freely customizable, and each correction by the 
 
 - When a member categorizes a transaction of the joint account, the list shows the shared categories of the space, with the name of their creator ("Created by Léa").
 - A member can copy a shared category into their personal categories in one gesture ("Add to my categories"). The copy is independent of the original.
+
+### Labels
+
+The bank's label is kept as received and is what the rules read; the screens show a name people recognize. The backslashes some banks put between shop, town and country go, and a name the bank cut at 24 characters on a transfer gets its end back when the other labels all give the same one.
 
 ### Automatic categorization
 
@@ -239,6 +243,7 @@ Setting of the shared space, chosen by mutual agreement:
 - Marking from the detail of a personal transaction: "Shared expense", with the default split of the space (50/50, pro rata, or free amounts).
 - The transaction then counts in the shared budget and leaves the personal budget.
 - A settlement (transfer between members, or repayment from the joint account) is matched with the debt and settles it. It can also be settled by hand.
+- Only a transfer on an account the space sees in full settles a debt by itself. One on a hidden account, or on an account that shows its balance only, is told to its owner alone, who records the settlement if it is one. The transfer behind a settlement is only given to the members who can read it.
 - The "Balance" screen shows the net balance between members and the list of the expenses that make it up, simplifying crossed debts when there are more than two members.
 
 ### Contributions to the joint account
@@ -248,7 +253,7 @@ Setting of the shared space, chosen by mutual agreement:
 - The monthly shared need is computed from the shared budgets + shared provisions + regular expenses without a budget (subscriptions, bills) + shared savings goal, and can be entered by hand. What the group already pays in each month is offered too.
 - The members can change the proposal. A split only comes into force when all have accepted it or have given their global authorization; a change restarts the agreement.
 - A new split starts this month if the planned day has not passed, otherwise the following month.
-- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers.
+- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers. A transfer that only a hidden account of a member explains is asked to that member alone.
 - A reminder is sent if the contribution of the month has not arrived two working days after the planned date, to the member concerned only. An account the bank does not read is only late according to the transactions entered.
 
 ## Alerts and notifications
@@ -326,7 +331,7 @@ Statistics are not a dashboard: a page of the Budget tab answers "how much does 
 - **Where the money goes**: the categories that weigh the most in a usual month, with their share.
 - **When the history is short**, the page says so ("your accounts are known since September") and offers to import the bank's file.
 
-The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
+The totals of each month are those of the server, the same as in the Budget tab. As for the review, an average only counts months known in full, and a gap stays silent under €5 or 2%. A new account whose spending stays under that gap does not count against the older months; one that spends more does, and the Budget tab then says which account is waited for. In a shared space, the page shows what the shared budget already shows, nothing more: no detail per member, no personal account.
 
 ### The widget of the phone's home screen
 
@@ -361,11 +366,12 @@ V1 covers daily use by two; V1.1 adds comfort; V2 prepares the product.
 | Android widget (Available, budgets close to the ceiling) | V1.1 | Comfort, once the screens are stable |
 | CSV export and import | V1.1 | Backup, external analysis, and fallback if access to a bank stops |
 | Everyday offline changes (sorting, splitting, balance of a manual account, reading the alerts), saved when the network is back | V2 | Conflict handling deserves its own milestone |
-| Offline shared expenses and repayments | V2, afterwards | They first need a safeguard against duplicates; they will go through the same mechanism |
+| Offline shared expenses and repayments | V2 | Same mechanism, with a safeguard: a repayment noted twice, by both members or by the bank, counts once |
 | Offline votes, creations, budgets, provisions and settings | Out of scope | An agreement given on a stale screen would apply to something other than what was read |
 | Sign-in by email and password | V2 | For who has no Google account, or does not want to use it |
 | Several currencies without conversion (main currency per space, totals per currency, "not counted" expenses) | V2 | One of the two may be paid or spend in another currency |
-| Sign in with Apple, converted net worth, iOS | V2, afterwards | Useful for a product, not for the two of you |
+| Net worth converted at the rates of the ECB, for who asks for it | V2 | One figure for several currencies, without mixing them anywhere else |
+| Sign in with Apple, iOS | V2, afterwards | Useful for a product, not for the two of you |
 | Statistics over several months (trends, comparisons) | V2 | Several months of history are needed |
 
 ## Technical architecture
@@ -423,6 +429,7 @@ budget/
       bank-callback/        finishes the consent
       bank-sync/            scheduled and on-demand sync
       notify/               sending of the pending notifications
+      exchange-rates/       daily rates of the European Central Bank
       delete-account/       deletion of the account
     tests/                  pgTAP (access rules)
   .github/workflows/        CI
@@ -458,7 +465,8 @@ Everything is attached to a space (`space`): a user's personal space is a space 
 | `provisions` | id, space\_id, name, amount\_cents, category\_id, due\_months, match\_pattern, starts\_on | Monthly share and reserved amount computed by a view |
 | `alert_thresholds` | user\_id, budget\_id (null = default template of the user), percents | 80 and 100 created at sign-up; a budget without a row follows the template |
 | `alert_events` | budget\_id, user\_id, percent, month | Guarantees a single alert per threshold and per month |
-| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents, transaction\_id | Settlements between members |
+| `settlements` | id, space\_id, from\_user, to\_user, amount\_cents | Settlements between members |
+| `settlement_transfers` | settlement\_id, transaction\_id | The transfer behind a settlement; readable by those who can read the transaction |
 | `contribution_plans` | space\_id, valid\_from, mode (equal, income\_ratio, custom), need\_cents, computed\_cents, due\_day, shares | Written when all have accepted it; versioned by budget month; no mode = nothing is asked any more |
 | `contributions` | transaction\_id, space\_id, user\_id, source (auto, manual, rejected) | Who each transfer to the joint account comes from |
 | `change_requests` | id, space\_id, author\_id, kind, payload, status, applied\_at | Agreement requests and history of the changes |
@@ -511,13 +519,14 @@ The app opens without a network showing the last data, exists in French and Engl
 Without a network, Zeni shows your last data and keeps the everyday gestures on the phone, which it saves by itself as soon as the connection is back.
 
 - **Banner.** At the bottom of each screen: "No connection — data from \<date and time>, it may not reflect the current state of your finances." It disappears at the first successful refresh.
-- **What works without a network.** Sorting a transaction (also with quick sort), splitting it between several categories, noting the balance of a manual account, reading one's alerts.
-- **What waits.** Everything else says in one sentence that it waits for the connection: creating anything, voting, sharing an expense, noting a repayment, changing a budget. Entering a transaction by hand does not exist yet: the balance of the account serves for cash.
-- **What you see.** The line changes at once, with a small clock "Not saved yet" and an Undo button. The banner counts the changes kept; a tap lists them.
-- **Totals guess nothing.** Budgets, available amount and net worth keep the last sure figures, with the mention "Without your latest changes".
+- **What works without a network.** Sorting a transaction (also with quick sort), splitting it between several categories, noting the balance of a manual account, reading one's alerts, sharing an expense with a group, changing its split or stopping to share it, noting a repayment.
+- **What waits.** Everything else says in one sentence that it waits for the connection: creating anything, voting, changing a budget, changing the category of a shared expense in the group, deleting a repayment. Entering a transaction by hand does not exist yet: the balance of the account serves for cash.
+- **What you see.** The line changes at once, with a small clock "Not saved yet" and an Undo button. The banner counts the changes kept; a tap lists them. A repayment that waits stands in the list of the group, and its debt cannot be settled a second time meanwhile.
+- **Totals guess nothing.** Budgets, available amount, net worth and the balance of a group keep the last sure figures, with the mention "Without your latest changes".
 - **When the network is back.** Nothing to do, no message: the clocks go away and the totals are recomputed.
-- **If something changed meanwhile.** The server compares what the phone was showing with what it has now, never times. A choice made elsewhere by hand stays (a category, a split, a balance); what a rule or the bank sorted meanwhile gives way. A card at the top of "To do" says so, with the button that puts your choice back in one tap.
-- **What can no longer be saved.** The transaction is no longer there (the bank replaced a pending transaction, the account changed space, you left the space), the category was deleted, the manual account disappeared or is now linked to a bank, the expense became entirely shared: the change comes back in "To do" with what is left to do. A hidden transaction answers like a transaction that does not exist.
+- **If something changed meanwhile.** The server compares what the phone was showing with what it has now, never times. A choice made elsewhere by hand stays (a category, a split, a balance, a sharing); what a rule or the bank sorted meanwhile gives way. A card at the top of "To do" says so, with the button that puts your choice back in one tap.
+- **A repayment is never counted twice.** The phone tells the server which repayments between these two people it was showing. If there is another one by now, noted by the other member or recognised from a bank transfer, yours is not counted: a card says so, with a button to record it anyway if it is a different one.
+- **What can no longer be saved.** The transaction is no longer there (the bank replaced a pending transaction, the account changed space, you left the space), the category was deleted, the manual account disappeared or is now linked to a bank, the expense became entirely shared, you or a member concerned left the group: the change comes back in "To do" with what is left to do. A hidden transaction answers like a transaction that does not exist.
 - **Never twice, never silently.** Each change carries a number made by the phone: the server saves it only once and gives the same answer again if the phone asks again, even months later. If it cannot be saved, it comes back in "To do".
 - **The rules stay those of the network.** A change sent later goes through the same checks as online: one must be a member of the space of the account, and a change kept by another person on the same phone is never sent.
 - **Signing out.** If there are still kept changes, the app warns that they will be lost before signing you out.
@@ -570,6 +579,12 @@ Then, V2:
 
 9. **Offline changes** — sorting, splitting, noting the balance of a manual account and reading one's alerts without a network; sent when the connection is back, only once, with an answer from the server for each case (saved, choice made elsewhere kept, transaction, category or account gone, refused).
    - Done when: a change made in the subway arrives only once, and a choice made meanwhile on the other phone is never overwritten without saying so.
+10. **Offline shared expenses and repayments** — sharing an expense, changing its split, stopping to share it and noting a repayment without a network, through the same mechanism.
+    - Done when: a repayment noted by both members, one of them without a connection, counts once, or twice only if the user says so.
+11. **Several months and several currencies** — the months side by side; a main currency per space, nothing converted without being asked, nothing left out silently.
+    - Done when: no total mixes two currencies, except the converted net worth one asks for, and an expense that a budget does not count says so.
+
+The milestones of V1, V1.1 and V2 above are developed. What remains is marked "afterwards" in the roadmap, and the trials on a real phone are in `docs/TODO.md`.
 
 ### Getting started in Claude Code
 

@@ -60,6 +60,7 @@ final class MakeChange {
   /// a choice made meanwhile; left above the cache, it would hide the new
   /// value.
   Future<void> _settle(WaitingChange change) async {
+    if (change.change.adds) return;
     await _changes.remove([
       for (final kept in await _changes.all())
         if (kept.target == change.target && kept.userId == change.userId)

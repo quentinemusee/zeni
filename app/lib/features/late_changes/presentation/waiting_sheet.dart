@@ -4,16 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
+import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/features/late_changes/domain/entities/waiting_change.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';
 import 'package:zeni/features/late_changes/presentation/waiting_mark.dart';
 import 'package:zeni/features/late_changes/presentation/waiting_providers.dart';
+import 'package:zeni/features/shared_expenses/presentation/settle_debt.dart';
 
 /// Lists the changes kept on the phone, each with the way to take it back as
 /// long as it never left.
 Future<void> showWaitingChanges(BuildContext context) =>
     showSheet<void>(context, builder: (_) => const _WaitingChanges());
+
+/// The repayment [change] notes, from the side of the user. For the `build`
+/// of a widget.
+String settleText(BuildContext context, WidgetRef ref, SettleChange change) =>
+    context.l10n.balancePaid(
+      paymentSide(ref, from: change.fromUser, to: change.toUser),
+      change.fromName,
+      context.money(change.amount),
+      change.toName,
+    );
 
 class _WaitingChanges extends ConsumerWidget {
   const new();
@@ -31,6 +43,24 @@ class _WaitingChanges extends ConsumerWidget {
         name,
         context.money(balance),
       ),
+      ShareChange(
+        :final label,
+        :final wanted,
+        :final seen,
+        :final currency,
+        :final spaceName,
+      ) =>
+        l10n.waitingShare(
+          !wanted.isShared
+              ? 'none'
+              : change.keepsParts
+              ? 'shares'
+              : 'shared',
+          label,
+          context.money(Money(wanted.cents ?? seen?.cents ?? 0, currency)),
+          spaceName,
+        ),
+      final SettleChange change => settleText(context, ref, change),
       ReadChange() || LostChanges() => '',
     };
     return ListView(

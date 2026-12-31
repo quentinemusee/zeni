@@ -11,15 +11,21 @@ void main() {
   const home = DemoHousehold.homeSpace;
   final invitation = '/dev/invite?t=${DemoHousehold.invitationToken}';
 
-  Future<ZeniTester> openGroup(WidgetTester tester) async {
-    final zeni = await ZeniTester.start(tester);
+  Future<ZeniTester> openGroup(
+    WidgetTester tester, {
+    FakeSupabase? server,
+  }) async {
+    final zeni = await ZeniTester.start(tester, server: server);
     await zeni.tap('Maison');
     return zeni;
   }
 
   /// The group's page, from its home screen.
-  Future<ZeniTester> openGroupPage(WidgetTester tester) async {
-    final zeni = await openGroup(tester);
+  Future<ZeniTester> openGroupPage(
+    WidgetTester tester, {
+    FakeSupabase? server,
+  }) async {
+    final zeni = await openGroup(tester, server: server);
     await zeni.tap('Shared space');
     return zeni;
   }
@@ -40,6 +46,42 @@ void main() {
       });
     return server;
   }
+
+  testWidgets('two common accounts become one once everybody agrees', (
+    tester,
+  ) async {
+    final server = FakeSupabase();
+    // The joint account comes from the bank of Alex.
+    server.data.accounts.firstWhere(
+      (row) => row['id'] == DemoHousehold.joint,
+    )['connection_id'] = DemoHousehold.partnerBank;
+    bool stands() =>
+        server.data.accounts.any((row) => row['id'] == DemoHousehold.checking);
+
+    final zeni = await ZeniTester.start(tester, server: server);
+    await zeni.tap('Maison');
+    await zeni.tap('Shared space');
+    final account = find.bySemanticsLabel(
+      'Compte courant: account of the group',
+    );
+    await zeni.scrollTo(account);
+    await zeni.tapOn(account);
+    await zeni.see(
+      'Is Compte courant the same account as one already in the group? '
+      'Without an IBAN, Zeni cannot tell.',
+    );
+    await zeni.tapOn(find.text('Compte joint').last);
+    await zeni.see('Sent to the other members for agreement');
+    expect(stands(), isTrue);
+    await zeni.scrollTo(
+      find.text(
+        'Join “Compte courant” with “Compte joint”: one account, for good',
+      ),
+    );
+
+    server.answerAsAlex(accept: true);
+    expect(stands(), isFalse);
+  });
 
   group('what the others suggest', () {
     testWidgets('is accepted from the home screen', (tester) async {
@@ -151,6 +193,34 @@ void main() {
       await zeni.see('Delete this settlement? The debt it settled comes back.');
       await zeni.tap('Delete');
       await zeni.see('You owe €53.53 to Alex Martin');
+    });
+
+    testWidgets('may be paid by a transfer that only its owner is told of', (
+      tester,
+    ) async {
+      final server = FakeSupabase()..data.debtPaidOn = '2026-12-10';
+      final zeni = await openGroupPage(tester, server: server);
+      await zeni.tap('Balance');
+      await zeni.see('You owe €53.53 to Alex Martin');
+      await zeni.see(
+        RegExp('^On Dec 10, a transfer of this amount left your account'),
+      );
+      await zeni.tap('Settle');
+      await zeni.tapOn(find.text('Settle').last);
+      await zeni.see('You paid €53.53 to Alex Martin');
+      zeni.dontSee(RegExp('a transfer of this amount'));
+    });
+
+    testWidgets('is still known from a server that looks for no transfer', (
+      tester,
+    ) async {
+      final server = FakeSupabase()
+        ..data.debtPaidOn = '2026-12-10'
+        ..missing.add('settle_plan_payments');
+      final zeni = await openGroupPage(tester, server: server);
+      await zeni.tap('Balance');
+      await zeni.see('You owe €53.53 to Alex Martin');
+      zeni.dontSee(RegExp('a transfer of this amount'));
     });
 
     testWidgets('comes from expenses that open', (tester) async {

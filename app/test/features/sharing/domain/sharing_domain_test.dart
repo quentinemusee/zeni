@@ -134,6 +134,13 @@ void main() {
         ).canBeRevertedBy('b'),
         isFalse,
       );
+      expect(
+        request(
+          status: SpaceRequestStatus.applied,
+          kind: SpaceRequestKind.accountMerge,
+        ).canBeRevertedBy('b'),
+        isFalse,
+      );
     });
 
     test('compare by id, status and votes', () {
