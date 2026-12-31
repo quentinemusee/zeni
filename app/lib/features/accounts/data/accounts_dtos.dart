@@ -73,6 +73,24 @@ abstract class NetWorthDto with _$NetWorthDto {
       'expected_balance_cents';
 }
 
+/// A `public.v_converted_net_worth` row as returned by Supabase.
+@freezed
+abstract class ConvertedNetWorthDto with _$ConvertedNetWorthDto {
+  const factory({
+    required String spaceId,
+    required String currency,
+    required int totalCents,
+    required DateTime ratesOn,
+    required List<String> leftOut,
+  }) = _ConvertedNetWorthDto;
+
+  factory fromJson(Map<String, Object?> json) =>
+      _$ConvertedNetWorthDtoFromJson(json);
+
+  /// The columns to select.
+  static const columns = 'space_id, currency, total_cents, rates_on, left_out';
+}
+
 /// A bank as returned by the `bank-institutions` function.
 @freezed
 abstract class InstitutionDto with _$InstitutionDto {

@@ -182,6 +182,8 @@ void main() {
     await zeni.back();
     await zeni.openTab('Comptes');
     await zeni.screenshot('currencies_accounts');
+    await zeni.tap('Total en EUR');
+    await zeni.screenshot('currencies_converted');
     await zeni.openTab('Opérations');
     await zeni.screenshot('currencies_transactions');
     await zeni.openTab('Budget');

@@ -35,6 +35,20 @@ class AccountsRemoteDataSource {
     return rows.map(NetWorthDto.fromJson).toList();
   }
 
+  /// The net worth of the spaces that hold something to convert; none from a
+  /// server that does not convert yet.
+  Future<List<ConvertedNetWorthDto>> fetchConvertedNetWorth() async {
+    try {
+      final rows = await _client
+          .from('v_converted_net_worth')
+          .select(ConvertedNetWorthDto.columns);
+      return rows.map(ConvertedNetWorthDto.fromJson).toList();
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST205') return const [];
+      rethrow;
+    }
+  }
+
   /// Creates a manual account; returns its id.
   Future<String> createManualAccount({
     required String spaceId,

@@ -49,6 +49,9 @@ class DemoHousehold {
   /// The server's current date.
   final DateTime today;
 
+  /// How many units of each currency a euro is worth.
+  final Map<Object?, double> exchangeRates = {'EUR': 1, 'CHF': 0.921};
+
   final List<Row> profiles = [
     {
       'id': me,
