@@ -175,7 +175,7 @@ Savings and investments are shown apart, in the Net worth of the Accounts tab.
 
 ### Several currencies
 
-A space can hold accounts in several currencies. **Nothing is ever converted**: no rate is fetched, and no amount in one currency is added to an amount in another.
+A space can hold accounts in several currencies. **Nothing is converted unless a user asks for it**, and then only the total of the net worth: no other amount in one currency is ever added to an amount in another.
 
 - **Main currency.** Each space has one. It is the currency of most of its current accounts (EUR without any; when two currencies have as many accounts, it does not move) until a member chooses another one, or until the space plans something: a budget, a goal of the month, a provision or contributions never change currency by themselves, only by a member's choice. A chosen currency no longer follows the accounts, unless the member asks for the automatic choice again. In a shared space the choice is a shared setting: it goes through a request, like a budget, and can be undone from the history: undoing gives back the previous currency and the way it was set, whatever the accounts became since.
 - **What is planned is in the main currency**: budgets, the savings goal of the month, provisions, contributions. Changing the main currency keeps every amount and changes its currency (a €400 budget becomes a CHF 400 budget); the app says so before the change. Contributions change from the next month: the months already asked keep their currency, so that nobody who paid becomes late. A project starts in the main currency, or in that of the account it follows, and keeps it whatever the space chooses.
@@ -184,7 +184,7 @@ A space can hold accounts in several currencies. **Nothing is ever converted**: 
 - **Search.** An amount typed with a currency only finds that currency; typed without one, it finds all of them.
 - **Transfers.** Two transactions are recognized as the two sides of a transfer only when they have the same currency and opposite amounts. A transfer between two currencies never has equal amounts and is not guessed: the member gives each side the "Internal transfer" category by hand, which takes both out of the income and of the expenses. In the same way, a transaction pays a provision by itself only in the currency of the provision; a member can still attach one in another currency by hand. A provision only starts from a past payment in its own currency.
 - **Alerts.** The ceiling of the large expenses is an amount in the main currency of the space of the account: an expense in another currency is not compared with it. Budget alerts follow the budgets. The summary of a finished month speaks of the main currency.
-- **Later, if wanted:** a net worth converted at the daily rate of the ECB.
+- **Converted net worth.** Under the totals per currency of the net worth, a switch, off by default and remembered on the phone, adds an approximate total in the main currency, at the daily reference rates of the European Central Bank. The day of the rates is always shown, and a currency without a rate is said to be "not counted". The switch only shows when there is something to convert. No budget, alert or balance between members uses a rate.
 
 ## Categories and categorization
 
@@ -368,7 +368,8 @@ V1 covers daily use by two; V1.1 adds comfort; V2 prepares the product.
 | Offline shared expenses and repayments | V2 | Same mechanism, with a safeguard: a repayment noted twice, by both members or by the bank, counts once |
 | Offline votes, creations, budgets, provisions and settings | Out of scope | An agreement given on a stale screen would apply to something other than what was read |
 | Several currencies without conversion (main currency per space, totals per currency, "not counted" expenses) | V2 | One of the two may be paid or spend in another currency |
-| Other sign-in methods, converted net worth, iOS | V2, afterwards | Useful for a product, not for the two of you |
+| Net worth converted at the rates of the ECB, for who asks for it | V2 | One figure for several currencies, without mixing them anywhere else |
+| Other sign-in methods, iOS | V2, afterwards | Useful for a product, not for the two of you |
 | Statistics over several months (trends, comparisons) | V2 | Several months of history are needed |
 
 ## Technical architecture
@@ -426,6 +427,7 @@ budget/
       bank-callback/        finishes the consent
       bank-sync/            scheduled and on-demand sync
       notify/               sending of the pending notifications
+      exchange-rates/       daily rates of the European Central Bank
       delete-account/       deletion of the account
     tests/                  pgTAP (access rules)
   .github/workflows/        CI
@@ -577,8 +579,8 @@ Then, V2:
    - Done when: a change made in the subway arrives only once, and a choice made meanwhile on the other phone is never overwritten without saying so.
 10. **Offline shared expenses and repayments** — sharing an expense, changing its split, stopping to share it and noting a repayment without a network, through the same mechanism.
     - Done when: a repayment noted by both members, one of them without a connection, counts once, or twice only if the user says so.
-11. **Several months and several currencies** — the months side by side; a main currency per space, nothing converted, nothing left out silently.
-    - Done when: no total mixes two currencies, and an expense that a budget does not count says so.
+11. **Several months and several currencies** — the months side by side; a main currency per space, nothing converted without being asked, nothing left out silently.
+    - Done when: no total mixes two currencies, except the converted net worth one asks for, and an expense that a budget does not count says so.
 
 The milestones of V1, V1.1 and V2 above are developed. What remains is marked "afterwards" in the roadmap, and the trials on a real phone are in `docs/TODO.md`.
 

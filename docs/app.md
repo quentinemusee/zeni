@@ -99,7 +99,7 @@ Four tabs (`AppShell`), and the routes of `lib/app/router/routes.dart`:
 
 ### Several currencies
 
-The server converts nothing (migration `20270101100000_currencies.sql`,
+The server converts nothing but the net worth (migration `20270101100000_currencies.sql`,
 `docs/SPECS.md`, "Several currencies").
 
 - `spaces.main_currency` (ISO 4217) comes with the space, and
@@ -168,6 +168,12 @@ In the app, one rule: the main currency first, the others after it by code
   than their part (`TransferOrigin.uncounted`), and on that transfer that it
   is not counted; above the past payments a yearly expense may start from,
   that only those in its currency are offered.
+- The only conversion is the total under the net worth (`NetWorth.converted`,
+  `ConvertedWorthSection`), off until the user asks for it. The server does it
+  (`v_converted_net_worth`), with the rates that the Edge Function
+  `exchange-rates` reads from the European Central Bank at 05:30 and 15:30 UTC
+  (job `exchange-rates-daily`, same Vault secrets as the bank sync). No row,
+  so no switch, when there is nothing to convert, no rate, or an older server.
 - An amount in a search is looked for in the currency typed with it
   (`> 50 €`, `100 CHF`), and in every currency when there is none: its chip
   then shows the number alone (`AmountPart.currency`).

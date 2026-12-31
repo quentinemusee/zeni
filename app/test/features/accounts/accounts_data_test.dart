@@ -40,6 +40,7 @@ void main() {
       List<Map<String, Object?>> accounts = const [],
       List<Map<String, Object?>> connections = const [],
       List<Map<String, Object?>> netWorth = const [],
+      List<Map<String, Object?>> converted = const [],
     }) {
       when(remote.fetchAccounts)
           .thenAnswer((_) async => accounts.map(AccountDto.fromJson).toList());
@@ -48,6 +49,9 @@ void main() {
       );
       when(remote.fetchNetWorth)
           .thenAnswer((_) async => netWorth.map(NetWorthDto.fromJson).toList());
+      when(remote.fetchConvertedNetWorth).thenAnswer(
+        (_) async => converted.map(ConvertedNetWorthDto.fromJson).toList(),
+      );
     }
 
     test('caches what the server returns and streams it', () async {
@@ -95,6 +99,15 @@ void main() {
             'account_count': 1,
           },
         ],
+        converted: [
+          {
+            'space_id': 's1',
+            'currency': 'EUR',
+            'total_cents': 200000,
+            'rates_on': '2026-12-30',
+            'left_out': ['ARS', 'RUB'],
+          },
+        ],
       );
 
       expect((await repository.refresh()).isOk, isTrue);
@@ -140,6 +153,15 @@ void main() {
         ]),
       );
 
+      final converted = (await repository.watchNetWorth('s1').first).converted!;
+      expect(converted.total, const Money.eur(200000));
+      expect(converted.ratesOn, DateTime(2026, 12, 30));
+      expect(converted.leftOut.map((currency) => currency.code), [
+        'ARS',
+        'RUB',
+      ]);
+      expect((await repository.watchNetWorth('s2').first).converted, isNull);
+
       // A removed account disappears from the cache.
       stubFetch();
       expect((await repository.refresh()).isOk, isTrue);
@@ -154,6 +176,7 @@ void main() {
       ).thenThrow(const PostgrestException(message: 'denied', code: '42501'));
       when(remote.fetchConnections).thenAnswer((_) async => []);
       when(remote.fetchNetWorth).thenAnswer((_) async => []);
+      when(remote.fetchConvertedNetWorth).thenAnswer((_) async => []);
       expect(
         (await repository.refresh()).failureOrNull,
         isA<UnauthorizedFailure>(),

@@ -46,38 +46,47 @@ class DriftAccountsRepository implements AccountsRepository {
           .map((rows) => [for (final row in rows) row.toEntity()]);
 
   @override
-  Stream<NetWorth> watchNetWorth(String spaceId) =>
-      (_database.select(
-        _database.netWorthTable,
-      )..where((row) => row.spaceId.equals(spaceId))).watch().map(
-        (rows) => NetWorth([
-          for (final row in rows)
-            NetWorthLine(
-              kind: row.kind,
-              balance: Money(row.balanceCents, Currency.fromCode(row.currency)),
-              accountCount: row.accountCount,
-              expectedBalance: row.expectedBalanceCents == null
-                  ? null
-                  : Money(
-                      row.expectedBalanceCents!,
-                      Currency.fromCode(row.currency),
-                    ),
-            ),
-        ]),
-      );
+  Stream<NetWorth> watchNetWorth(String spaceId) {
+    final lines = (_database.select(
+      _database.netWorthTable,
+    )..where((row) => row.spaceId.equals(spaceId))).watch();
+    final converted = (_database.select(
+      _database.convertedNetWorthTable,
+    )..where((row) => row.spaceId.equals(spaceId))).watchSingleOrNull();
+    return combineLatest(
+      lines,
+      converted,
+      (lines, converted) => NetWorth([
+        for (final row in lines)
+          NetWorthLine(
+            kind: row.kind,
+            balance: Money(row.balanceCents, Currency.fromCode(row.currency)),
+            accountCount: row.accountCount,
+            expectedBalance: row.expectedBalanceCents == null
+                ? null
+                : Money(
+                    row.expectedBalanceCents!,
+                    Currency.fromCode(row.currency),
+                  ),
+          ),
+      ], converted: converted?.toEntity()),
+    );
+  }
 
   @override
   Future<Result<void, Failure>> refresh() => guardRemote(() async {
-    final (accounts, connections, netWorth) = await (
+    final (accounts, connections, netWorth, converted) = await (
       _remote.fetchAccounts(),
       _remote.fetchConnections(),
       _remote.fetchNetWorth(),
+      _remote.fetchConvertedNetWorth(),
     ).wait;
     // Replace whole sets: a removed account or connection must disappear.
     await _database.transaction(() async {
       await _database.delete(_database.accountsTable).go();
       await _database.delete(_database.bankConnectionsTable).go();
       await _database.delete(_database.netWorthTable).go();
+      await _database.delete(_database.convertedNetWorthTable).go();
       await _database.batch((batch) {
         batch
           ..insertAll(_database.accountsTable, [
@@ -117,6 +126,16 @@ class DriftAccountsRepository implements AccountsRepository {
                 balanceCents: dto.balanceCents,
                 accountCount: dto.accountCount,
                 expectedBalanceCents: Value(dto.expectedBalanceCents),
+              ),
+          ])
+          ..insertAll(_database.convertedNetWorthTable, [
+            for (final dto in converted)
+              ConvertedNetWorthTableCompanion.insert(
+                spaceId: dto.spaceId,
+                currency: dto.currency,
+                totalCents: dto.totalCents,
+                ratesOn: dto.ratesOn,
+                leftOut: dto.leftOut.join(','),
               ),
           ]);
       });
@@ -195,5 +214,16 @@ extension on BankConnectionRow {
     consentExpiresAt: consentExpiresAt,
     status: status,
     lastSyncedAt: lastSyncedAt,
+  );
+}
+
+extension on ConvertedNetWorthRow {
+  ConvertedNetWorth toEntity() => ConvertedNetWorth(
+    total: Money(totalCents, Currency.fromCode(currency)),
+    ratesOn: ratesOn,
+    leftOut: [
+      for (final code in leftOut.split(','))
+        if (code.isNotEmpty) Currency.fromCode(code),
+    ],
   );
 }

@@ -42,14 +42,39 @@ final class NetWorthLine {
   String toString() => 'NetWorthLine($kind, $balance, $accountCount)';
 }
 
+/// The net worth in one currency, converted by the server at the reference
+/// rates of the European Central Bank.
+@immutable
+final class ConvertedNetWorth {
+  /// Creates a converted net worth.
+  const new({
+    required this.total,
+    required this.ratesOn,
+    this.leftOut = const [],
+  });
+
+  /// The total, in the main currency of the space.
+  final Money total;
+
+  /// The day the rates were published.
+  final DateTime ratesOn;
+
+  /// The currencies without a rate, which [total] does not count.
+  final List<Currency> leftOut;
+}
+
 /// The net worth: the server's per-kind totals of the visible accounts.
 @immutable
 final class NetWorth {
   /// Creates a net worth from the server [lines].
-  const new(this.lines);
+  const new(this.lines, {this.converted});
 
   /// One line per kind and currency.
   final List<NetWorthLine> lines;
+
+  /// Its total in one currency; `null` when there is nothing to convert, or
+  /// no rate to do it.
+  final ConvertedNetWorth? converted;
 
   /// Whether no account is counted.
   bool get isEmpty => lines.isEmpty;

@@ -134,6 +134,7 @@ The migrations create the jobs (`select * from cron.job`):
 | --- | --- | --- |
 | `bank-sync-daily` | 04:00 UTC | syncs every bank, writes the alerts |
 | `notify-daily` | 07:00 UTC, 8 or 9 in the morning in Paris | consent reminders, purge, pushes |
+| `exchange-rates-daily` | 05:30 and 15:30 UTC | rates of the European Central Bank, for the converted net worth |
 
 ## Testing a push
 

@@ -42,6 +42,24 @@ class BankConnectionsTable extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Cached copy of `public.v_converted_net_worth`.
+@DataClassName('ConvertedNetWorthRow')
+class ConvertedNetWorthTable extends Table {
+  @override
+  String get tableName => 'converted_net_worth';
+
+  TextColumn get spaceId => text()();
+  TextColumn get currency => text()();
+  IntColumn get totalCents => integer()();
+  DateTimeColumn get ratesOn => dateTime()();
+
+  /// The codes of the currencies without a rate, separated by commas.
+  TextColumn get leftOut => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {spaceId};
+}
+
 /// Cached copy of `public.v_net_worth`.
 @DataClassName('NetWorthRow')
 class NetWorthTable extends Table {

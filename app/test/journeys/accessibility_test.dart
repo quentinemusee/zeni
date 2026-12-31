@@ -565,6 +565,8 @@ void main() {
     await zeni.back();
     await zeni.openTab('Accounts');
     await check('net worth in two currencies');
+    await zeni.tap('Total in EUR');
+    await check('converted net worth');
     await zeni.openTab('Transactions');
     await zeni.see(RegExp('^Bars in EUR'));
     await check('transactions in two currencies');

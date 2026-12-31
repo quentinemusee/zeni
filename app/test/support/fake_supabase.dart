@@ -144,6 +144,7 @@ class FakeSupabase {
     'set_space_currency',
     'uncounted_spending',
     'settle_plan_payments',
+    'v_converted_net_worth',
   };
 
   /// In [missing]: the spaces have no main currency yet, and a `select` that
@@ -297,7 +298,11 @@ class FakeSupabase {
     'space_alert_mutes': data.mutedSpaces,
   };
 
-  Map<String, List<Row>> get tables => {..._fixed, 'v_net_worth': _netWorth()};
+  Map<String, List<Row>> get tables => {
+    ..._fixed,
+    'v_net_worth': _netWorth(),
+    'v_converted_net_worth': _convertedNetWorth(),
+  };
 
   void _patch(String table, Map<String, String> filters, Row changes) {
     // Without a projection, these are the rows of the table themselves.
@@ -1623,6 +1628,45 @@ class FakeSupabase {
       }
     }
     return lines.values.toList();
+  }
+
+  /// The same in the main currency of the space, when it holds another one
+  /// that has a rate.
+  List<Row> _convertedNetWorth() {
+    final rates = data.exchangeRates;
+    final worth = _netWorth();
+    return [
+      for (final space in data.spaces)
+        if (rates[space['main_currency']] case final main?)
+          if (worth.where((line) => line['space_id'] == space['id']).toList()
+              case final lines
+              when lines.any(
+                (line) =>
+                    line['currency'] != space['main_currency'] &&
+                    rates.containsKey(line['currency']),
+              ))
+            {
+              'space_id': space['id'],
+              'currency': space['main_currency'],
+              'total_cents': lines
+                  .map(
+                    (line) => switch (rates[line['currency']]) {
+                      final rate? =>
+                        (line['expected_balance_cents']! as int) / rate * main,
+                      null => 0,
+                    },
+                  )
+                  .fold<double>(0, (sum, part) => sum + part)
+                  .round(),
+              'rates_on': DemoHousehold.day(
+                data.today.subtract(const Duration(days: 1)),
+              ),
+              'left_out': {
+                for (final line in lines)
+                  if (!rates.containsKey(line['currency'])) line['currency'],
+              }.toList(),
+            },
+    ];
   }
 
   // -- Sharing -------------------------------------------------------------
