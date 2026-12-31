@@ -7,18 +7,39 @@ Last update: 31 December 2026.
 
 ## Blocking a feature
 
-- [ ] **Sign-in by email and password**: the mail server is set. Remaining on
-  the Supabase project `zeni-dev` (<https://supabase.com/dashboard>), in
-  *Authentication*:
-  1. *Sign In / Providers*, *Email*: *Confirm email* stays on, and *Minimum
-     password length* is `10`.
-  2. *URL Configuration*: *Site URL* is `https://zeni-83bc3.web.app`, and
-     *Redirect URLs* holds these two, exactly as they are:
-     - `https://zeni-83bc3.web.app/dev/auth/confirm`
-     - `https://zeni-83bc3.web.app/dev/auth/reset`
-  3. *Rate Limits*: raise the number of mails per hour.
-  4. Try it on the phone with a real address: create an account, open the link
-     of the mail, choose a password, sign out, then "Forgot password?".
+- [ ] **The code in the mails**: the app asks for the code of the mail, so
+  each of the two mails must show it. On the Supabase project `zeni-dev`
+  (<https://supabase.com/dashboard>), open *Authentication*, *Emails*,
+  *Templates*. The texts are those of the product, in French.
+  1. Open *Confirm signup*. Subject: `Votre code Zeni`. Replace the body with:
+
+     ```html
+     <h2>Bienvenue dans Zeni</h2>
+     <p>Votre code :</p>
+     <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+     <p>Tapez-le dans Zeni pour confirmer votre adresse.</p>
+     <p>Sur le téléphone où Zeni est installée, vous pouvez aussi
+     <a href="{{ .ConfirmationURL }}">ouvrir ce lien</a>.</p>
+     <p>Vous n'avez rien demandé ? Ignorez cet e-mail.</p>
+     ```
+
+  2. Save, then open *Reset password*. Subject: `Votre code Zeni`. Body:
+
+     ```html
+     <h2>Nouveau mot de passe Zeni</h2>
+     <p>Votre code :</p>
+     <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+     <p>Tapez-le dans Zeni pour choisir votre mot de passe.</p>
+     <p>Sur le téléphone où Zeni est installée, vous pouvez aussi
+     <a href="{{ .ConfirmationURL }}">ouvrir ce lien</a>.</p>
+     <p>Vous n'avez rien demandé ? Ignorez cet e-mail : votre mot de passe
+     ne change pas.</p>
+     ```
+
+  3. Save. In *Sign In / Providers*, *Email*, set *Email OTP Length* to `8`:
+     a longer code is harder to guess. The app takes 6 to 10 digits.
+  4. Try it: create an account on the phone, read the mail on a computer,
+     type the code in the app, choose a password. Then "Forgot password?".
 
 ## To try on a real phone
 
