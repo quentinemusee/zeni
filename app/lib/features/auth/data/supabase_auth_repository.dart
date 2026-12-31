@@ -7,6 +7,7 @@ import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/guard.dart';
 import 'package:zeni/features/auth/data/google_id_token_source.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 
 /// [AuthRepository] on Supabase Auth: Google ID tokens exchanged for a
@@ -100,15 +101,6 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<void, Failure>> resendConfirmation(String email) => _done(
-    () => _auth.resend(
-      email: email,
-      type: OtpType.signup,
-      emailRedirectTo: '$_confirmPage',
-    ),
-  );
-
-  @override
   Future<Result<void, Failure>> sendPasswordReset(String email) => _done(
     () => _auth.resetPasswordForEmail(email, redirectTo: '$_resetPage'),
   );
@@ -126,6 +118,34 @@ class SupabaseAuthRepository implements AuthRepository {
       ) => opened,
       // A code that this phone did not ask for, or that it has used already.
       Err() => const Err(LinkExpiredFailure()),
+    };
+  }
+
+  @override
+  Future<Result<void, Failure>> openCode({
+    required String email,
+    required String code,
+    required AuthLink link,
+  }) async {
+    final opened = await _done(
+      () => _auth.verifyOTP(
+        email: email,
+        token: code,
+        type: switch (link) {
+          AuthLink.confirm => OtpType.signup,
+          AuthLink.reset => OtpType.recovery,
+        },
+      ),
+    );
+    return switch (opened) {
+      Ok() ||
+      // The code was not tried: it is still good.
+      Err(
+        failure: NetworkFailure() ||
+            TooManyAttemptsFailure() ||
+            UnexpectedFailure(),
+      ) => opened,
+      Err() => const Err(WrongCodeFailure()),
     };
   }
 

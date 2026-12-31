@@ -13,6 +13,7 @@ import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/presentation/auth_link_page.dart';
 import 'package:zeni/features/auth/presentation/change_password_page.dart';
 import 'package:zeni/features/auth/presentation/email_sign_in_page.dart';
+import 'package:zeni/features/auth/presentation/mail_code_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budget_detail_page.dart';
@@ -627,6 +628,17 @@ class DevInviteRoute extends GoRouteData with $DevInviteRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       _LinkPage(state, child: JoinPage(token: t));
+}
+
+/// Where a mail is awaited and its code typed. No link leads there: the app
+/// opens it once the mail is sent.
+@TypedGoRoute<MailCodeRoute>(path: '/auth/code')
+class MailCodeRoute extends GoRouteData with $MailCodeRoute {
+  const new();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _LinkPage(state, child: const MailCodePage());
 }
 
 /// The App Link of the mail that confirms an address (prod flavor).

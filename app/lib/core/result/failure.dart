@@ -121,6 +121,13 @@ final class MailNotSentFailure extends Failure {
   const new();
 }
 
+/// The code of a mail is not the last one sent to that address, is too old,
+/// or was already used. The server does not tell which.
+final class WrongCodeFailure extends Failure {
+  /// Creates a [WrongCodeFailure].
+  const new();
+}
+
 /// Someone is signed in: a link of a mail does not take their place.
 final class AlreadySignedInFailure extends Failure {
   /// Creates an [AlreadySignedInFailure].

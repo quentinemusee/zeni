@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/page_margin.dart';
 import 'package:zeni/core/ui/save_button.dart';
-import 'package:zeni/core/ui/sections.dart';
-import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
+import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/auth/presentation/email_auth_controller.dart';
 import 'package:zeni/features/auth/presentation/password_field.dart';
 
@@ -23,12 +24,6 @@ enum _Step {
 
   /// The address of an account whose password is lost.
   forgot,
-
-  /// Nothing more: the link that confirms the address is in a mail.
-  confirmSent,
-
-  /// Nothing more: the link to a new password is in a mail, if any.
-  resetSent,
 }
 
 /// Signs in with an address and a password, creates such an account, or asks
@@ -85,21 +80,19 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
       email: _email.text,
       name: _name.text,
     );
-    if (created && mounted) _show(_Step.confirmSent);
+    if (created && mounted) _await(AuthLink.confirm);
   }
 
   Future<void> _askReset() async {
     if (!_isValid) return;
     final asked = await _controller.askReset(_email.text);
-    if (asked && mounted) _show(_Step.resetSent);
+    if (asked && mounted) _await(AuthLink.reset);
   }
 
-  Future<void> _sendAgain() async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    if (await _controller.sendAgain(_email.text)) {
-      showMessageOn(messenger, l10n.inboxSentAgain);
-    }
+  /// Leads to where the mail is awaited, and its code typed.
+  void _await(AuthLink link) {
+    ref.read(mailAwaitedProvider.notifier).expect(_email.text, link);
+    const MailCodeRoute().go(context);
   }
 
   @override
@@ -112,7 +105,6 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
       _ => null,
     };
     final forget = _controller.forgetFailure;
-    final email = _email.text.trim();
 
     return PopScope(
       // Back leads to the sign-in form first.
@@ -125,8 +117,7 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
           title: Text(switch (_step) {
             _Step.signIn => l10n.emailSignInTitle,
             _Step.create => l10n.emailCreate,
-            _Step.forgot || _Step.resetSent => l10n.emailForgot,
-            _Step.confirmSent => l10n.inboxTitle,
+            _Step.forgot => l10n.emailForgot,
           }),
         ),
         body: Form(
@@ -198,35 +189,6 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                     label: l10n.forgotButton,
                     busyLabel: l10n.working,
                     onPressed: busy ? null : _askReset,
-                  ),
-                ],
-                _Step.confirmSent => [
-                  EmptyState(
-                    icon: Icons.mark_email_unread_outlined,
-                    title: l10n.inboxConfirmText(email),
-                    text: l10n.inboxHelp,
-                  ),
-                  FormFailure(failure),
-                  FilledButton.tonal(
-                    onPressed: busy ? null : () => unawaited(_sendAgain()),
-                    child: Text(l10n.inboxSendAgain),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => _show(_Step.signIn),
-                    child: Text(l10n.inboxBack),
-                  ),
-                ],
-                _Step.resetSent => [
-                  EmptyState(
-                    icon: Icons.mark_email_unread_outlined,
-                    title: l10n.inboxTitle,
-                    text: l10n.forgotSentText(email),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.tonal(
-                    onPressed: () => _show(_Step.signIn),
-                    child: Text(l10n.inboxBack),
                   ),
                 ],
               },

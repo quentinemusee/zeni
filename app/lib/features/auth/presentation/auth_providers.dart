@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/auth/data/auth_data_providers.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 import 'package:zeni/features/auth/domain/usecases/change_income.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
@@ -47,8 +48,27 @@ CreateAccount createAccount(Ref ref) =>
     CreateAccount(ref.watch(authRepositoryProvider));
 
 @riverpod
-ResendConfirmation resendConfirmation(Ref ref) =>
-    ResendConfirmation(ref.watch(authRepositoryProvider));
+OpenMailCode openMailCode(Ref ref) =>
+    OpenMailCode(ref.watch(authRepositoryProvider));
+
+/// The mail that the user was told to read, and whose code they may type.
+typedef AwaitedMail = ({String email, AuthLink link});
+
+/// The mail awaited now, or `null`. Kept while the app runs: an address is
+/// no secret, and the page that asks for the code would otherwise forget it
+/// when the user leaves to read the mail.
+@Riverpod(keepAlive: true)
+class MailAwaited extends _$MailAwaited {
+  @override
+  AwaitedMail? build() => null;
+
+  /// Awaits the mail that [link] tells, sent to [email].
+  void expect(String email, AuthLink link) =>
+      state = (email: email.trim(), link: link);
+
+  /// Awaits nothing more.
+  void forget() => state = null;
+}
 
 @riverpod
 AskPasswordReset askPasswordReset(Ref ref) =>

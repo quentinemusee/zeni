@@ -157,6 +157,7 @@ extension L10nFormatting on AppLocalizations {
     MailNotSentFailure() => failureMailNotSent,
     AlreadySignedInFailure() => failureAlreadySignedIn,
     LinkExpiredFailure() => failureLinkExpired,
+    WrongCodeFailure() => failureWrongCode,
   };
 }
 
