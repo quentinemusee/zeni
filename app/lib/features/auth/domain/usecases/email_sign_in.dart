@@ -1,5 +1,6 @@
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/domain/entities/credentials.dart';
 import 'package:zeni/features/auth/domain/repositories/auth_repository.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
@@ -53,22 +54,7 @@ final class CreateAccount {
   }
 }
 
-/// Sends once more the link that confirms an address.
-final class ResendConfirmation {
-  /// Creates the use case.
-  const new(this._auth);
-
-  final AuthRepository _auth;
-
-  /// Sends the link to [email] again.
-  Future<Result<void, Failure>> call(String email) {
-    final address = email.trim();
-    if (!isEmailAddress(address)) return _refuse(const InvalidInputFailure());
-    return _auth.resendConfirmation(address);
-  }
-}
-
-/// Sends a link to choose a new password.
+/// Sends a link and a code to choose a new password.
 final class AskPasswordReset {
   /// Creates the use case.
   const new(this._auth);
@@ -106,7 +92,37 @@ final class OpenAuthLink {
   }
 }
 
-/// Gives a password to the user that a link has just signed in.
+/// Opens the session that the code of a mail stands for.
+final class OpenMailCode {
+  /// Creates the use case.
+  const new(this._auth);
+
+  final AuthRepository _auth;
+
+  /// Opens the session of [email] with the [code] of the mail that [link]
+  /// tells, typed with or without spaces.
+  ///
+  /// Like a link, it never takes the place of another session.
+  Future<Result<void, Failure>> call({
+    required String email,
+    required String code,
+    required AuthLink link,
+  }) {
+    if (_auth.currentUserId != null) {
+      return _refuse(const AlreadySignedInFailure());
+    }
+    final address = email.trim();
+    if (!isEmailAddress(address)) return _refuse(const InvalidInputFailure());
+    if (!MailCode.accepts(code)) return _refuse(const WrongCodeFailure());
+    return _auth.openCode(
+      email: address,
+      code: MailCode.clean(code),
+      link: link,
+    );
+  }
+}
+
+/// Gives a password to the user that a link or a code has just signed in.
 final class ChoosePassword {
   /// Creates the use case.
   const new(this._auth);

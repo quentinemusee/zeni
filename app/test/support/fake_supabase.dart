@@ -54,9 +54,14 @@ class FakeEmailAccount {
   }
 }
 
-/// A mail of the server, with the link it carries.
+/// A mail of the server, with the link and the code it carries.
 class FakeMail {
-  const new({required this.to, required this.kind, required this.link});
+  const new({
+    required this.to,
+    required this.kind,
+    required this.link,
+    required this.code,
+  });
 
   final String to;
 
@@ -66,6 +71,10 @@ class FakeMail {
   /// Where the reader arrives once the server has checked the link of the
   /// mail: the page of the website that hands it to the app.
   final Uri link;
+
+  /// The digits that open the same session, typed in the app by who reads
+  /// the mail on any device.
+  final String code;
 
   /// What Android gives the app when the link is opened on the phone.
   String get appLink => '${link.path}?${link.query}';
@@ -233,6 +242,19 @@ class FakeSupabase {
 
   /// What the links of the mails stand for, until they are used.
   final Map<String, ({String email, String challenge})> _authCodes = {};
+
+  /// The code of the last mail sent to each address, until it is used or its
+  /// link is opened.
+  final Map<String, ({String code, String kind})> _mailCodes = {};
+
+  /// Does what opening the link of [mail] on another device does: the address
+  /// is confirmed, no session opens on this phone, and the code of the mail
+  /// is spent.
+  void openElsewhere(FakeMail mail) {
+    emailAccounts[mail.to]!.confirm();
+    _mailCodes.remove(mail.to);
+    _authCodes.removeWhere((_, asked) => asked.email == mail.to);
+  }
 
   /// What a sync with any bank ends with: `ok`, `expired`, `rate_limited`
   /// or `failed`.

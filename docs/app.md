@@ -72,6 +72,14 @@ With Google, or with an address and a password (`EmailSignInPage`, whose steps
 are one page). `hasPasswordProvider` tells the second kind apart: only it has
 "Change password" in the settings.
 
+- Each mail carries a link and a code of digits (`{{ .Token }}` in the
+  templates of the project, `docs/TODO.md`). The link only works on the phone
+  that asked for it; the code is typed in `MailCodePage`, where the app waits
+  for the mail, and works wherever the mail is read: only who reads the
+  mailbox knows it. The server takes one or the other, once, and only those of
+  the last mail. "Send again" there always asks for the mail of a new
+  password: its code works whether the address is confirmed or not, so also
+  after the first link was opened on a computer.
 - The mails that confirm an address or replace a password lead to a page of
   `hosting/public/auth/` (`dev/auth/` for the dev flavor), an App Link that
   opens `AuthLinkPage`. These addresses are in the redirect URLs of the
@@ -82,9 +90,10 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   sign the reader in to the account of that someone. Do not accept a token from
   a link (`access_token`, `token_hash`), and leave `detectSessionInUri` off:
   Supabase would try the `code` of a bank return too.
-- A link never replaces a session: signed in, `OpenAuthLink` refuses it
-  without trying it. Only the page whose link has just opened the session
-  offers a new password without the current one.
+- A link never replaces a session, nor does a code: signed in, `OpenAuthLink`
+  and `OpenMailCode` refuse without trying. Only the page whose link or code
+  has just opened the session offers a new password without the current one
+  (`NewPasswordForm`).
 - Only the last mail works: each one replaces the proof kept by the phone, and
   signing out forgets it.
 - Passwords and codes only go through: never in a log, a provider that stays,

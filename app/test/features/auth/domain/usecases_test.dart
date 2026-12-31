@@ -4,6 +4,7 @@ import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/domain/usecases/change_income.dart';
 import 'package:zeni/features/auth/domain/usecases/change_language.dart';
 import 'package:zeni/features/auth/domain/usecases/change_name.dart';
@@ -136,13 +137,9 @@ void main() {
     });
 
     test('has its mails sent to an address', () async {
-      when(() => auth.resendConfirmation(any())).thenAnswer((_) async => done);
       when(() => auth.sendPasswordReset(any())).thenAnswer((_) async => done);
-      expect(await ResendConfirmation(auth)(' $address '), done);
       expect(await AskPasswordReset(auth)(' $address '), done);
-      verify(() => auth.resendConfirmation(address)).called(1);
       verify(() => auth.sendPasswordReset(address)).called(1);
-      expect(await ResendConfirmation(auth)('lea'), invalid);
       expect(await AskPasswordReset(auth)('lea'), invalid);
       verifyNoMoreInteractions(auth);
     });
@@ -165,6 +162,57 @@ void main() {
         );
       }
     });
+
+    test(
+      'is opened by the code of a mail, unless someone is signed in',
+      () async {
+        registerFallbackValue(AuthLink.confirm);
+        when(
+          () => auth.openCode(
+            email: any(named: 'email'),
+            code: any(named: 'code'),
+            link: any(named: 'link'),
+          ),
+        ).thenAnswer((_) async => done);
+        final open = OpenMailCode(auth);
+        expect(
+          await open(email: address, code: '123456', link: AuthLink.confirm),
+          const Err<void, Failure>(AlreadySignedInFailure()),
+        );
+
+        when(() => auth.currentUserId).thenReturn(null);
+        expect(
+          await open(
+            email: ' $address ',
+            code: ' 123 456 ',
+            link: AuthLink.reset,
+          ),
+          done,
+        );
+        verify(
+          () => auth.openCode(
+            email: address,
+            code: '123456',
+            link: AuthLink.reset,
+          ),
+        ).called(1);
+        expect(
+          await open(email: 'lea', code: '123456', link: AuthLink.reset),
+          invalid,
+        );
+        expect(
+          await open(email: address, code: '12a456', link: AuthLink.reset),
+          const Err<void, Failure>(WrongCodeFailure()),
+        );
+        verifyNever(
+          () => auth.openCode(
+            email: any(named: 'email'),
+            code: any(named: 'code'),
+            link: AuthLink.confirm,
+          ),
+        );
+      },
+    );
 
     test('takes a new password after a link', () async {
       when(() => auth.setPassword(any())).thenAnswer((_) async => done);

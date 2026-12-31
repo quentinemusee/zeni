@@ -21,6 +21,15 @@ void main() {
     expect(AuthLink.reset.path(dev: true), '/dev/auth/reset');
   });
 
+  test('the code of a mail is digits, whatever the spaces around', () {
+    expect(MailCode.accepts(' 123 456 '), isTrue);
+    expect(MailCode.clean(' 123 456\n'), '123456');
+    expect(MailCode.accepts('1234567890'), isTrue);
+    for (final typed in ['', '12345', '12345678901', '12345a', '12.456']) {
+      expect(MailCode.accepts(typed), isFalse, reason: typed);
+    }
+  });
+
   test('a password is long enough, and no longer than the server reads', () {
     expect(PasswordRule.accepts('a' * 9), isFalse);
     expect(PasswordRule.accepts('a' * 10), isTrue);

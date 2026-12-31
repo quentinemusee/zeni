@@ -1,5 +1,6 @@
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 
 /// Authentication of the current user.
 abstract interface class AuthRepository {
@@ -28,19 +29,18 @@ abstract interface class AuthRepository {
     required String password,
   });
 
-  /// Creates an account called [name] and has a link sent to [email]: the
-  /// account opens once the link is, and its password is chosen then: one
-  /// given before the address is proven could be someone else's. Nothing tells
+  /// Creates an account called [name] and has a link and a code sent to
+  /// [email]: the account opens once one of them is, and its password is
+  /// chosen then: one given before the address is proven could be someone
+  /// else's. Nothing tells
   /// whether the address had an account already, unless the server does.
   Future<Result<void, Failure>> signUp({
     required String email,
     required String name,
   });
 
-  /// Sends the link that confirms [email] once more.
-  Future<Result<void, Failure>> resendConfirmation(String email);
-
-  /// Sends to [email] a link to choose a new password, if it has an account.
+  /// Sends to [email] a link and a code to choose a new password, if it has
+  /// an account; one that never confirmed its address does so by using them.
   Future<Result<void, Failure>> sendPasswordReset(String email);
 
   /// Opens the session that the [code] of a link of a mail stands for.
@@ -48,6 +48,17 @@ abstract interface class AuthRepository {
   /// Fails with [LinkExpiredFailure] when the link is no longer good; after
   /// any other failure, it may be tried again.
   Future<Result<void, Failure>> openLink(String code);
+
+  /// Opens the session that the [code] of the last mail sent to [email]
+  /// stands for; [link] tells which mail it was. Whoever reads the mail knows
+  /// the code, on whichever device.
+  ///
+  /// Fails with [WrongCodeFailure] when the server does not take the code.
+  Future<Result<void, Failure>> openCode({
+    required String email,
+    required String code,
+    required AuthLink link,
+  });
 
   /// Gives the signed-in user the [password] chosen after a link to do so.
   Future<Result<void, Failure>> setPassword(String password);

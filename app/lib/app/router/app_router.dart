@@ -33,7 +33,8 @@ GoRouter appRouter(Ref ref) {
 /// Where to send a user who opens [uri]: through the sign-in screen when
 /// signed out, then to the link that opened the app, if one did.
 String? authRedirect({required bool signedIn, required Uri uri}) {
-  // The link of a mail opens its own session, or tells why it cannot.
+  // The link or the code of a mail opens its own session, or tells why it
+  // cannot.
   if (_isAuthLink(uri.path)) return null;
   final signingIn = const {'/sign-in', '/sign-in/email'}.contains(uri.path);
   if (signedIn == !signingIn) return null;
@@ -46,8 +47,10 @@ String? authRedirect({required bool signedIn, required Uri uri}) {
   return SignInRoute(from: _isLink(here) ? '$here' : null).location;
 }
 
-/// Whether [path] is where the link of a mail arrives, signed in or not.
+/// Whether [path] is where the link of a mail arrives, or where its code is
+/// typed, signed in or not: the password is chosen there once signed in.
 bool _isAuthLink(String path) => {
+  const MailCodeRoute().location,
   for (final link in AuthLink.values)
     for (final dev in [false, true]) link.path(dev: dev),
 }.contains(path);

@@ -72,6 +72,9 @@ void main() {
       await zeni.screenshot('email_create');
       await zeni.tap('Créer mon compte');
       await zeni.screenshot('email_confirm_sent');
+      await zeni.type("Code de l'e-mail", '000000');
+      await zeni.tap('Continuer');
+      await zeni.screenshot('email_code_refused');
       await zeni.openLink(zeni.server.mails.last.appLink);
       await zeni.type('Nouveau mot de passe', 'correct horse battery');
       await zeni.tapIcon('Afficher le mot de passe');

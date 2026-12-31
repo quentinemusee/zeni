@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 
 part 'email_auth_controller.g.dart';
@@ -28,15 +29,21 @@ class EmailAuthController extends _$EmailAuthController {
   Future<bool> createAccount({required String email, required String name}) =>
       _run(() => ref.read(createAccountProvider)(email: email, name: name));
 
-  Future<bool> sendAgain(String email) =>
-      _run(() => ref.read(resendConfirmationProvider)(email));
-
   Future<bool> askReset(String email) =>
       _run(() => ref.read(askPasswordResetProvider)(email));
 
   /// Opens the session of the link of a mail.
   Future<bool> openLink(String? code) =>
       _run(() => ref.read(openAuthLinkProvider)(code));
+
+  /// Opens the session of the code of a mail.
+  Future<bool> openCode({
+    required String email,
+    required String code,
+    required AuthLink link,
+  }) => _run(
+    () => ref.read(openMailCodeProvider)(email: email, code: code, link: link),
+  );
 
   Future<bool> choosePassword(String password) =>
       _run(() => ref.read(choosePasswordProvider)(password));
