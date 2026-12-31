@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/router/orphan_sheets.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
 
 part 'app_router.g.dart';
 
@@ -32,7 +33,9 @@ GoRouter appRouter(Ref ref) {
 /// Where to send a user who opens [uri]: through the sign-in screen when
 /// signed out, then to the link that opened the app, if one did.
 String? authRedirect({required bool signedIn, required Uri uri}) {
-  final signingIn = uri.path == const SignInRoute().location;
+  // The link of a mail opens its own session, or tells why it cannot.
+  if (_isAuthLink(uri.path)) return null;
+  final signingIn = const {'/sign-in', '/sign-in/email'}.contains(uri.path);
   if (signedIn == !signingIn) return null;
   if (signedIn) {
     final from = Uri.tryParse(uri.queryParameters['from'] ?? '');
@@ -42,6 +45,12 @@ String? authRedirect({required bool signedIn, required Uri uri}) {
   final here = Uri(path: uri.path, query: uri.hasQuery ? uri.query : null);
   return SignInRoute(from: _isLink(here) ? '$here' : null).location;
 }
+
+/// Whether [path] is where the link of a mail arrives, signed in or not.
+bool _isAuthLink(String path) => {
+  for (final link in AuthLink.values)
+    for (final dev in [false, true]) link.path(dev: dev),
+}.contains(path);
 
 /// Whether [uri] is one of the App Links: signing in must not lose them.
 bool _isLink(Uri uri) =>

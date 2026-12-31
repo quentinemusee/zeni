@@ -25,7 +25,8 @@ Each user has a personal space; a shared space brings N members together around 
 
 ### User accounts
 
-- Sign-in with Google only in V1 (Supabase Auth, Google provider, through Android's Credential Manager). Other methods will come later.
+- Sign-in with Google (Supabase Auth, Google provider, through Android's Credential Manager), or with an email address and a password. Sign in with Apple comes with iOS.
+- An account with an address opens once that address is confirmed by the link of a mail; its password is chosen then, never before, so that nobody can prepare one for the address of someone else. A forgotten password is replaced through such a link; a known one in the settings, by who types the current one. At least 10 characters. The app itself never says whether an address has an account.
 - Profile: display name, avatar, language, declared monthly income (optional, used for the split of the contributions).
 
 ### Shared spaces
@@ -367,9 +368,10 @@ V1 covers daily use by two; V1.1 adds comfort; V2 prepares the product.
 | Everyday offline changes (sorting, splitting, balance of a manual account, reading the alerts), saved when the network is back | V2 | Conflict handling deserves its own milestone |
 | Offline shared expenses and repayments | V2 | Same mechanism, with a safeguard: a repayment noted twice, by both members or by the bank, counts once |
 | Offline votes, creations, budgets, provisions and settings | Out of scope | An agreement given on a stale screen would apply to something other than what was read |
+| Sign-in by email and password | V2 | For who has no Google account, or does not want to use it |
 | Several currencies without conversion (main currency per space, totals per currency, "not counted" expenses) | V2 | One of the two may be paid or spend in another currency |
 | Net worth converted at the rates of the ECB, for who asks for it | V2 | One figure for several currencies, without mixing them anywhere else |
-| Other sign-in methods, iOS | V2, afterwards | Useful for a product, not for the two of you |
+| Sign in with Apple, iOS | V2, afterwards | Useful for a product, not for the two of you |
 | Statistics over several months (trends, comparisons) | V2 | Several months of history are needed |
 
 ## Technical architecture
@@ -390,7 +392,7 @@ The app only talks to Supabase; the Edge Functions, triggered every day by pg\_c
 | Models | freezed, json\_serializable | Immutable classes, sealed unions |
 | Local database | drift (SQLite) | Cache, offline, single source for the interface |
 | Backend | Supabase: Postgres, Auth, Realtime, Edge Functions (TypeScript/Deno), pg\_cron, Vault | Data, rights, banks, scheduled tasks, secrets |
-| Sign-in | google\_sign\_in + Supabase's `signInWithIdToken` | Google sign-in |
+| Sign-in | google\_sign\_in + Supabase's `signInWithIdToken`; Supabase Auth with a password, PKCE for the links of the mails | Google sign-in, email and password |
 | Notifications | Firebase Cloud Messaging | Alerts sent by the server |
 | Local security | local\_auth, flutter\_secure\_storage | Fingerprint, tokens |
 | Charts | fl\_chart | Budget bars, trends |

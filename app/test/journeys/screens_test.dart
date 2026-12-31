@@ -52,6 +52,65 @@ void main() {
 
   screens('sign in', signedIn: false, (zeni) => zeni.screenshot('sign_in'));
 
+  screens(
+    'sign in with an address',
+    signedIn: false,
+    server: FakeSupabase()
+      ..emailAccounts['camille@example.org'] = FakeEmailAccount(
+        password: 'correct horse battery',
+      ),
+    (zeni) async {
+      await zeni.tap('Continuer avec un e-mail');
+      await zeni.screenshot('email_sign_in');
+      await zeni.type('Adresse e-mail', 'camille@example.org');
+      await zeni.type('Mot de passe', 'pas celui-ci');
+      await zeni.tapOn(find.widgetWithText(FilledButton, 'Se connecter'));
+      await zeni.screenshot('email_wrong_password');
+      await zeni.tap('Créer un compte');
+      await zeni.type('Votre nom', 'Camille');
+      await zeni.type('Adresse e-mail', 'nouvelle@example.org');
+      await zeni.screenshot('email_create');
+      await zeni.tap('Créer mon compte');
+      await zeni.screenshot('email_confirm_sent');
+      await zeni.openLink(zeni.server.mails.last.appLink);
+      await zeni.type('Nouveau mot de passe', 'correct horse battery');
+      await zeni.tapIcon('Afficher le mot de passe');
+      await zeni.screenshot('email_first_password');
+      await zeni.tapOn(find.byType(CloseButton));
+      await zeni.tapIcon('Profil et paramètres');
+      await zeni.tap('Se déconnecter');
+      await zeni.tap('Continuer avec un e-mail');
+      await zeni.tap('Créer un compte');
+      await zeni.type('Votre nom', 'Camille');
+      await zeni.type('Adresse e-mail', 'autre@example.org');
+      zeni.server.failures['signup'] = const FakePostgrestError(
+        'email_address_not_authorized',
+        'Not in the team',
+      );
+      await zeni.tap('Créer mon compte');
+      await zeni.screenshot('email_not_sent');
+      await zeni.back();
+      await zeni.tap(RegExp('^Mot de passe oublié'));
+      await zeni.type('Adresse e-mail', 'camille@example.org');
+      await zeni.screenshot('email_forgot');
+      await zeni.tap('Envoyer le lien');
+      await zeni.screenshot('email_reset_sent');
+      await zeni.openLink('/dev/auth/reset?code=trop-vieux');
+      await zeni.screenshot('email_link_expired');
+      await zeni.openLink(zeni.server.mails.last.appLink);
+      await zeni.type('Nouveau mot de passe', 'un tout nouveau mot de passe');
+      await zeni.screenshot('email_new_password');
+      await zeni.tap('Enregistrer');
+      // The message leaves.
+      await zeni.wait(const Duration(seconds: 11));
+      await zeni.tapIcon('Profil et paramètres');
+      await zeni.tap('Changer de mot de passe');
+      await zeni.screenshot('change_password');
+      await zeni.openLink('/dev/auth/reset?code=trop-vieux');
+      await zeni.screenshot('email_link_signed_in');
+    },
+  );
+
   screens('locked', (zeni) async {
     zeni.deviceAuth.answer = DeviceAuthResult.refused;
     await zeni.relaunch(locks: true);

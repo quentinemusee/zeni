@@ -57,12 +57,14 @@ android {
             manifestPlaceholders["appName"] = "Zeni Dev"
             manifestPlaceholders["bankReturnPath"] = "/dev/bank/return"
             manifestPlaceholders["invitePath"] = "/dev/invite"
+            manifestPlaceholders["authLinksPath"] = "/dev/auth/"
         }
         create("prod") {
             dimension = "environment"
             manifestPlaceholders["appName"] = "Zeni"
             manifestPlaceholders["bankReturnPath"] = "/bank/return"
             manifestPlaceholders["invitePath"] = "/invite"
+            manifestPlaceholders["authLinksPath"] = "/auth/"
         }
     }
 

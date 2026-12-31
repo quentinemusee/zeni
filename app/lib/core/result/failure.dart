@@ -82,3 +82,54 @@ final class InvalidInputFailure extends Failure {
   /// Creates an [InvalidInputFailure].
   const new();
 }
+
+/// The address and the password do not go together: no account has that
+/// address, or its password is another one. The server does not tell which.
+final class WrongCredentialsFailure extends Failure {
+  /// Creates a [WrongCredentialsFailure].
+  const new();
+}
+
+/// An account already signs in with that address.
+final class EmailTakenFailure extends Failure {
+  /// Creates an [EmailTakenFailure].
+  const new();
+}
+
+/// The password is too short, too common, or the one it should replace.
+final class WeakPasswordFailure extends Failure {
+  /// Creates a [WeakPasswordFailure].
+  const new();
+}
+
+/// The address of the account was never confirmed with the link sent to it.
+final class EmailNotConfirmedFailure extends Failure {
+  /// Creates an [EmailNotConfirmedFailure].
+  const new();
+}
+
+/// The server refuses more tries, or more mails, for now.
+final class TooManyAttemptsFailure extends Failure {
+  /// Creates a [TooManyAttemptsFailure].
+  const new();
+}
+
+/// The server could not send the mail: its sender refuses the address, has
+/// sent too many, or does not answer.
+final class MailNotSentFailure extends Failure {
+  /// Creates a [MailNotSentFailure].
+  const new();
+}
+
+/// Someone is signed in: a link of a mail does not take their place.
+final class AlreadySignedInFailure extends Failure {
+  /// Creates an [AlreadySignedInFailure].
+  const new();
+}
+
+/// The link of a mail is too old, was already used, or was not asked for
+/// from this phone.
+final class LinkExpiredFailure extends Failure {
+  /// Creates a [LinkExpiredFailure].
+  const new();
+}

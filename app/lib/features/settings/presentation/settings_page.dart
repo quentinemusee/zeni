@@ -184,6 +184,14 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               children: [
                 const ExportTile(),
+                if (ref.watch(hasPasswordProvider))
+                  ListTile(
+                    leading: const Icon(Icons.password),
+                    title: Text(l10n.changePassword),
+                    onTap: () => unawaited(
+                      openForm(context, const ChangePasswordRoute()),
+                    ),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.logout),
                   title: Text(l10n.signOut),
@@ -254,7 +262,7 @@ class SettingsPage extends ConsumerWidget {
       };
 }
 
-/// Who is signed in, and with which Google account.
+/// Who is signed in, and with which account.
 class _Profile extends ConsumerWidget {
   const new();
 

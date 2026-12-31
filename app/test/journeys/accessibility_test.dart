@@ -547,8 +547,70 @@ void main() {
     await check('import not prepared');
   }
 
+  /// Signs in with an address, and checks each step until the new password.
+  Future<void> visitEmailSignIn(ZeniTester zeni, Check check) async {
+    const address = 'camille@example.org';
+    await check('sign in');
+    await zeni.tap('Continue with email');
+    await check('sign in with an address');
+    await zeni.type('Email address', address);
+    await zeni.type('Password', 'not this one');
+    await zeni.tapOn(find.widgetWithText(FilledButton, 'Sign in'));
+    await zeni.see('Wrong address or password.');
+    await check('wrong password');
+    await zeni.tap('Create an account');
+    await check('create an account');
+    await zeni.tap('Create my account');
+    await zeni.see('Enter your name.');
+    await check('what an account needs');
+    await zeni.type('Your name', 'Camille');
+    await zeni.type('Email address', 'new@example.org');
+    await zeni.tap('Create my account');
+    await zeni.see('Check your inbox');
+    await check('link to confirm the address');
+    await zeni.openLink(zeni.server.mails.last.appLink);
+    await check('password of a new account');
+    await zeni.tapOn(find.byType(CloseButton));
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Sign out');
+    await zeni.tap('Continue with email');
+    await zeni.tap('Forgot password?');
+    await zeni.type('Email address', address);
+    await check('forgotten password');
+    await zeni.tap('Send the link');
+    await check('link to a new password');
+    await zeni.openLink('/dev/auth/reset?code=too-old');
+    await check('link that no longer works');
+    zeni.server.failures['token'] = const FakePostgrestError(
+      'over_request_rate_limit',
+      'Slow down',
+      status: 429,
+    );
+    await zeni.openLink('/dev/auth/reset?code=too-soon');
+    await check('link to try again');
+    zeni.server.failures.clear();
+    await zeni.openLink(zeni.server.mails.last.appLink);
+    await check('new password');
+    await zeni.type('New password', 'a brand new password');
+    await zeni.tap('Save');
+    await zeni.see('Hello Camille');
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Change password');
+    await check('change the password');
+    await zeni.openLink('/dev/auth/reset?code=too-old');
+    await zeni.see('You are already signed in.');
+    await check('link while signed in');
+  }
+
+  // The visits that start without a session.
+  const signedOut = {'page of the sign-in'};
+
   // The servers that are not the usual one.
   final servers = {
+    'page of the sign-in': () => FakeSupabase()
+      ..emailAccounts['camille@example.org'] = FakeEmailAccount(
+        password: 'correct horse battery',
+      ),
     'page of a file without a server': () => FakeSupabase()
       ..failures['account_imports'] = const FakePostgrestError('XX000', 'down'),
     'page in two currencies': () => FakeSupabase()
@@ -628,6 +690,7 @@ void main() {
     'page of a silent phone': visitSilence,
     'page with a widget': visitHomeWidget,
     'page after a crash': visitCrash,
+    'page of the sign-in': visitEmailSignIn,
   };
   for (final MapEntry(key: kind, value: visit) in visits.entries) {
     for (final brightness in Brightness.values) {
@@ -638,6 +701,7 @@ void main() {
         final zeni = await ZeniTester.start(
           tester,
           server: servers[kind]?.call(),
+          signedIn: !signedOut.contains(kind),
           brightness: brightness,
         );
         final problems = <String>[];
@@ -667,6 +731,7 @@ void main() {
       final zeni = await ZeniTester.start(
         tester,
         server: servers[kind]?.call(),
+        signedIn: !signedOut.contains(kind),
         phone: Phone.small,
         textScale: 2,
         // Three buttons take more room than a gesture does.

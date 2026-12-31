@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/features/auth/domain/entities/app_language.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
+import 'package:zeni/features/auth/domain/entities/credentials.dart';
 import 'package:zeni/features/auth/domain/entities/user_profile.dart';
 
 void main() {
@@ -12,6 +14,38 @@ void main() {
       expect(AppLanguage.fromCode(null), AppLanguage.system);
       expect(AppLanguage.fromCode('de'), AppLanguage.system);
     });
+  });
+
+  test('the links of the mails lead to the pages of each flavor', () {
+    expect(AuthLink.confirm.path(dev: false), '/auth/confirm');
+    expect(AuthLink.reset.path(dev: true), '/dev/auth/reset');
+  });
+
+  test('a password is long enough, and no longer than the server reads', () {
+    expect(PasswordRule.accepts('a' * 9), isFalse);
+    expect(PasswordRule.accepts('a' * 10), isTrue);
+    expect(PasswordRule.accepts('a' * 72), isTrue);
+    expect(PasswordRule.accepts('a' * 73), isFalse);
+    // An accent counts for two.
+    expect(PasswordRule.accepts('é' * 36), isTrue);
+    expect(PasswordRule.isTooLong('é' * 37), isTrue);
+  });
+
+  test('an address has a name and a domain', () {
+    for (final address in ['lea@example.org', 'l.e+a@mail.example.org']) {
+      expect(isEmailAddress(address), isTrue, reason: address);
+    }
+    for (final other in [
+      '',
+      'lea',
+      'lea@example',
+      '@example.org',
+      'l ea@example.org',
+      'lea@example..org',
+      '${'a' * 250}@b.org',
+    ]) {
+      expect(isEmailAddress(other), isFalse, reason: other);
+    }
   });
 
   group('UserProfile', () {

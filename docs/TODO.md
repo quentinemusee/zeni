@@ -3,7 +3,22 @@
 What Claude cannot do in the owner's place. Kept up to date at each
 milestone; tick or delete a line once it is done.
 
-Last update: 30 December 2026.
+Last update: 31 December 2026.
+
+## Blocking a feature
+
+- [ ] **Sign-in by email and password**: the mail server is set. Remaining on
+  the Supabase project `zeni-dev` (<https://supabase.com/dashboard>), in
+  *Authentication*:
+  1. *Sign In / Providers*, *Email*: *Confirm email* stays on, and *Minimum
+     password length* is `10`.
+  2. *URL Configuration*: *Site URL* is `https://zeni-83bc3.web.app`, and
+     *Redirect URLs* holds these two, exactly as they are:
+     - `https://zeni-83bc3.web.app/dev/auth/confirm`
+     - `https://zeni-83bc3.web.app/dev/auth/reset`
+  3. *Rate Limits*: raise the number of mails per hour.
+  4. Try it on the phone with a real address: create an account, open the link
+     of the mail, choose a password, sign out, then "Forgot password?".
 
 ## To try on a real phone
 
@@ -27,10 +42,6 @@ Last update: 30 December 2026.
 
 ## Later
 
-- [ ] **Sign-in by email and password**: written, set aside in the draft pull
-  request 53, because it needs a mail server (SMTP) for the links it sends.
-  Until then, turn *Authentication*, *Sign In / Providers*, *Email* off on
-  `zeni-dev`. The steps to set it up are in `docs/TODO.md` of that branch.
 - [ ] **iOS**, and signing in with Apple with it: needs a Mac and an Apple
   developer account; not possible from this PC.
 - [ ] **Production project**: create the production Supabase project, then

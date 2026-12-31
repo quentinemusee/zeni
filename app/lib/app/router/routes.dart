@@ -9,6 +9,10 @@ import 'package:zeni/features/accounts/presentation/bank_return_page.dart';
 import 'package:zeni/features/accounts/presentation/consent_page.dart';
 import 'package:zeni/features/accounts/presentation/institutions_page.dart';
 import 'package:zeni/features/accounts/presentation/manual_account_page.dart';
+import 'package:zeni/features/auth/domain/entities/auth_link.dart';
+import 'package:zeni/features/auth/presentation/auth_link_page.dart';
+import 'package:zeni/features/auth/presentation/change_password_page.dart';
+import 'package:zeni/features/auth/presentation/email_sign_in_page.dart';
 import 'package:zeni/features/auth/presentation/sign_in_page.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budget_detail_page.dart';
@@ -43,7 +47,10 @@ part 'routes.g.dart';
 /// settings, quick sort) shows there; the tabs keep their own navigator.
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-@TypedGoRoute<SignInRoute>(path: '/sign-in')
+@TypedGoRoute<SignInRoute>(
+  path: '/sign-in',
+  routes: [TypedGoRoute<EmailSignInRoute>(path: 'email')],
+)
 class SignInRoute extends GoRouteData with $SignInRoute {
   const new({this.from});
 
@@ -51,7 +58,20 @@ class SignInRoute extends GoRouteData with $SignInRoute {
   final String? from;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => const SignInPage();
+  Widget build(BuildContext context, GoRouterState state) =>
+      SignInPage(from: from);
+}
+
+/// Signing in with an address and a password, or creating such an account.
+class EmailSignInRoute extends GoRouteData with $EmailSignInRoute {
+  const new({this.from});
+
+  /// The link that opened the app, to follow once signed in.
+  final String? from;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EmailSignInPage();
 }
 
 /// The four tabs. `go` to a tab, `push` everything else: Back then returns
@@ -405,6 +425,7 @@ class CategorySpendingRoute extends GoRouteData with $CategorySpendingRoute {
   routes: [
     TypedGoRoute<AlertsRoute>(path: 'alerts'),
     TypedGoRoute<DeleteAccountRoute>(path: 'delete-account'),
+    TypedGoRoute<ChangePasswordRoute>(path: 'password'),
   ],
 )
 class SettingsRoute extends GoRouteData with $SettingsRoute {
@@ -430,6 +451,15 @@ class DeleteAccountRoute extends GoRouteData with $DeleteAccountRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const DeleteAccountPage();
+}
+
+/// The password of the account, replaced by who knows it.
+class ChangePasswordRoute extends GoRouteData with $ChangePasswordRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ChangePasswordPage();
 }
 
 @TypedGoRoute<BudgetRoute>(path: '/budget')
@@ -597,4 +627,75 @@ class DevInviteRoute extends GoRouteData with $DevInviteRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       _LinkPage(state, child: JoinPage(token: t));
+}
+
+/// The App Link of the mail that confirms an address (prod flavor).
+///
+/// Whatever the link says, only a [code] that this phone asked for opens a
+/// session: someone else's link signs nobody in.
+@TypedGoRoute<AuthConfirmRoute>(path: '/auth/confirm')
+class AuthConfirmRoute extends GoRouteData with $AuthConfirmRoute {
+  const new({this.code});
+
+  /// What the server gives for the session, once it has checked the link.
+  final String? code;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
+    child: AuthLinkPage(
+      key: ValueKey(code),
+      link: AuthLink.confirm,
+      code: code,
+    ),
+  );
+}
+
+/// The App Link of the mail that confirms an address (dev flavor).
+@TypedGoRoute<DevAuthConfirmRoute>(path: '/dev/auth/confirm')
+class DevAuthConfirmRoute extends GoRouteData with $DevAuthConfirmRoute {
+  const new({this.code});
+
+  /// What the server gives for the session, once it has checked the link.
+  final String? code;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
+    child: AuthLinkPage(
+      key: ValueKey(code),
+      link: AuthLink.confirm,
+      code: code,
+    ),
+  );
+}
+
+/// The App Link of the mail that leads to a new password (prod flavor).
+@TypedGoRoute<AuthResetRoute>(path: '/auth/reset')
+class AuthResetRoute extends GoRouteData with $AuthResetRoute {
+  const new({this.code});
+
+  /// What the server gives for the session, once it has checked the link.
+  final String? code;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
+    child: AuthLinkPage(key: ValueKey(code), link: AuthLink.reset, code: code),
+  );
+}
+
+/// The App Link of the mail that leads to a new password (dev flavor).
+@TypedGoRoute<DevAuthResetRoute>(path: '/dev/auth/reset')
+class DevAuthResetRoute extends GoRouteData with $DevAuthResetRoute {
+  const new({this.code});
+
+  /// What the server gives for the session, once it has checked the link.
+  final String? code;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) => _LinkPage(
+    state,
+    child: AuthLinkPage(key: ValueKey(code), link: AuthLink.reset, code: code),
+  );
 }

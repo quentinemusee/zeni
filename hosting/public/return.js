@@ -6,6 +6,10 @@
   var intent = 'intent://' + target + '#Intent;scheme=https;package=' + pkg + ';end';
   var link = document.getElementById('open');
   link.href = intent;
+  // The server refused the link of a mail: the page says so, and the app too.
+  if (/(^|[?&#])error(_code)?=/.test(location.search + location.hash)) {
+    document.body.className = 'refused';
+  }
   if (/Android/i.test(navigator.userAgent)) {
     location.replace(intent);
   }
