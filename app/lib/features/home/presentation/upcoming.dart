@@ -27,6 +27,7 @@ import 'package:zeni/features/transactions/domain/entities/readable_label.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 import 'package:zeni/features/transactions/presentation/transaction_sheet.dart';
+import 'package:zeni/features/transactions/presentation/transaction_tile.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
 part 'upcoming.g.dart';
@@ -38,6 +39,20 @@ List<UpcomingItem> upcomingItems(Ref ref) => UpcomingItem.list(
   provisions: ref.watch(provisionsProvider).value ?? const [],
   today: ref.watch(clockProvider),
 );
+
+/// What the bank announced and has not booked yet, in the current space:
+/// the only operations to come that a bank tells. The latest first.
+@riverpod
+List<AccountTransaction> announcedTransactions(Ref ref) =>
+    [
+      for (final transaction
+          in ref.watch(transactionsProvider).value ??
+              const <AccountTransaction>[])
+        if (transaction.isPending) transaction,
+    ]..sort((a, b) {
+      final byDay = b.bookedAt.compareTo(a.bookedAt);
+      return byDay != 0 ? byDay : a.id.compareTo(b.id);
+    });
 
 /// A recurring series, as the key of its latest transaction.
 typedef SeriesKey = ({String accountId, String signature});
@@ -212,7 +227,8 @@ class UpcomingTile extends ConsumerWidget {
 }
 
 /// What is expected in the next weeks, folded above the operations of
-/// today.
+/// today, in two groups that tell who says so: what the bank announced, its
+/// amount known, then what Zeni expects from the months before.
 class UpcomingSection extends ConsumerWidget {
   /// Creates the section.
   const new({this.incoming, super.key});
@@ -227,8 +243,15 @@ class UpcomingSection extends ConsumerWidget {
       for (final item in ref.watch(upcomingItemsProvider))
         if (incoming == null || item.amount.isNegative != incoming) item,
     ];
+    final announced = [
+      for (final transaction in ref.watch(announcedTransactionsProvider))
+        if (incoming == null || transaction.amount.isNegative != incoming)
+          transaction,
+    ];
     final dismissed = dismissedSeries(ref, incoming: incoming);
-    if (items.isEmpty && dismissed.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty && announced.isEmpty && dismissed.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     // One total per currency, the main one first: nothing is added to it.
     final totals = [
@@ -251,7 +274,9 @@ class UpcomingSection extends ConsumerWidget {
         title: Text(l10n.upcomingTitle),
         subtitle: Text(
           items.isEmpty
-              ? l10n.upcomingEmpty
+              ? announced.isEmpty
+                    ? l10n.upcomingEmpty
+                    : l10n.upcomingFromBank
               : l10n.ringExpected(
                   totals
                       .map((total) => context.money(total, signed: true))
@@ -263,8 +288,63 @@ class UpcomingSection extends ConsumerWidget {
         ),
         childrenPadding: const EdgeInsets.only(bottom: 8),
         children: [
-          for (final item in items) UpcomingTile(item: item),
+          if (announced.isNotEmpty) ...[
+            _SourceHeader(
+              title: l10n.upcomingFromBank,
+              hint: l10n.upcomingFromBankHint,
+            ),
+            for (final transaction in announced)
+              TransactionTile(
+                transaction: transaction,
+                showAccount: false,
+                showDate: true,
+              ),
+          ],
+          if (items.isNotEmpty) ...[
+            _SourceHeader(
+              title: l10n.upcomingFromZeni,
+              hint: l10n.upcomingFromZeniHint,
+            ),
+            for (final item in items) UpcomingTile(item: item),
+          ],
           DismissedSeriesTile(incoming: incoming),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who says that the operations below will come.
+class _SourceHeader extends StatelessWidget {
+  const new({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          Text(
+            hint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
