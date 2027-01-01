@@ -464,7 +464,12 @@ select is_empty(
   'a payment in CHF does not pay a provision in EUR by itself'
 );
 
-select pg_temp.bring(1, 'ASSURANCE HELVETIA', -30000, current_date - 1);
+-- A day away, in the same month: the day after on the first of a month.
+select pg_temp.bring(
+  1, 'ASSURANCE HELVETIA', -30000,
+  case when extract(day from current_date) = 1
+    then current_date + 1 else current_date - 1 end
+);
 update public.provisions
 set signature = (
   select t.signature from public.transactions t
