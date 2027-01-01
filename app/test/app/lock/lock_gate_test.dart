@@ -46,7 +46,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.binding.sendFramesToEngine, isFalse);
 
-      flags.answer.complete(locks);
+      // The flag tells that the lock was turned off.
+      flags.answer.complete(!locks);
       await tester.pumpAndSettle();
       expect(find.text('Unlock'), locks ? findsOne : findsNothing);
       expect(find.text('The accounts'), locks ? findsNothing : findsOne);

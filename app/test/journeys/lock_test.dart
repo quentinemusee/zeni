@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zeni/core/platform/device_auth.dart';
@@ -12,37 +10,44 @@ void main() {
   setUpAll(loadPhoneFonts);
 
   const locked = 'Your accounts are locked';
-  const month = '€1,438 spent of €1,900';
+  const month = '€1,438.40 spent of €1,900';
 
-  testWidgets('the lock is turned on in the settings, then asks at launch', (
-    tester,
-  ) async {
-    final zeni = await ZeniTester.start(tester);
-    expect(zeni.deviceAuth.asked, isEmpty);
-    await zeni.tapIcon('Profile and settings');
-    // Someone else holds the phone.
-    zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    await zeni.tap('Lock the app');
-    expect(zeni.deviceAuth.asked, ["Confirm it's you"]);
-    await zeni.relaunch();
-    await zeni.see(month);
+  testWidgets(
+    'the app locks from the first day, until the settings say not to',
+    (tester) async {
+      final zeni = await ZeniTester.start(tester, locks: true);
+      expect(zeni.deviceAuth.asked, ['Unlock Zeni']);
+      await zeni.see(month);
+      await zeni.tapIcon('Profile and settings');
+      // Someone else holds the phone.
+      zeni.deviceAuth.answer = DeviceAuthResult.refused;
+      await zeni.tap('Lock the app');
+      expect(zeni.deviceAuth.asked.last, "Confirm it's you");
+      zeni.deviceAuth
+        ..answer = DeviceAuthResult.granted
+        ..asked.clear();
+      await zeni.relaunch();
+      expect(zeni.deviceAuth.asked, ['Unlock Zeni']);
+      await zeni.see(month);
 
-    zeni.deviceAuth.answer = DeviceAuthResult.granted;
-    await zeni.tapIcon('Profile and settings');
-    await zeni.tap('Lock the app');
-    await zeni.see('Settings');
-    zeni.deviceAuth.asked.clear();
-    await zeni.relaunch();
-    expect(zeni.deviceAuth.asked, ['Unlock Zeni']);
-    await zeni.see(month);
+      await zeni.tapIcon('Profile and settings');
+      await zeni.tap('Lock the app');
+      await zeni.see('Settings');
+      zeni.deviceAuth.asked.clear();
+      await zeni.relaunch();
+      expect(zeni.deviceAuth.asked, isEmpty);
+      await zeni.see(month);
+      await zeni.leaveFor(const Duration(hours: 1));
+      expect(zeni.deviceAuth.asked, isEmpty);
 
-    await zeni.tapIcon('Profile and settings');
-    await zeni.tap('Lock the app');
-    zeni.deviceAuth.asked.clear();
-    await zeni.relaunch();
-    expect(zeni.deviceAuth.asked, isEmpty);
-    await zeni.see(month);
-  });
+      await zeni.tapIcon('Profile and settings');
+      await zeni.tap('Lock the app');
+      zeni.deviceAuth.asked.clear();
+      await zeni.relaunch();
+      expect(zeni.deviceAuth.asked, ['Unlock Zeni']);
+      await zeni.see(month);
+    },
+  );
 
   testWidgets('a phone without a screen lock cannot lock the app', (
     tester,
@@ -53,6 +58,14 @@ void main() {
     await zeni.tap('Lock the app');
     await zeni.see(RegExp('^First set up a screen lock'));
     await zeni.relaunch();
+    await zeni.see(month);
+
+    // A new phone without one: the lock turns itself off, for good.
+    await zeni.relaunch(locks: true);
+    await zeni.see(month);
+    zeni.deviceAuth.asked.clear();
+    await zeni.relaunch();
+    expect(zeni.deviceAuth.asked, isEmpty);
     await zeni.see(month);
   });
 
@@ -80,19 +93,17 @@ void main() {
     zeni.dontSee(locked);
   });
 
-  testWidgets('it asks again after five minutes away, on the same page', (
+  testWidgets('it asks again each time it comes back, on the same page', (
     tester,
   ) async {
     final zeni = await ZeniTester.start(tester, locks: true);
     await zeni.openTab('Transactions');
     await zeni.type('Lidl, > 50 €, November…', 'lidl');
-    zeni.deviceAuth.asked.clear();
-    await zeni.leaveFor(const Duration(minutes: 4));
-    expect(zeni.deviceAuth.asked, isEmpty);
     await zeni.see('Lidl Villeurbanne');
-
-    zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    await zeni.leaveFor(const Duration(minutes: 5));
+    zeni.deviceAuth
+      ..asked.clear()
+      ..answer = DeviceAuthResult.refused;
+    await zeni.leaveFor(const Duration(seconds: 1));
     expect(zeni.deviceAuth.asked, hasLength(1));
     await zeni.see(locked);
     zeni.dontSee('Lidl Villeurbanne');
@@ -104,44 +115,6 @@ void main() {
     await zeni.leaveFor(const Duration(seconds: 10));
     expect(zeni.deviceAuth.asked, hasLength(2));
     await zeni.see('Lidl Villeurbanne');
-  });
-
-  testWidgets('the clock of the phone opens nothing', (tester) async {
-    final zeni = await ZeniTester.start(tester, locks: true);
-    zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    // Set to two minutes after the app was left, an hour ago.
-    await zeni.leaveFor(
-      const Duration(hours: 1),
-      clock: const Duration(minutes: 2),
-    );
-    await zeni.see(locked);
-
-    // Nor does it lock: set a day ahead during a short absence.
-    zeni.deviceAuth.answer = DeviceAuthResult.granted;
-    await zeni.tap('Unlock');
-    zeni.deviceAuth.asked.clear();
-    await zeni.leaveFor(
-      const Duration(minutes: 1),
-      clock: const Duration(days: 1),
-    );
-    expect(zeni.deviceAuth.asked, isEmpty);
-    await zeni.see(month);
-  });
-
-  testWidgets('a phone that does not tell for how long locks', (tester) async {
-    final zeni = await ZeniTester.start(tester, locks: true);
-    zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    zeni.uptime.now = null;
-    await zeni.leaveFor(const Duration(seconds: 1));
-    await zeni.see(locked);
-
-    // Nor one whose time goes backwards.
-    zeni.deviceAuth.answer = DeviceAuthResult.granted;
-    await zeni.tap('Unlock');
-    zeni.uptime.now = const Duration(hours: 2);
-    zeni.deviceAuth.answer = DeviceAuthResult.refused;
-    await zeni.leaveFor(const Duration(hours: -1));
-    await zeni.see(locked);
   });
 
   testWidgets('nothing shows beside another app, where it has no focus', (
@@ -158,31 +131,6 @@ void main() {
     expect(zeni.deviceAuth.asked, isEmpty);
     await zeni.takeFocus();
     expect(zeni.deviceAuth.asked, hasLength(1));
-    await zeni.see(month);
-
-    // Back soon, it shows as it was.
-    zeni.deviceAuth.asked.clear();
-    await zeni.leaveFor(const Duration(minutes: 1), focus: false);
-    await zeni.see(month);
-    expect(zeni.deviceAuth.asked, isEmpty);
-  });
-
-  testWidgets('nothing is drawn until it is known for how long it left', (
-    tester,
-  ) async {
-    final zeni = await ZeniTester.start(tester, locks: true);
-    zeni.deviceAuth.asked.clear();
-    zeni.leave();
-    // The phone takes its time to tell.
-    final answer = Completer<void>();
-    zeni.uptime.busy = answer.future;
-    await zeni.comeBack();
-    zeni
-      ..dontSee(month)
-      ..dontSee(locked);
-    expect(zeni.deviceAuth.asked, isEmpty);
-    answer.complete();
-    await zeni.settle();
     await zeni.see(month);
   });
 
