@@ -33,6 +33,15 @@ void main() {
     await zeni.back();
     await zeni.openTab('Transactions');
     await check('transactions');
+    await zeni.tap('Coming up');
+    await zeni.tap(RegExp('guessed by Zeni'));
+    await check('guessed payment');
+    await zeni.tap('Stop expecting it');
+    await check('upcoming payments');
+    await zeni.tap('Dismissed payments');
+    await check('dismissed payments');
+    await zeni.tap('Put back');
+    await zeni.tap('Coming up');
     await zeni.tap('Lidl Villeurbanne');
     await check('transaction');
     await zeni.tap('Split');

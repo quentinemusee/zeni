@@ -50,6 +50,22 @@ class RecurringSeriesTable extends Table {
   Set<Column<Object>> get primaryKey => {spaceId, position};
 }
 
+/// Cached `public.ignored_series` rows: what a member stopped expecting.
+@DataClassName('IgnoredSeriesRow')
+class IgnoredSeriesTable extends Table {
+  @override
+  String get tableName => 'ignored_series';
+
+  TextColumn get spaceId => text()();
+  TextColumn get signature => text()();
+  BoolColumn get isDebit => boolean()();
+  TextColumn get currency => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {spaceId, signature, isDebit, currency};
+}
+
 /// Cached `public.balance_header` rows.
 @DataClassName('BalanceHeaderRow')
 class BalanceHeadersTable extends Table {

@@ -25,6 +25,7 @@ const _tables = {
   19: 'fabbbb63cc2f1ddff194f679ec11af4445464843',
   20: 'f62507ea77ee35a4f4f58f333897abd362b98418',
   21: 'ef51c4d3f9b758fb784d5413a8c83ec2705f7456',
+  22: '5b31a73539d4a6a4a3cb3b369fa7dc24f3a928b1',
 };
 
 void main() {

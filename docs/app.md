@@ -159,9 +159,15 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   the one that is going on.
 - What Zeni expects in the coming weeks is either a yearly expense of the
   user, or a payment that `recurring_series` guessed: one a month for three
-  months, about a month apart, for close amounts. The bank announces neither.
-  `UpcomingTile` tells which is which, and a guessed one can be dismissed
-  (`ignore_recurring_series`, for the whole space, with Undo).
+  months, about a month apart, for close amounts. The bank announces neither,
+  and sends no code for the kind of an operation: only the first word of its
+  label tells a direct debit or a transfer (`paymentMeansOf`). `UpcomingTile`
+  then says "monthly direct debit" or "monthly transfer", and "guessed by
+  Zeni" for the rest, card payments. Any of them can be dismissed
+  (`ignore_recurring_series`, for the whole space, with Undo), and waits in
+  "Dismissed payments" (`DismissedSeriesTile`, fed by the `ignored_series`
+  table) at the end of "Coming up" and of the page of the yearly expenses,
+  where "Put back" expects it again.
 - In a group, what waits for the agreement of the members shows where the
   user looks for it: `WaitingRequests` on the page it will change, a line of
   "To do" for what waits for the others (`requestsForOthersProvider`).

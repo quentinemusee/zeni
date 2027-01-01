@@ -9,6 +9,7 @@ import 'package:zeni/features/provisions/data/drift_provisions_repository.dart';
 import 'package:zeni/features/provisions/data/provisions_dtos.dart';
 import 'package:zeni/features/provisions/data/provisions_remote_data_source.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 
 class _MockRemote extends Mock implements ProvisionsRemoteDataSource;
 
@@ -75,6 +76,16 @@ void main() {
         }),
       ],
     );
+    when(() => remote.fetchIgnored('s1')).thenAnswer(
+      (_) async => [
+        IgnoredSeriesDto.fromJson(const {
+          'signature': 'MEALS',
+          'direction': -1,
+          'currency': 'EUR',
+          'created_at': '2026-12-01T10:00:00Z',
+        }),
+      ],
+    );
     when(() => remote.fetchHeader('s1')).thenAnswer(
       (_) async => [
         BalanceHeaderDto.fromJson(const {
@@ -121,6 +132,33 @@ void main() {
 
     final series = await repository.watchRecurring('s1').first;
     expect(series.single.isDebit, isTrue);
+
+    // What was dismissed waits in the cache, and leaves it once put back.
+    const meals = IgnoredSeries(
+      signature: 'MEALS',
+      isDebit: true,
+      currency: Currency.eur,
+    );
+    expect(await repository.watchIgnored('s1').first, [meals]);
+    when(
+      () => remote.setSeriesIgnored(
+        spaceId: 's1',
+        signature: any(named: 'signature'),
+        amountCents: -1,
+        currency: 'EUR',
+        ignored: any(named: 'ignored'),
+      ),
+    ).thenAnswer((_) async {});
+    expect((await repository.ignoreSeries('s1', series.single)).isOk, isTrue);
+    expect(await repository.watchRecurring('s1').first, isEmpty);
+    expect(await repository.watchIgnored('s1').first, [
+      IgnoredSeries.of(series.single),
+      meals,
+    ]);
+    expect((await repository.restoreSeries('s1', meals)).isOk, isTrue);
+    expect(await repository.watchIgnored('s1').first, [
+      IgnoredSeries.of(series.single),
+    ]);
     final header = await repository.watchHeader('s1').first;
     expect(header.single.available, const Money.eur(398401));
     expect(await repository.watchLinks('s1').first, {'t1': 'p1'});

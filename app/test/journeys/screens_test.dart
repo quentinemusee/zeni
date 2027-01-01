@@ -180,6 +180,20 @@ void main() {
     await zeni.screenshot('export_done');
   });
 
+  screens('what comes next', (zeni) async {
+    await zeni.openTab('Opérations');
+    await zeni.tap('À venir');
+    await zeni.screenshot('upcoming');
+    await zeni.tap(RegExp('prélèvement mensuel'));
+    await zeni.screenshot('upcoming_regular');
+    await zeni.back();
+    await zeni.tap(RegExp('deviné par Zeni'));
+    await zeni.screenshot('upcoming_guessed');
+    await zeni.tap('Ne plus prévoir');
+    await zeni.tap('Prévisions retirées');
+    await zeni.screenshot('upcoming_dismissed');
+  });
+
   screens('quick sort', (zeni) async {
     await zeni.tap('8 opérations à trier');
     await zeni.tap('Restaurants');

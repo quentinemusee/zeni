@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/features/budgets/data/budgets_data_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/domain/usecases/provision_changes.dart';
@@ -23,6 +24,14 @@ Stream<List<RecurringSeries>> recurringSeries(Ref ref) {
   final space = ref.watch(currentSpaceProvider).value;
   if (space == null) return Stream.value(const []);
   return ref.watch(provisionsRepositoryProvider).watchRecurring(space.id);
+}
+
+/// What the members of the space stopped expecting, the latest first.
+@riverpod
+Stream<List<IgnoredSeries>> ignoredSeries(Ref ref) {
+  final space = ref.watch(currentSpaceProvider).value;
+  if (space == null) return Stream.value(const []);
+  return ref.watch(provisionsRepositoryProvider).watchIgnored(space.id);
 }
 
 /// The cached balance header of the personal space, one per currency.

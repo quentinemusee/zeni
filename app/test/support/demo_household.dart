@@ -87,6 +87,18 @@ class DemoHousehold {
   /// signature`.
   final List<Row> provisions = [];
   final List<Row> provisionMatches = [];
+
+  /// What the members stopped expecting: the take-away of the Fridays, that
+  /// « Maison » once took for a bill.
+  late final List<Row> ignoredSeries = [
+    {
+      'space_id': homeSpace,
+      'signature': 'PIZZA DEL ARTE',
+      'direction': -1,
+      'currency': 'EUR',
+      'created_at': '${day(today)}T10:00:00Z',
+    },
+  ];
   final List<Row> requests = [];
   final List<Row> visibilities = [];
   final List<Row> accountSources = [];
@@ -160,6 +172,7 @@ class DemoHousehold {
       goals,
       provisions,
       provisionMatches,
+      ignoredSeries,
       requests,
       visibilities,
       accountSources,
