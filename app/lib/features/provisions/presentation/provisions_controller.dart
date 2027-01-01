@@ -7,6 +7,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
@@ -101,7 +102,7 @@ class ProvisionsController extends _$ProvisionsController {
   }
 
   /// Expects [series] again.
-  Future<bool> restoreSeries(RecurringSeries series) async {
+  Future<bool> restoreSeries(IgnoredSeries series) async {
     final totals = ref.read(totalsRefresherProvider.notifier);
     final repository = ref.read(provisionsRepositoryProvider);
     final done = await _run((spaceId, month) async {

@@ -4,6 +4,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 
@@ -15,6 +16,9 @@ abstract interface class ProvisionsRepository {
 
   /// The cached recurring series of [spaceId], largest first.
   Stream<List<RecurringSeries>> watchRecurring(String spaceId);
+
+  /// What the members of [spaceId] stopped expecting, the latest first.
+  Stream<List<IgnoredSeries>> watchIgnored(String spaceId);
 
   /// The cached balance header of [spaceId], one per currency.
   Stream<List<BalanceHeader>> watchHeader(String spaceId);
@@ -51,7 +55,7 @@ abstract interface class ProvisionsRepository {
   /// Expects [series] again in [spaceId], from the next [refresh] on.
   Future<Result<void, Failure>> restoreSeries(
     String spaceId,
-    RecurringSeries series,
+    IgnoredSeries series,
   );
 
   /// Links [transactionId] to [provisionId].

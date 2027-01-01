@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(132);
+select plan(133);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -177,6 +177,7 @@ select is(pg_temp.table_problem('v_transactions', '{"id":"string","account_id":"
 select is(pg_temp.table_problem('transaction_splits', '{"id":"string","transaction_id":"string","space_id":"string","category_id":"string","amount_cents":"number"}'), null, 'table transaction_splits');
 select is(pg_temp.table_problem('categorization_rules', '{"id":"string","space_id":"string","match_kind":["contains","exact"],"pattern":"string","category_id":"string","hits":"number"}'), null, 'table categorization_rules');
 select is(pg_temp.table_problem('provision_matches', '{"transaction_id":"string","provision_id":"string","kind":["manual"]}'), null, 'table provision_matches');
+select is(pg_temp.table_problem('ignored_series', '{"space_id":"string","signature":"string","direction":"number","currency":"string","created_at":"string"}'), null, 'table ignored_series');
 select is(pg_temp.table_problem('shared_expenses', '{"transaction_id":"string","space_id":"string","amount_cents":"number","payer_id":"string","balanced":"boolean"}'), null, 'table shared_expenses');
 select is(pg_temp.table_problem('settlements', '{"id":"string","space_id":"string","from_user":"string","to_user":"string","amount_cents":"number","currency":"string","transaction_id":null,"created_at":"string"}'), null, 'table settlements');
 select is(pg_temp.table_problem('contribution_plans', '{"space_id":"string","valid_from":"string","mode":["equal"],"need_cents":"number","computed_cents":"number","currency":"string","due_day":"number","shares":"object"}'), null, 'table contribution_plans');

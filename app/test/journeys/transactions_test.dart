@@ -35,6 +35,12 @@ void main() {
     await zeni.see('+€2,057.26 expected');
     await zeni.see('In 6 days · guessed by Zeni');
     await zeni.see('In 7 days · Yearly expense');
+    // What the bank made as a transfer or a direct debit is no guess.
+    await zeni.see(RegExp('monthly transfer'));
+    await zeni.see(RegExp('monthly direct debit'));
+    await zeni.tap(RegExp('monthly direct debit'));
+    await zeni.see(RegExp('Your bank made this operation once a month'));
+    await zeni.back();
 
     await zeni.tap('In 6 days · guessed by Zeni');
     await zeni.see(RegExp('Your bank does not announce this operation'));
@@ -47,6 +53,18 @@ void main() {
     await zeni.tap('Undo');
     await zeni.see('In 6 days · guessed by Zeni');
     await zeni.see('+€2,057.26 expected');
+
+    // Dismissed for good, it waits in a list, where it is put back.
+    await zeni.tap('In 6 days · guessed by Zeni');
+    await zeni.tap('Stop expecting it');
+    zeni.dontSee('In 6 days · guessed by Zeni');
+    await zeni.tap('Dismissed payments');
+    await zeni.see(RegExp('Zeni no longer expects them'));
+    await zeni.tap('Put back');
+    // The list closes with its last line.
+    zeni.dontSee('Put back');
+    await zeni.see('In 6 days · guessed by Zeni');
+    zeni.dontSee('Dismissed payments');
 
     // Without a connection, nothing is dismissed.
     await zeni.loseNetwork();

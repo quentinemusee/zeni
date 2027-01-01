@@ -46,6 +46,23 @@ abstract class RecurringSeriesDto with _$RecurringSeriesDto {
       _$RecurringSeriesDtoFromJson(json);
 }
 
+/// A `public.ignored_series` row.
+@freezed
+abstract class IgnoredSeriesDto with _$IgnoredSeriesDto {
+  const factory({
+    required String signature,
+    required int direction,
+    required String currency,
+    required DateTime createdAt,
+  }) = _IgnoredSeriesDto;
+
+  factory fromJson(Map<String, Object?> json) =>
+      _$IgnoredSeriesDtoFromJson(json);
+
+  /// The columns to select.
+  static const columns = 'signature, direction, currency, created_at';
+}
+
 /// A `public.balance_header` row.
 @freezed
 abstract class BalanceHeaderDto with _$BalanceHeaderDto {

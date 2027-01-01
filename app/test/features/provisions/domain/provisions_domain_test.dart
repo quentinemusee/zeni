@@ -7,6 +7,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/domain/repositories/budgets_repository.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
@@ -102,6 +103,19 @@ void main() {
     );
     expect(series(-1599).isDebit, isTrue);
     expect(series(250000).isDebit, isFalse);
+
+    // Dismissed, it keeps its name, its side and its currency.
+    final dismissed = IgnoredSeries.of(series(-1599));
+    expect(
+      dismissed,
+      const IgnoredSeries(
+        signature: 'STREAMINGCO',
+        isDebit: true,
+        currency: Currency.eur,
+      ),
+    );
+    expect(dismissed.hashCode, IgnoredSeries.of(series(-999)).hashCode);
+    expect(dismissed, isNot(IgnoredSeries.of(series(250000))));
   });
 
   test('a balance header keeps its amounts', () {

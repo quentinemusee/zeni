@@ -81,6 +81,11 @@ class ProvisionsPage extends ConsumerWidget {
                   ],
                 ),
               ),
+            if (dismissedSeries(ref).isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Card(child: DismissedSeriesTile()),
+              ),
           ],
         ),
       ),

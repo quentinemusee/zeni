@@ -171,7 +171,7 @@ At the center of the home of each space, the **Available**; a tap on it shows th
 - **Balance**: sum of the visible current accounts (the "Total").
 - **Reserved**: accumulated amount of the provisions not spent yet.
 - **Available** = Balance − Reserved − expenses planned until the end of the month (detected recurring debits).
-- **A recurring debit** is detected when one transaction of the same name came in each of the last three months, 24 to 37 days apart, the largest amount at most one and a half times the smallest. The bank does not announce it: the app says that it guessed it and why, and any member can tell that it is wrong ("Stop expecting it"), for the whole space.
+- **A recurring debit** is detected when one transaction of the same name came in each of the last three months, 24 to 37 days apart, the largest amount at most one and a half times the smallest. The bank does not announce it. When the bank made it as a direct debit or a transfer, the app says so ("monthly direct debit", "monthly transfer"); for the rest, card payments, it says that it guessed it. It always tells why, and any member can tell that it is wrong ("Stop expecting it"), for the whole space. What was dismissed stays in a list, "Dismissed payments", from which any member puts it back.
 - **Figures are exact**: an amount shows to the cent, and only loses its cents when it has none. Only an estimate is rounded, and says so ("≈ €4 a day", an average).
 
 Savings and investments are shown apart, in the Net worth of the Accounts tab.

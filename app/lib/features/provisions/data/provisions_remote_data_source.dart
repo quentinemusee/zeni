@@ -33,6 +33,15 @@ class ProvisionsRemoteDataSource {
         'p_space_id': spaceId,
       })).map(RecurringSeriesDto.fromJson).toList();
 
+  /// What the members of [spaceId] stopped expecting.
+  Future<List<IgnoredSeriesDto>> fetchIgnored(String spaceId) async {
+    final rows = await _client
+        .from('ignored_series')
+        .select(IgnoredSeriesDto.columns)
+        .eq('space_id', spaceId);
+    return rows.map(IgnoredSeriesDto.fromJson).toList();
+  }
+
   /// See `public.balance_header`, without its line for the accounts whose
   /// currency is not known yet: it counts nothing.
   Future<List<BalanceHeaderDto>> fetchHeader(String spaceId) async => [

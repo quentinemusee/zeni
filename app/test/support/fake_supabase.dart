@@ -384,6 +384,7 @@ class FakeSupabase {
     'transaction_splits': data.splits,
     'categorization_rules': data.rules,
     'provision_matches': data.provisionMatches,
+    'ignored_series': _ignoredSeries,
     'shared_expenses': data.sharedExpenses,
     'settlements': data.settlements,
     'contribution_plans': data.contributionPlans,
@@ -1514,7 +1515,7 @@ class FakeSupabase {
   }
 
   /// The series a member dismissed.
-  final _ignoredSeries = <({Object? space, Object? signature})>[];
+  List<Row> get _ignoredSeries => data.ignoredSeries;
 
   List<Row> _recurring(Object? space) {
     final current = _current(space);
@@ -1545,7 +1546,9 @@ class FakeSupabase {
     final series = <Row>[];
     for (final MapEntry(:key, value: byMonth) in groups.entries) {
       if (past.any((month) => byMonth[month]?.length != 1)) continue;
-      if (_ignoredSeries.any((s) => s.space == space && s.signature == key)) {
+      if (_ignoredSeries.any(
+        (s) => s['space_id'] == space && s['signature'] == key,
+      )) {
         continue;
       }
       final last = byMonth[past.last]!.single;
@@ -1697,9 +1700,23 @@ class FakeSupabase {
           : 'restore_recurring_series'): FakeFunction(
         const ['p_space_id', 'p_signature', 'p_amount_cents', 'p_currency'],
         (p) {
-          final series = (space: p['p_space_id'], signature: p['p_signature']);
-          _ignoredSeries.remove(series);
-          if (ignored) _ignoredSeries.add(series);
+          final direction = (p['p_amount_cents']! as int).sign;
+          _ignoredSeries.removeWhere(
+            (row) =>
+                row['space_id'] == p['p_space_id'] &&
+                row['signature'] == p['p_signature'] &&
+                row['direction'] == direction &&
+                row['currency'] == p['p_currency'],
+          );
+          if (ignored) {
+            _ignoredSeries.add({
+              'space_id': p['p_space_id'],
+              'signature': p['p_signature'],
+              'direction': direction,
+              'currency': p['p_currency'],
+              'created_at': '${DemoHousehold.day(data.today)}T10:00:00Z',
+            });
+          }
           return const _Nothing();
         },
       ),

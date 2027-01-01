@@ -9,6 +9,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/provisions/data/provisions_remote_data_source.dart';
 import 'package:zeni/features/provisions/domain/entities/balance_header.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/ignored_series.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/domain/repositories/provisions_repository.dart';
@@ -102,6 +103,26 @@ class DriftProvisionsRepository implements ProvisionsRepository {
           );
 
   @override
+  Stream<List<IgnoredSeries>> watchIgnored(String spaceId) =>
+      (_database.select(_database.ignoredSeriesTable)
+            ..where((table) => table.spaceId.equals(spaceId))
+            ..orderBy([
+              (table) => OrderingTerm.desc(table.createdAt),
+              (table) => OrderingTerm.asc(table.signature),
+            ]))
+          .watch()
+          .map(
+            (rows) => [
+              for (final row in rows)
+                IgnoredSeries(
+                  signature: row.signature,
+                  isDebit: row.isDebit,
+                  currency: Currency.fromCode(row.currency),
+                ),
+            ],
+          );
+
+  @override
   Stream<List<BalanceHeader>> watchHeader(String spaceId) =>
       (_database.select(_database.balanceHeadersTable)
             ..where((table) => table.spaceId.equals(spaceId))
@@ -132,10 +153,11 @@ class DriftProvisionsRepository implements ProvisionsRepository {
   @override
   Future<Result<void, Failure>> refresh(String spaceId, BudgetMonth month) =>
       guardRemote(() async {
-        final (provisions, recurring, header) = await (
+        final (provisions, recurring, header, ignored) = await (
           _remote.fetchProvisions(spaceId, month.key),
           _remote.fetchRecurring(spaceId),
           _remote.fetchHeader(spaceId),
+          _remote.fetchIgnored(spaceId),
         ).wait;
         final matches = await _remote.fetchMatches([
           for (final dto in provisions) dto.provisionId,
@@ -146,6 +168,9 @@ class DriftProvisionsRepository implements ProvisionsRepository {
           )..where((table) => table.spaceId.equals(spaceId))).go();
           await (_database.delete(
             _database.recurringSeriesTable,
+          )..where((table) => table.spaceId.equals(spaceId))).go();
+          await (_database.delete(
+            _database.ignoredSeriesTable,
           )..where((table) => table.spaceId.equals(spaceId))).go();
           await (_database.delete(
             _database.balanceHeadersTable,
@@ -191,6 +216,16 @@ class DriftProvisionsRepository implements ProvisionsRepository {
                     lastBookedOn: dto.lastBookedOn,
                     nextDueOn: dto.nextDueOn,
                     expected: dto.expected,
+                  ),
+              ])
+              ..insertAll(_database.ignoredSeriesTable, [
+                for (final dto in ignored)
+                  IgnoredSeriesTableCompanion.insert(
+                    spaceId: spaceId,
+                    signature: dto.signature,
+                    isDebit: dto.direction < 0,
+                    currency: dto.currency,
+                    createdAt: dto.createdAt,
                   ),
               ])
               ..insertAll(_database.balanceHeadersTable, [
@@ -254,13 +289,14 @@ class DriftProvisionsRepository implements ProvisionsRepository {
 
   Future<void> _setIgnored(
     String spaceId,
-    RecurringSeries series, {
+    IgnoredSeries series, {
     required bool ignored,
   }) => _remote.setSeriesIgnored(
     spaceId: spaceId,
     signature: series.signature,
-    amountCents: series.amount.cents,
-    currency: series.amount.currency.code,
+    // Only its side counts.
+    amountCents: series.isDebit ? -1 : 1,
+    currency: series.currency.code,
     ignored: ignored,
   );
 
@@ -269,25 +305,50 @@ class DriftProvisionsRepository implements ProvisionsRepository {
     String spaceId,
     RecurringSeries series,
   ) => guardRemote(() async {
-    await _setIgnored(spaceId, series, ignored: true);
-    // The row leaves at once: the figures follow with the next totals.
-    await (_database.delete(_database.recurringSeriesTable)..where(
-          (table) =>
-              table.spaceId.equals(spaceId) &
-              table.signature.equals(series.signature) &
-              table.currency.equals(series.amount.currency.code) &
-              (series.isDebit
-                  ? table.amountCents.isSmallerThanValue(0)
-                  : table.amountCents.isBiggerThanValue(0)),
-        ))
-        .go();
+    final dismissed = IgnoredSeries.of(series);
+    await _setIgnored(spaceId, dismissed, ignored: true);
+    // The row leaves at once, and can be put back at once: the figures
+    // follow with the next totals.
+    await _database.transaction(() async {
+      await (_database.delete(_database.recurringSeriesTable)..where(
+            (table) =>
+                table.spaceId.equals(spaceId) &
+                table.signature.equals(series.signature) &
+                table.currency.equals(series.amount.currency.code) &
+                (series.isDebit
+                    ? table.amountCents.isSmallerThanValue(0)
+                    : table.amountCents.isBiggerThanValue(0)),
+          ))
+          .go();
+      await _database
+          .into(_database.ignoredSeriesTable)
+          .insertOnConflictUpdate(
+            IgnoredSeriesTableCompanion.insert(
+              spaceId: spaceId,
+              signature: dismissed.signature,
+              isDebit: dismissed.isDebit,
+              currency: dismissed.currency.code,
+              createdAt: DateTime.now(),
+            ),
+          );
+    });
   });
 
   @override
   Future<Result<void, Failure>> restoreSeries(
     String spaceId,
-    RecurringSeries series,
-  ) => guardRemote(() => _setIgnored(spaceId, series, ignored: false));
+    IgnoredSeries series,
+  ) => guardRemote(() async {
+    await _setIgnored(spaceId, series, ignored: false);
+    await (_database.delete(_database.ignoredSeriesTable)..where(
+          (table) =>
+              table.spaceId.equals(spaceId) &
+              table.signature.equals(series.signature) &
+              table.isDebit.equals(series.isDebit) &
+              table.currency.equals(series.currency.code),
+        ))
+        .go();
+  });
 
   @override
   Future<Result<void, Failure>> link(
