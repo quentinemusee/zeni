@@ -154,7 +154,7 @@ class UpcomingTile extends ConsumerWidget {
       String title,
       Category? category,
       String details,
-      VoidCallback? onTap,
+      VoidCallback onTap,
     ) = switch (item) {
       UpcomingSeries(:final series) => () {
         final latest = ref.watch(

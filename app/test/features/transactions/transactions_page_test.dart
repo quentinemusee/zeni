@@ -223,12 +223,17 @@ void main() {
     await tap(tester, find.byTooltip('Previous period'));
     expect(find.text('Salary'), findsOneWidget);
 
-    // What is to sort shows wherever it is.
+    // What is to sort is that of the period shown: nothing in November.
+    expect(find.textContaining('To sort'), findsNothing);
+    await tap(tester, find.text('Income'));
+    for (var i = 0; i < 4; i++) {
+      await tap(tester, find.byTooltip('Previous period'));
+    }
+    expect(find.text('July'), findsOneWidget);
     await tap(tester, find.text('To sort (1)'));
     expect(find.text('Quick sort'), findsOneWidget);
-    expect(find.text('All dates'), findsOneWidget);
     expect(find.text('Garage'), findsOneWidget);
     await tap(tester, find.text('To sort (1)'));
-    expect(find.text('November'), findsOneWidget);
+    expect(find.text('July'), findsOneWidget);
   });
 }

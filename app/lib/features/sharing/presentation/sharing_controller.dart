@@ -60,15 +60,24 @@ class SharingController extends _$SharingController {
   /// Runs a change, tells [then] what it gave, and fetches everything again:
   /// it shows on every screen. A link may replace the page it comes from
   /// before the answer, and nothing of this must be lost.
+  ///
+  /// Without [wait], the answer comes as soon as the change is made: for one
+  /// that already fetched what its page shows.
   Future<Result<T, Failure>> _change<T>(
     Future<Result<T, Failure>> Function() action, {
     void Function(T value)? then,
+    bool wait = true,
   }) async {
     final sync = ref.read(appSyncProvider.notifier);
     final result = await _run(action);
     if (result case Ok(:final value)) {
       then?.call(value);
-      await sync.refresh();
+      final everything = sync.refresh();
+      if (wait) {
+        await everything;
+      } else {
+        unawaited(everything);
+      }
     }
     return result;
   }
@@ -135,6 +144,7 @@ class SharingController extends _$SharingController {
     if (space == null || _isBusy) return false;
     final result = await _change(
       () => ref.read(sharingChangesProvider).inSpace(space.id, change),
+      wait: false,
     );
     return result.isOk;
   }

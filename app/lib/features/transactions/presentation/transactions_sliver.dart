@@ -166,7 +166,7 @@ class _MonthHeader extends StatelessWidget {
                       Semantics(
                         label: l10n.flowIn,
                         child: Text(
-                          '+${context.roundMoney(flow.incoming)}',
+                          '+${context.shortMoney(flow.incoming)}',
                           style: style?.copyWith(
                             color: context.zeniColors.income,
                           ),
@@ -178,7 +178,7 @@ class _MonthHeader extends StatelessWidget {
                       Semantics(
                         label: l10n.flowOut,
                         child: Text(
-                          context.roundMoney(-flow.outgoing),
+                          context.shortMoney(-flow.outgoing),
                           style: style,
                         ),
                       ),

@@ -341,13 +341,13 @@ void main() {
       expect(const TransactionFilter(text: '  ').isSearching, isFalse);
     });
 
-    test('looks in every date for a text or for what is to sort', () {
+    test('looks in every date for a text, not for what is to sort', () {
       expect(const TransactionFilter().looksEverywhere, isFalse);
       expect(const TransactionFilter(text: 'cafe').looksEverywhere, isTrue);
       expect(
         const TransactionFilter(choice: TransactionChoice.toSort)
             .looksEverywhere,
-        isTrue,
+        isFalse,
       );
       expect(
         const TransactionFilter(choice: TransactionChoice.income)

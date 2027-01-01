@@ -103,14 +103,14 @@ class _MonthStoryState extends ConsumerState<MonthStory> {
         .value;
     final headline = income.isZero && !spent.isNegative
         ? (members?.length ?? 1) > 1
-              ? l10n.recapSpentTogether(context.roundMoney(spent))
-              : l10n.recapSpent(context.roundMoney(spent))
+              ? l10n.recapSpentTogether(context.shortMoney(spent))
+              : l10n.recapSpent(context.shortMoney(spent))
         : left.isNegative
-        ? l10n.recapOverspent(context.roundMoney(-left))
-        : l10n.recapKept(context.roundMoney(left));
+        ? l10n.recapOverspent(context.shortMoney(-left))
+        : l10n.recapKept(context.shortMoney(left));
 
     final MonthRecap(:references, :difference) = widget.recap;
-    final amount = context.roundMoney(Money(difference.abs(), currency));
+    final amount = context.shortMoney(Money(difference.abs(), currency));
     final only = references.length == 1
         ? _nameOf(l10n, references.single)
         : null;
@@ -323,7 +323,7 @@ class _ChangeTile extends StatelessWidget {
     final CategoryChange(:cents, :usual, :difference) = change;
     final more = difference > 0;
     final color = more ? context.zeniColors.amber : context.zeniColors.jade;
-    String money(int cents) => context.roundMoney(Money(cents, currency));
+    String money(int cents) => context.shortMoney(Money(cents, currency));
     return InkWell(
       onTap: () => unawaited(
         openInTab(context, CategorySpendingRoute(categoryId: category.id)),

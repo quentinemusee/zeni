@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -61,7 +62,7 @@ class BalancePage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.balanceTitle)),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: ref.read(sharingControllerProvider.notifier).refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

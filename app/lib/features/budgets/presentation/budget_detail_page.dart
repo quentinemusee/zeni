@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -114,7 +115,7 @@ class BudgetDetailPage extends ConsumerWidget {
               ),
           ],
         ),
-        body: RefreshIndicator(
+        body: RefreshPlaceholders(
           onRefresh: ref.read(budgetsControllerProvider.notifier).refresh,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

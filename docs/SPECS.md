@@ -171,6 +171,8 @@ At the center of the home of each space, the **Available**; a tap on it shows th
 - **Balance**: sum of the visible current accounts (the "Total").
 - **Reserved**: accumulated amount of the provisions not spent yet.
 - **Available** = Balance − Reserved − expenses planned until the end of the month (detected recurring debits).
+- **A recurring debit** is detected when one transaction of the same name came in each of the last three months, 24 to 37 days apart, the largest amount at most one and a half times the smallest. The bank does not announce it: the app says that it guessed it and why, and any member can tell that it is wrong ("Stop expecting it"), for the whole space.
+- **Figures are exact**: an amount shows to the cent, and only loses its cents when it has none. Only an estimate is rounded, and says so ("≈ €4 a day", an average).
 
 Savings and investments are shown apart, in the Net worth of the Accounts tab.
 
@@ -498,7 +500,7 @@ The visibility rules are applied by Postgres (Row Level Security) and tested aut
 
 ### On the phone
 
-- Fingerprint lock (or device code) on opening and after 5 minutes in the background, which can be turned on in the settings.
+- Fingerprint, face or device code lock, on opening and each time the app comes back to the screen. On from the first day; the settings turn it off.
 - Encrypted drift database (SQLite3 Multiple Ciphers), key in the Android Keystore through flutter\_secure\_storage. It belongs to the session: signing out, or losing one's session, erases it, and it goes into no backup.
 - Screens hidden in the list of recent applications and screenshots refused (`FLAG_SECURE`). The `dev` flavor only hides the list, and from Android 13 on, so that the testers can send screenshots.
 - "Discreet notifications" option: no amount on the lock screen.
@@ -636,7 +638,7 @@ The main risk is the dependence on a free bank access whose conditions can chang
 
 - Exact list of the default categories and rules (proposal to validate at milestone 3).
 
-Settled since: the brand color is a jade green, and the icon a brush stroke in a ring, that of the home; the automatic lock comes after 5 minutes.
+Settled since: the brand color is a jade green, and the icon a brush stroke in a ring, that of the home; the lock, on by default, asks each time the app comes back (first: after 5 minutes, and off by default).
 
 ### Sources
 

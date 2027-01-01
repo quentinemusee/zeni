@@ -25,7 +25,7 @@ void main() {
       await zeni.loseNetwork();
       await zeni.see(strip);
       await zeni.see(RegExp('^Data from today at 10:00'));
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
       for (final tab in ['Accounts', 'Transactions', 'Budget', 'Home']) {
         await zeni.openTab(tab);
         await zeni.see(strip);
@@ -45,7 +45,7 @@ void main() {
       await zeni.loseNetwork();
       await zeni.relaunch(after: const Duration(days: 1));
       await zeni.see(RegExp('^Data from yesterday at 10:00'));
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
       await zeni.openTab('Transactions');
       await zeni.see('Decathlon Bron');
 
@@ -63,7 +63,7 @@ void main() {
       zeni.dontSee(RegExp('^Data from'));
       await zeni.findNetwork();
       zeni.dontSee(strip);
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
     });
 
     testWidgets('what is not kept is refused, and the app says why', (
@@ -172,7 +172,7 @@ void main() {
 
   testWidgets('every tab stays readable', (tester) async {
     final zeni = await open(tester);
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     await zeni.openTab('Accounts');
     await zeni.see('Livret A');
     await zeni.tap('Compte courant');
@@ -194,7 +194,7 @@ void main() {
     final zeni = await open(tester);
     await zeni.leaveFor(const Duration(minutes: 10));
     await zeni.see('No connection');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
 
     zeni.server.offline = false;
     await zeni.tap('Retry');

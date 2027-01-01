@@ -165,7 +165,7 @@ class _Available extends StatelessWidget {
             ),
           ],
         ),
-        amount: context.roundMoney(timeline.available),
+        amount: context.shortMoney(timeline.available),
         color: timeline.available.isNegative
             ? theme.colorScheme.error
             : theme.colorScheme.onSurface,
@@ -194,7 +194,7 @@ class _DayFigures extends StatelessWidget {
         textAlign: TextAlign.center,
         style: theme.textTheme.labelLarge,
       ),
-      amount: context.roundMoney(balance ?? day.spent),
+      amount: context.shortMoney(balance ?? day.spent),
       color: balance != null && balance.isNegative
           ? theme.colorScheme.error
           : theme.colorScheme.onSurface,
@@ -296,8 +296,8 @@ class _Pace extends ConsumerWidget {
         if (timeline.hasBudget)
           Text(
             l10n.ringSpentOf(
-              context.roundMoney(timeline.today.spent),
-              context.roundMoney(timeline.limit),
+              context.shortMoney(timeline.today.spent),
+              context.shortMoney(timeline.limit),
             ),
             style: muted,
             textAlign: TextAlign.center,

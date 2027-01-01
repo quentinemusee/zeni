@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/core/money/money.dart';
@@ -14,6 +16,7 @@ import 'package:zeni/features/shared_expenses/domain/repositories/shared_expense
 import 'package:zeni/features/sharing/presentation/space_switcher.dart';
 import 'package:zeni/features/spaces/data/spaces_data_providers.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
+import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 import 'package:zeni/features/transactions/presentation/transaction_labels.dart';
 
@@ -194,10 +197,16 @@ class SharedExpensesController extends _$SharedExpensesController {
     bool Function()? isSaved,
   }) async {
     final sync = ref.read(appSyncProvider.notifier);
+    final repository = ref.read(sharedExpensesRepositoryProvider);
+    final spaceId = ref.read(currentSpaceProvider).value?.id;
     state = const AsyncLoading();
-    final result = await action(ref.read(sharedExpensesRepositoryProvider));
-    // The transactions, budgets and balances it changes.
-    if (result.isOk && (isSaved?.call() ?? true)) await sync.refresh();
+    final result = await action(repository);
+    if (result.isOk && (isSaved?.call() ?? true)) {
+      // What the page shows, in one round: the user is not kept waiting for
+      // the transactions, budgets and balances it also changes, which follow.
+      if (spaceId != null) await repository.refresh(spaceId);
+      unawaited(sync.refresh());
+    }
     if (!ref.mounted) return result.isOk;
     state = switch (result) {
       Ok() => const AsyncData(null),

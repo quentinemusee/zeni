@@ -45,7 +45,7 @@ void main() {
 
     await zeni.tap('Continue with Google');
     await zeni.see('Hello Camille');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     await zeni.see('All transactions');
   });
 
@@ -111,7 +111,7 @@ void main() {
 
     await zeni.tap('Continue with Google');
     await zeni.see('Hello Camille');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     // Nothing is left of what the last session was looking at.
     await zeni.openTab('Transactions');
     await zeni.see('December');
@@ -135,7 +135,7 @@ void main() {
     zeni.dontSee(offline);
     await zeni.openTab('Home');
     await zeni.see('Hello Camille');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
   });
 
   testWidgets('without a network, signing out works and signing in says so', (
@@ -213,13 +213,13 @@ void main() {
   ) async {
     final server = FakeSupabase()..missing.addAll(FakeSupabase.sinceTheTesters);
     final zeni = await ZeniTester.start(tester, server: server);
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     zeni.dontSee(_failed);
 
     // Even the one that has not been shown yet.
     await zeni.loseNetwork();
     await zeni.tap('Maison');
-    await zeni.see('€287 of €300');
+    await zeni.see('€286.79 of €300');
   });
 
   testWidgets('a group without any account tells how to bring some', (
@@ -245,7 +245,7 @@ void main() {
     server.failures['notifications'] = const FakePostgrestError('XX000', '');
     _emptyGroup(server);
     final zeni = await ZeniTester.start(tester, server: server);
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     await zeni.see(_failed);
     await zeni.tap('Maison');
     await zeni.see('Accounts of the group');
@@ -270,7 +270,7 @@ void main() {
       'expected_balance_cents': null,
     });
     final zeni = await ZeniTester.start(tester, server: server);
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     zeni
       ..dontSee(_failed)
       ..dontSee('Compte neuf');
@@ -327,7 +327,7 @@ void main() {
     zeni.server.offline = true;
     await zeni.leaveFor(const Duration(hours: 1));
     await zeni.see('No connection');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
 
     zeni.server
       ..offline = false

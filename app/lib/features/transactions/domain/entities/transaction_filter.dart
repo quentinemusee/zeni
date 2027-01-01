@@ -48,9 +48,10 @@ final class TransactionFilter {
   /// Whether something is searched.
   bool get isSearching => text.trim().isNotEmpty;
 
-  /// Whether what is looked for may be of any date: a search, or what is
-  /// left to sort.
-  bool get looksEverywhere => isSearching || choice == TransactionChoice.toSort;
+  /// Whether what is looked for may be of any date: a search. What is left
+  /// to sort stays that of the period shown: the old ones are no worry of
+  /// today.
+  bool get looksEverywhere => isSearching;
 
   /// Whether [transaction] passes the choices of accounts, [query] (the
   /// search, read) and [choice]; the period is up to the caller.

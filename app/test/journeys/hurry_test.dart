@@ -296,7 +296,7 @@ void main() {
       expect(find.text('Hello Camille'), findsOneWidget);
       await zeni.wait(const Duration(seconds: 20));
       await zeni.see('Hello Camille');
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
     }
 
     testWidgets('what the banks tell to the last one', (tester) async {

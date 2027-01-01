@@ -59,8 +59,8 @@ void main() {
     await zeni.back();
 
     // Since the 10th only.
-    zeni.dontSee('€1,438 spent of €1,900');
-    await zeni.see(RegExp(r'^€\d+ spent of €1,900$'));
+    zeni.dontSee('€1,438.40 spent of €1,900');
+    await zeni.see(RegExp(r'^€[\d,.]+ spent of €1,900$'));
     await zeni.openTab('Budget');
     await zeni.see(RegExp('Dec 10 – Jan 9'));
   });
@@ -144,6 +144,6 @@ void main() {
     semantics.dispose();
 
     await zeni.tapIcon('Show the amounts');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
   });
 }

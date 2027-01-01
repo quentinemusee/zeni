@@ -66,8 +66,14 @@ extension MoneyContext on BuildContext {
     return signed && amount.cents > 0 ? '+$text' : text;
   }
 
-  /// [amount] without cents, for labels that only give an order of
-  /// magnitude.
+  /// [amount] to the cent, without its cents when there are none: for the
+  /// figures of a summary, which must never differ from the operations.
+  String shortMoney(Money amount) => AmountPrivacy.of(this)
+      ? l10n.amountHidden
+      : l10n.formatShortMoney(amount);
+
+  /// [amount] without cents, only for what is an estimate and says so: an
+  /// amount a day, an average.
   String roundMoney(Money amount) => AmountPrivacy.of(this)
       ? l10n.amountHidden
       : l10n.formatRoundMoney(amount);

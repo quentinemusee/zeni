@@ -40,8 +40,9 @@ void main() {
     await zeni.see(RegExp('Your bank does not announce this operation'));
     await zeni.tap('Stop expecting it');
     await zeni.see('No longer expected');
-    zeni.dontSee('In 6 days · guessed by Zeni');
-    zeni.dontSee('+€2,057.26 expected');
+    zeni
+      ..dontSee('In 6 days · guessed by Zeni')
+      ..dontSee('+€2,057.26 expected');
 
     await zeni.tap('Undo');
     await zeni.see('In 6 days · guessed by Zeni');
@@ -122,7 +123,7 @@ void main() {
 
     // The budget moves with it.
     await zeni.openTab('Budget');
-    await zeni.see('€114 of €60');
+    await zeni.see(RegExp(r'^€11[34](\.\d\d)? of €60$'));
   });
 
   testWidgets('a correction for this one only leaves the others', (

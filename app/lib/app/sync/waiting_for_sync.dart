@@ -6,6 +6,7 @@ import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/totals_refresher.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
+import 'package:zeni/core/ui/loading_placeholders.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 
@@ -27,9 +28,21 @@ class WaitingForSync extends ConsumerWidget {
       _ => sync.failure ?? totals,
     };
     return failure == null
+        // The shape of what comes: a figure, and what it is made of.
         ? const SizedBox(
             height: 304,
-            child: Center(child: CircularProgressIndicator()),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                PlaceholderBlock(width: 96),
+                SizedBox(height: 16),
+                PlaceholderBlock(width: 176, height: 40),
+                SizedBox(height: 28),
+                PlaceholderBlock(width: 240),
+                SizedBox(height: 12),
+                PlaceholderBlock(width: 200),
+              ],
+            ),
           )
         : EmptyState(
             icon: Icons.cloud_off_outlined,

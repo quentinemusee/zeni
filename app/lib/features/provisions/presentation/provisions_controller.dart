@@ -107,7 +107,7 @@ class ProvisionsController extends _$ProvisionsController {
     final done = await _run((spaceId, month) async {
       final restored = await repository.restoreSeries(spaceId, series);
       if (restored case Err()) return restored;
-      return repository.refresh(spaceId, month);
+      return await repository.refresh(spaceId, month);
     });
     if (done) totals.soon();
     return done;

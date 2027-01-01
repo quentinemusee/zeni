@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/pace_bar.dart';
@@ -47,7 +48,7 @@ class ProvisionsPage extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: Text(l10n.provisionAdd),
       ),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: () =>
             ref.read(provisionsControllerProvider.notifier).refresh(),
         child: ListView(

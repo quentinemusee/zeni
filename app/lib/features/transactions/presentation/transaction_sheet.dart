@@ -7,6 +7,7 @@ import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/closes_when_gone.dart';
 import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
@@ -36,7 +37,18 @@ Future<void> showTransactionSheet(
 ) async {
   final action = await showSheet<PageAction>(
     context,
-    builder: (_) => TransactionSheet(transactionId: transactionId),
+    // A transaction that leaves the space, once it is no longer shared with
+    // it, takes its sheet along: it would stay there, empty.
+    builder: (_) => Consumer(
+      builder: (context, ref, child) => ClosesWhenGone(
+        exists: ref
+            .watch(transactionsProvider)
+            .value
+            ?.any((transaction) => transaction.id == transactionId),
+        child: child!,
+      ),
+      child: TransactionSheet(transactionId: transactionId),
+    ),
   );
   if (action != null && context.mounted) await action(context, ref);
 }

@@ -121,7 +121,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final l10n = context.l10n;
     // What is limited already says how much.
     Widget? limit(_Target target) => switch (_limitOf(target)) {
-      final budget? => Text(context.roundMoney(budget.amount)),
+      final budget? => Text(context.shortMoney(budget.amount)),
       null => null,
     };
     final picked = await showCategories<_Target>(

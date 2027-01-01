@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(130);
+select plan(132);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -235,6 +235,8 @@ select is(pg_temp.function_problem('balance_header', '{p_space_id}', '{}', 'rows
 select is(pg_temp.result_problem('balance_header', '{"currency":"string","balance_cents":"number","reserved_cents":"number","planned_out_cents":"number","planned_in_cents":"number","available_cents":"number","month_end_cents":"number"}'), null, 'result of balance_header');
 select is(pg_temp.function_problem('create_provision', '{p_space_id, p_name, p_amount_cents, p_category_id, p_due_dates, p_source_transaction_id}', '{}', 'string'), null, 'function create_provision');
 select is(pg_temp.function_problem('update_provision', '{p_provision_id, p_name, p_amount_cents, p_category_id, p_due_dates, p_source_transaction_id}', '{}', null), null, 'function update_provision');
+select is(pg_temp.function_problem('ignore_recurring_series', '{p_space_id, p_signature, p_amount_cents, p_currency}', '{}', null), null, 'function ignore_recurring_series');
+select is(pg_temp.function_problem('restore_recurring_series', '{p_space_id, p_signature, p_amount_cents, p_currency}', '{}', null), null, 'function restore_recurring_series');
 select is(pg_temp.function_problem('delete_provision', '{p_provision_id}', '{}', null), null, 'function delete_provision');
 select is(pg_temp.function_problem('link_provision', '{p_transaction_id, p_provision_id}', '{}', null), null, 'function link_provision');
 select is(pg_temp.function_problem('unlink_provision', '{p_transaction_id}', '{}', null), null, 'function unlink_provision');
