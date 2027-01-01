@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(33);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has a current account, Bob a space of his own.
@@ -314,7 +314,27 @@ select pg_temp.payload(jsonb_build_array(
     'amount_cents', -3000, 'raw_label', 'GYMCLUB'),
   jsonb_build_object('fingerprint', 'gym2',
     'booked_at', (current_setting('test.m')::date - interval '1 month' + interval '8 days')::date,
-    'amount_cents', -3000, 'raw_label', 'GYMCLUB')
+    'amount_cents', -3000, 'raw_label', 'GYMCLUB'),
+  -- Three meals, one a month, but a week apart then five.
+  jsonb_build_object('fingerprint', 'meal3',
+    'booked_at', (current_setting('test.m')::date - interval '3 months' + interval '25 days')::date,
+    'amount_cents', -2000, 'raw_label', 'MEALSHOME'),
+  jsonb_build_object('fingerprint', 'meal2',
+    'booked_at', (current_setting('test.m')::date - interval '2 months' + interval '2 days')::date,
+    'amount_cents', -2000, 'raw_label', 'MEALSHOME'),
+  jsonb_build_object('fingerprint', 'meal1',
+    'booked_at', (current_setting('test.m')::date - interval '1 month' + interval '10 days')::date,
+    'amount_cents', -2000, 'raw_label', 'MEALSHOME'),
+  -- The same day each month, but an amount that doubles.
+  jsonb_build_object('fingerprint', 'shop3',
+    'booked_at', (current_setting('test.m')::date - interval '3 months' + interval '9 days')::date,
+    'amount_cents', -1000, 'raw_label', 'CORNERSHOP'),
+  jsonb_build_object('fingerprint', 'shop2',
+    'booked_at', (current_setting('test.m')::date - interval '2 months' + interval '9 days')::date,
+    'amount_cents', -1000, 'raw_label', 'CORNERSHOP'),
+  jsonb_build_object('fingerprint', 'shop1',
+    'booked_at', (current_setting('test.m')::date - interval '1 month' + interval '9 days')::date,
+    'amount_cents', -2500, 'raw_label', 'CORNERSHOP')
 ));
 set local role service_role;
 select public.bank_ingest_transactions(
@@ -349,6 +369,51 @@ select ok(
   'available and month end follow from the balance, reserve and plans'
 );
 
+select is_empty(
+  $$select 1 from public.recurring_series(current_setting('test.space')::uuid)
+    where signature in ('MEALSHOME', 'CORNERSHOP')$$,
+  'neither an uneven rhythm nor an uneven amount makes a series'
+);
+
+select public.ignore_recurring_series(
+  current_setting('test.space')::uuid, 'STREAMINGCO', -1599, 'EUR');
+select public.ignore_recurring_series(
+  current_setting('test.space')::uuid, 'STREAMINGCO', -1, 'EUR');
+
+select is_empty(
+  $$select 1 from public.recurring_series(current_setting('test.space')::uuid)
+    where signature = 'STREAMINGCO'$$,
+  'a series that a member dismissed is no longer expected'
+);
+
+select is(
+  (select planned_out_cents from public.balance_header(
+     current_setting('test.space')::uuid)),
+  0::bigint,
+  'nor planned'
+);
+
+select public.restore_recurring_series(
+  current_setting('test.space')::uuid, 'STREAMINGCO', -1599, 'EUR');
+
+select results_eq(
+  $$select expected from public.recurring_series(
+      current_setting('test.space')::uuid)
+    where signature = 'STREAMINGCO'$$,
+  $$values (true)$$,
+  'and is expected again once put back'
+);
+
+select throws_ok(
+  $$insert into public.ignored_series (space_id, signature, direction, currency)
+    values (current_setting('test.space')::uuid, 'GYMCLUB', -1, 'EUR')$$,
+  '42501', null,
+  'nobody writes the dismissed series directly'
+);
+
+select public.ignore_recurring_series(
+  current_setting('test.space')::uuid, 'GYMCLUB', -3000, 'EUR');
+
 -- ---------------------------------------------------------------------------
 -- Access
 -- ---------------------------------------------------------------------------
@@ -365,6 +430,19 @@ select is(
     + (select count(*) from public.provision_due_dates),
   0::bigint,
   'another space''s provisions are invisible'
+);
+
+select is(
+  (select count(*) from public.ignored_series),
+  0::bigint,
+  'another space''s dismissed series are invisible'
+);
+
+select throws_ok(
+  $$select public.ignore_recurring_series(
+    current_setting('test.space')::uuid, 'STREAMINGCO', -1599, 'EUR')$$,
+  '42501', null,
+  'a stranger dismisses nothing'
 );
 
 select is(

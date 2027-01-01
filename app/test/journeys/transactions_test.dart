@@ -27,6 +27,33 @@ void main() {
 
   const search = 'Lidl, > 50 €, November…';
 
+  testWidgets('a payment Zeni guessed is told as such, and can be dismissed', (
+    tester,
+  ) async {
+    final zeni = await open(tester);
+    await zeni.tap('Coming up');
+    await zeni.see('+€2,057.26 expected');
+    await zeni.see('In 6 days · guessed by Zeni');
+    await zeni.see('In 7 days · Yearly expense');
+
+    await zeni.tap('In 6 days · guessed by Zeni');
+    await zeni.see(RegExp('Your bank does not announce this operation'));
+    await zeni.tap('Stop expecting it');
+    await zeni.see('No longer expected');
+    zeni.dontSee('In 6 days · guessed by Zeni');
+    zeni.dontSee('+€2,057.26 expected');
+
+    await zeni.tap('Undo');
+    await zeni.see('In 6 days · guessed by Zeni');
+    await zeni.see('+€2,057.26 expected');
+
+    // Without a connection, nothing is dismissed.
+    await zeni.loseNetwork();
+    await zeni.tap('In 6 days · guessed by Zeni');
+    await zeni.tap('Stop expecting it');
+    await zeni.see(RegExp('connection'));
+  });
+
   testWidgets('a search looks at names, amounts and dates, everywhere', (
     tester,
   ) async {

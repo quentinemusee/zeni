@@ -87,6 +87,24 @@ class ProvisionsRemoteDataSource {
         },
       );
 
+  /// See `public.ignore_recurring_series`, or
+  /// `public.restore_recurring_series` when [ignored] is false.
+  Future<void> setSeriesIgnored({
+    required String spaceId,
+    required String signature,
+    required int amountCents,
+    required String currency,
+    required bool ignored,
+  }) => _client.rpc<void>(
+    ignored ? 'ignore_recurring_series' : 'restore_recurring_series',
+    params: {
+      'p_space_id': spaceId,
+      'p_signature': signature,
+      'p_amount_cents': amountCents,
+      'p_currency': currency,
+    },
+  );
+
   /// See `public.unlink_provision`.
   Future<void> unlink(String transactionId) => _client.rpc<void>(
     'unlink_provision',
