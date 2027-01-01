@@ -39,7 +39,23 @@ extension L10nFormatting on AppLocalizations {
     decimalDigits: 2,
   ).format(cents / 100);
 
-  /// Formats [money] without cents.
+  /// Formats [money] to the cent, and leaves the cents out when there are
+  /// none: `72 €`, `69,90 €`. Never an approximation.
+  String formatShortMoney(Money money) {
+    final digits = money.currency.decimalDigits;
+    var unit = 1;
+    for (var i = 0; i < digits; i++) {
+      unit *= 10;
+    }
+    return _currencyFormat(
+      localeName,
+      money.currency.code,
+      money.cents % unit == 0 ? 0 : digits,
+    ).format(money.majorUnits);
+  }
+
+  /// Formats [money] without cents: only for what is an estimate, and says
+  /// so (`≈`, an average).
   String formatRoundMoney(Money money) => _currencyFormat(
     localeName,
     money.currency.code,

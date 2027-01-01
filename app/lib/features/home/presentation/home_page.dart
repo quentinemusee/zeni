@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/last_sync.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -74,7 +75,7 @@ class HomePage extends ConsumerWidget {
           const ActivityButton(),
         ],
       ),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: ref.read(appSyncProvider.notifier).refresh,
         child: ListView(
           key: const PageStorageKey('home'),

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/core/platform/device_auth.dart';
-import 'package:zeni/core/platform/uptime.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
@@ -18,11 +17,11 @@ enum LockStatus {
   /// The app never locks.
   off,
 
-  /// The app locks when nobody uses it, and is in use.
+  /// The app locks when it leaves the screen, and is in use.
   open,
 
-  /// The app locks, and left the screen: nothing shows until it is known for
-  /// how long.
+  /// The app locks, and left the screen: nothing shows until its owner
+  /// answers.
   away,
 
   /// The app waits for its owner.
@@ -32,22 +31,16 @@ enum LockStatus {
   bool get showsPages => this == off || this == open;
 }
 
-/// Locks the app at launch and once it was away for a while, until the owner
-/// of the phone answers, for who asked for it in the settings.
+/// Locks the app at launch and each time it left the screen, until the owner
+/// of the phone answers, unless they turned it off in the settings.
 @Riverpod(keepAlive: true)
 class AppLock extends _$AppLock {
-  /// How long the app can stay in the background and still be open.
-  static const patience = Duration(minutes: 5);
-
-  /// The name of the setting among the local flags.
-  static const flag = 'app_lock';
+  /// The name, among the local flags, of the choice of doing without the
+  /// lock: nothing written means that the app locks.
+  static const offFlag = 'app_lock_off';
 
   /// Whether the app left the screen, and has not been back in front since.
   bool _left = false;
-
-  /// How long the phone had been on when the app left the screen while open;
-  /// null once it is known whether it stays open.
-  Future<Duration?>? _leftAt;
 
   /// The questions the phone is asking.
   int _questions = 0;
@@ -115,9 +108,9 @@ class AppLock extends _$AppLock {
   }
 
   Future<void> _restore() async {
-    final on = await ref.read(localFlagsProvider).read(flag);
+    final off = await ref.read(localFlagsProvider).read(offFlag);
     if (!ref.mounted) return;
-    if (!on) {
+    if (off) {
       state = LockStatus.off;
     } else if (_signedOut) {
       state = LockStatus.open;
@@ -127,9 +120,8 @@ class AppLock extends _$AppLock {
   }
 
   Future<void> _turn({required bool on}) async {
-    _leftAt = null;
     state = on ? LockStatus.open : LockStatus.off;
-    await ref.read(localFlagsProvider).write(flag, value: on);
+    await ref.read(localFlagsProvider).write(offFlag, value: !on);
   }
 
   void _lock() {
@@ -145,29 +137,17 @@ class AppLock extends _$AppLock {
     if (state != LockStatus.open) return;
     // Hidden from now on: what comes back first draws before it can ask.
     state = LockStatus.away;
-    _leftAt ??= ref.read(uptimeProvider).sinceBoot();
   }
 
-  /// Decides whether the app that comes back is still open.
-  Future<void> _show() async {
+  /// The app that comes back asks for its owner, however short it was away:
+  /// a phone left on a table is picked up in a second.
+  void _show() {
     if (state != LockStatus.away) return;
-    final away = _signedOut ? Duration.zero : await _awayFor(_leftAt);
-    if (!ref.mounted || state != LockStatus.away) return;
-    _leftAt = null;
-    // Not the clock of the phone: whoever holds it can set it. A time that
-    // the phone does not tell, or that goes backwards, opens nothing.
-    if (away != null && !away.isNegative && away < patience) {
+    if (_signedOut) {
       state = LockStatus.open;
     } else {
       _lock();
     }
-  }
-
-  Future<Duration?> _awayFor(Future<Duration?>? leftAt) async {
-    final left = await leftAt;
-    if (!ref.mounted) return null;
-    final now = await ref.read(uptimeProvider).sinceBoot();
-    return left == null || now == null ? null : now - left;
   }
 
   void _comeBack() {

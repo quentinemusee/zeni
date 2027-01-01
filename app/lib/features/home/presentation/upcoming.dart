@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/currencies.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
+import 'package:zeni/core/ui/read_only.dart';
 import 'package:zeni/core/ui/zeni_colors.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
+import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/home/domain/entities/upcoming_item.dart';
 import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
+import 'package:zeni/features/provisions/presentation/provisions_controller.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
@@ -56,8 +60,82 @@ Map<SeriesKey, AccountTransaction> latestOfSeries(Ref ref) {
   };
 }
 
-/// Something expected: a recurring operation or a yearly expense. A tap
-/// tells more.
+/// Tells why Zeni expects [series], and lets the user say that it is wrong.
+Future<void> _showSeries(
+  BuildContext context,
+  WidgetRef ref,
+  RecurringSeries series,
+  String title,
+  String? latestId,
+) async {
+  final action = await showSheet<PageAction>(
+    context,
+    builder: (context) {
+      final l10n = context.l10n;
+      final theme = Theme.of(context);
+      return ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.upcomingGuessedWhy,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (latestId != null)
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: Text(l10n.upcomingLatest),
+              onTap: () => Navigator.of(context).pop<PageAction>(
+                (context, ref) => showTransactionSheet(context, ref, latestId),
+              ),
+            ),
+          ListTile(
+            leading: const Icon(Icons.event_busy_outlined),
+            title: Text(l10n.upcomingIgnore),
+            subtitle: Text(l10n.upcomingIgnoreHint),
+            onTap: () => Navigator.of(
+              context,
+            ).pop<PageAction>((context, ref) => _ignore(context, ref, series)),
+          ),
+        ],
+      );
+    },
+  );
+  if (action != null && context.mounted) await action(context, ref);
+}
+
+Future<void> _ignore(
+  BuildContext context,
+  WidgetRef ref,
+  RecurringSeries series,
+) async {
+  if (ReadOnly.refuses(context)) return;
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final controller = ref.read(provisionsControllerProvider.notifier);
+  if (!await controller.ignoreSeries(series)) return;
+  showMessageOn(
+    messenger,
+    l10n.upcomingIgnored,
+    action: l10n.undo,
+    onAction: () => unawaited(controller.restoreSeries(series)),
+  );
+}
+
+/// Something expected: a payment that comes back, guessed by Zeni, or a
+/// yearly expense of the user. A tap tells more.
 class UpcomingTile extends ConsumerWidget {
   /// Creates the tile of [item].
   const new({required this.item, super.key});
@@ -76,19 +154,18 @@ class UpcomingTile extends ConsumerWidget {
       String title,
       Category? category,
       String details,
-      VoidCallback? onTap,
+      VoidCallback onTap,
     ) = switch (item) {
       UpcomingSeries(:final series) => () {
         final latest = ref.watch(
           latestOfSeriesProvider,
         )[(accountId: series.accountId, signature: series.signature)];
+        final title = latest?.title ?? readableLabel(series.signature);
         return (
-          latest?.title ?? readableLabel(series.signature),
+          title,
           categories[latest?.categoryId],
-          due,
-          latest == null
-              ? null
-              : () => unawaited(showTransactionSheet(context, ref, latest.id)),
+          '$due · ${l10n.upcomingGuessed}',
+          () => unawaited(_showSeries(context, ref, series, title, latest?.id)),
         );
       }(),
       UpcomingProvision(:final provision) => (

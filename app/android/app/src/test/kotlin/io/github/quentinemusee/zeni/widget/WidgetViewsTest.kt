@@ -77,7 +77,7 @@ class WidgetViewsTest {
         val view = show(328, 190)
         assertEquals(
             listOf(
-                "Disponible", "1 397 €", "Personnel", "≈ 29 € par jour pour tenir le budget",
+                "Disponible", "1 397,36 €", "Personnel", "≈ 29 € par jour pour tenir le budget",
                 "Restaurants", "Dépassé de 5 €", "Transport", "Reste 50 €",
             ),
             view.texts(),
@@ -97,21 +97,21 @@ class WidgetViewsTest {
     @Test
     fun saysLessInLessRoom() {
         assertEquals(
-            listOf("Disponible", "1 397 €", "Personnel", "≈ 29 € par jour pour tenir le budget"),
+            listOf("Disponible", "1 397,36 €", "Personnel", "≈ 29 € par jour pour tenir le budget"),
             show(328, 110).texts(),
         )
-        assertEquals(listOf("Disponible", "1 397 €", "Personnel"), show(328, 60).texts())
-        assertEquals(listOf("Personnel · Disponible", "1 397 €"), show(230, 60).texts())
-        assertEquals(listOf("Disponible", "1 397 €", "Personnel"), show(156, 190).texts())
-        assertEquals(listOf("Disponible", "1 397 €", "Personnel"), show(156, 80).texts())
-        assertEquals(listOf("Personnel", "1 397 €"), show(130, 50).texts())
+        assertEquals(listOf("Disponible", "1 397,36 €", "Personnel"), show(328, 60).texts())
+        assertEquals(listOf("Personnel · Disponible", "1 397,36 €"), show(230, 60).texts())
+        assertEquals(listOf("Disponible", "1 397,36 €", "Personnel"), show(156, 190).texts())
+        assertEquals(listOf("Disponible", "1 397,36 €", "Personnel"), show(156, 80).texts())
+        assertEquals(listOf("Personnel", "1 397,36 €"), show(130, 50).texts())
     }
 
     @Test
     fun saysHowOldItIs() {
         assertTrue("Disponible au 16 déc." in show(328, 190, today = tomorrow).texts())
         assertTrue("Au 16 déc." in show(156, 190, today = tomorrow).texts())
-        assertEquals(listOf("Au 16 déc.", "1 397 €"), show(130, 50, today = tomorrow).texts())
+        assertEquals(listOf("Au 16 déc.", "1 397,36 €"), show(130, 50, today = tomorrow).texts())
     }
 
     @Test
@@ -185,8 +185,8 @@ class WidgetViewsTest {
     fun tellsAloudWhatItHasNoRoomToWrite() {
         for ((width, height) in listOf(328 to 40, 156 to 40)) {
             val view = show(width, height, alone)
-            assertEquals(listOf("1 397 €"), view.texts())
-            assertEquals("Disponible. 1 397 €", view.described().first())
+            assertEquals(listOf("1 397,36 €"), view.texts())
+            assertEquals("Disponible. 1 397,36 €", view.described().first())
         }
     }
 

@@ -10,7 +10,7 @@ import 'package:zeni/core/result/result.dart';
 import 'package:zeni/core/supabase/auth_user_id.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
+import 'package:zeni/features/accounts/presentation/bank_syncs_running.dart';
 import 'package:zeni/features/auth/presentation/auth_providers.dart';
 import 'package:zeni/features/files/data/files_data_providers.dart';
 import 'package:zeni/features/late_changes/presentation/late_changes.dart';

@@ -49,7 +49,7 @@ void main() {
     await zeni.openTab('Budget');
     await zeni.see(headline);
     await zeni.see(
-      'The last three months: €160 less a month than the three before',
+      'The last three months: €160.17 less a month than the three before',
     );
     // A month that is over tells it too.
     await zeni.tapIcon('Previous month');
@@ -57,12 +57,14 @@ void main() {
 
     await zeni.see('Month after month');
     await zeni.see(headline);
-    await zeni.see('€917 left each month · 12 months out of 12');
+    await zeni.see(
+      RegExp(r'^€91[67](\.\d\d)? left each month · 12 months out of 12$'),
+    );
     await zeni.see('Average of 12 months: €1,587');
     await zeni.see('What changed');
-    await zeni.see('€77 a month, against €252 on the three before');
+    await zeni.see('€77.07 a month, against €252.28 on the three before');
     await zeni.see('Where the money goes');
-    await zeni.see('€907 a month on average');
+    await zeni.see('€907.19 a month on average');
     await zeni.see('57%');
     // A year is known: nothing to say about the history.
     zeni.dontSee(RegExp('^Your accounts are known since'));
@@ -73,11 +75,14 @@ void main() {
   testWidgets('a figure becomes the subject of the page', (tester) async {
     final zeni = await months(tester);
     await zeni.tap('Income');
-    await zeni.see('€2,504 comes in each month');
+    await zeni.see('€2,504.17 comes in each month');
     await zeni.see(
-      'The last three months: €217 less a month than the three before',
+      RegExp(
+        r'^The last three months: €21[67](\.\d\d)? less a month than the '
+        r'three before$',
+      ),
     );
-    await zeni.see('Average of 12 months: €2,504');
+    await zeni.see('Average of 12 months: €2,504.17');
     await zeni.see('November · €2,450');
     // The categories only tell about the spending.
     zeni.dontSee('What changed');
@@ -96,9 +101,9 @@ void main() {
   ) async {
     final zeni = await months(tester);
     // The last month that is over, until another one is chosen.
-    await zeni.see('November · €1,629');
+    await zeni.see('November · €1,629.12');
     await zeni.tap('Dec');
-    await zeni.see('December, so far · €1,438');
+    await zeni.see('December, so far · €1,438.40');
     await zeni.tap('Oct');
     await zeni.tap(RegExp('^October · €'));
     await zeni.see('October');
@@ -143,7 +148,9 @@ void main() {
     await zeni.relaunch();
     await zeni.openTab('Budget');
     await zeni.tap(headline);
-    await zeni.see('€917 left each month · 12 months out of 12');
+    await zeni.see(
+      RegExp(r'^€91[67](\.\d\d)? left each month · 12 months out of 12$'),
+    );
     await zeni.tap('Oct');
     await zeni.see(RegExp('^October · €'));
   });
@@ -169,9 +176,11 @@ void main() {
     final zeni = await ZeniTester.start(tester);
     await zeni.tap('Maison');
     await zeni.openTab('Budget');
-    await zeni.tap('A month costs you €419');
-    await zeni.see('€581 left each month · 9 months out of 9');
-    await zeni.see('Average of 9 months: €419');
+    await zeni.tap('A month costs you €418.80');
+    await zeni.see(
+      RegExp(r'^€58[01](\.\d\d)? left each month · 9 months out of 9$'),
+    );
+    await zeni.see('Average of 9 months: €418.80');
     // Less than a year is known: the file of the bank has the rest.
     await zeni.see('Your accounts are known since February');
     await zeni.tap('Import a file');

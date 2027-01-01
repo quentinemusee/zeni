@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/month_bars.dart';
 import 'package:zeni/core/ui/sections.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/files/presentation/export_data.dart';
 import 'package:zeni/features/home/presentation/upcoming.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -59,12 +59,12 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     final none = ref.watch(transactionsProvider).value?.isEmpty ?? true;
     final shown = ref.watch(transactionsInViewProvider);
     final filter = ref.watch(transactionFilterStateProvider);
-    final toSort = ref.watch(transactionsToSortProvider).length;
+    final toSort = ref.watch(shownToSortProvider).length;
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: BankSyncRefreshIndicator(
+        child: RefreshPlaceholders(
           onRefresh: ref.read(appSyncProvider.notifier).syncBanks,
           child: CustomScrollView(
             key: const PageStorageKey('transactions'),
@@ -266,7 +266,7 @@ class _FilterChips extends ConsumerWidget {
     final filter = ref.watch(transactionFilterStateProvider);
     final state = ref.read(transactionFilterStateProvider.notifier);
     final accounts = ref.watch(accountsWithOperationsProvider);
-    final toSort = ref.watch(transactionsToSortProvider).length;
+    final toSort = ref.watch(shownToSortProvider).length;
     Widget choice(TransactionChoice choice, String label) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
@@ -482,14 +482,22 @@ class _PeriodHeader extends ConsumerWidget {
 }
 
 /// The way to sort them all in a few taps.
-class _QuickSortCard extends StatelessWidget {
+class _QuickSortCard extends ConsumerWidget {
   const new({required this.count});
 
   final int count;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    // The month shown, or everything when the page shows more than a month.
+    final month = switch (ref.watch(shownTransactionPeriodProvider)) {
+      TransactionPeriod(span: PeriodSpan.month, :final first) => DateTime(
+        first.year,
+        first.month,
+      ),
+      _ => null,
+    };
     final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -501,8 +509,9 @@ class _QuickSortCard extends StatelessWidget {
         title: Text(l10n.sortTitle),
         subtitle: Text(l10n.todoSortHint),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () =>
-            unawaited(openForm(context, const QuickSortRoute(), keeps: 'sort')),
+        onTap: () => unawaited(
+          openForm(context, QuickSortRoute(month: month), keeps: 'sort'),
+        ),
       ),
     );
   }

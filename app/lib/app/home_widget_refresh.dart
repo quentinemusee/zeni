@@ -66,7 +66,8 @@ Future<void> bringNews(ProviderContainer container) async {
   if (auth.currentUserId == null) {
     return await widget.show(homeWidgetMessage(l10n.widgetSignedOut));
   }
-  if (await flags.read(AppLock.flag) && !await flags.read(WidgetAmounts.flag)) {
+  if (!await flags.read(AppLock.offFlag) &&
+      !await flags.read(WidgetAmounts.flag)) {
     return await widget.show(homeWidgetMessage(l10n.widgetLocked));
   }
   final failure = await _fetch(container);

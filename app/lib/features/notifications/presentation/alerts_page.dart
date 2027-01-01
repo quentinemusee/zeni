@@ -300,7 +300,7 @@ class _LargeExpenseAlert extends ConsumerWidget {
                 // amounts are hidden.
                 label: Text(
                   amount.cents % 100 == 0
-                      ? l10n.formatRoundMoney(amount)
+                      ? l10n.formatShortMoney(amount)
                       : l10n.formatMoney(amount),
                 ),
                 selected: amount == limit,

@@ -1513,6 +1513,9 @@ class FakeSupabase {
     };
   }
 
+  /// The series a member dismissed.
+  final _ignoredSeries = <({Object? space, Object? signature})>[];
+
   List<Row> _recurring(Object? space) {
     final current = _current(space);
     final startDay = _startDay(space);
@@ -1542,6 +1545,9 @@ class FakeSupabase {
     final series = <Row>[];
     for (final MapEntry(:key, value: byMonth) in groups.entries) {
       if (past.any((month) => byMonth[month]?.length != 1)) continue;
+      if (_ignoredSeries.any((s) => s.space == space && s.signature == key)) {
+        continue;
+      }
       final last = byMonth[past.last]!.single;
       final booked = DateTime.parse('${last['booked_at']}');
       final next = DateTime(booked.year, booked.month + 1, booked.day);
@@ -1685,6 +1691,18 @@ class FakeSupabase {
         return const _Nothing();
       },
     ),
+    for (final ignored in const [true, false])
+      (ignored
+          ? 'ignore_recurring_series'
+          : 'restore_recurring_series'): FakeFunction(
+        const ['p_space_id', 'p_signature', 'p_amount_cents', 'p_currency'],
+        (p) {
+          final series = (space: p['p_space_id'], signature: p['p_signature']);
+          _ignoredSeries.remove(series);
+          if (ignored) _ignoredSeries.add(series);
+          return const _Nothing();
+        },
+      ),
     'delete_provision': FakeFunction(const ['p_provision_id'], (p) {
       data.provisions.removeWhere(
         (row) => row['provision_id'] == p['p_provision_id'],

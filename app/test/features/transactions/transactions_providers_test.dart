@@ -153,24 +153,26 @@ void main() {
       expect(filter.span, isNull);
     });
 
-    test(
-      'shows all there is to sort, and a choice made twice is none',
-      () async {
-        final c = await container();
-        final state = c.read(transactionFilterStateProvider.notifier)
-          ..move(-1)
-          ..choose(TransactionChoice.toSort);
-        expect(shown(c), ['dec1', 'dec2', 'nov1', 'jul1']);
-        state.search('dec');
-        expect(shown(c), ['dec1', 'dec2']);
-        state
-          ..search('')
-          ..choose(TransactionChoice.toSort);
-        expect(shown(c), ['nov1']);
-        state.choose(TransactionChoice.spending);
-        expect(shown(c), ['nov1']);
-      },
-    );
+    test('shows what there is to sort in the period, and a choice made twice '
+        'is none', () async {
+      final c = await container();
+      final state = c.read(transactionFilterStateProvider.notifier)
+        ..choose(TransactionChoice.toSort);
+      expect(shown(c), ['dec1', 'dec2']);
+      expect(c.read(shownToSortProvider).map((t) => t.id), ['dec1', 'dec2']);
+      state.move(-1);
+      expect(shown(c), ['nov1']);
+      expect(c.read(shownToSortProvider).map((t) => t.id), ['nov1']);
+      // A search looks everywhere, among what is to sort.
+      state.search('dec');
+      expect(shown(c), ['dec1', 'dec2']);
+      state
+        ..search('')
+        ..choose(TransactionChoice.toSort);
+      expect(shown(c), ['nov1']);
+      state.choose(TransactionChoice.spending);
+      expect(shown(c), ['nov1']);
+    });
 
     test('starts afresh in another space', () async {
       final c = await container();

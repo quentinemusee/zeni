@@ -106,7 +106,7 @@ void main() {
     await zeni.see('Label from the bank');
     await zeni.back();
     await zeni.back();
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
   });
 
   testWidgets('what is gone since says so', (tester) async {

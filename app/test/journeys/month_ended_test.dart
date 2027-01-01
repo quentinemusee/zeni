@@ -63,7 +63,7 @@ void main() {
     await zeni.see('December is over');
     await zeni.tap('See how the month went');
     await zeni.see('December 2026');
-    await zeni.see(RegExp(r'^You kept €\d+$'));
+    await zeni.see(RegExp(r'^You kept €[\d,.]+$'));
 
     await zeni.openTab('Home');
     zeni.dontSee('December is over');
@@ -175,8 +175,8 @@ void main() {
     final zeni = await november(tester);
     await zeni.see('What changed');
     await zeni.see('Average of the 3 months before');
-    await zeni.see('€50 more');
-    await zeni.tap('€68, against €18 on average');
+    await zeni.see('€49.91 more');
+    await zeni.tap('€67.68, against €17.77 on average');
 
     // The page of the category says the same.
     await zeni.see('Culture');
@@ -214,13 +214,13 @@ void main() {
       ),
     );
     await zeni.see(
-      RegExp(r'^Spending: (€\d+ (more|less) than|as) in October$'),
+      RegExp(r'^Spending: (€[\d,.]+ (more|less) than|as) in October$'),
     );
     await zeni.see('October');
     await zeni.tapOn(
-      find.textContaining(RegExp(r'^€\d+, against €\d+ in October')),
+      find.textContaining(RegExp(r'^€[\d,.]+, against €[\d,.]+ in October')),
     );
-    await zeni.see(RegExp(r'^€\d+ in October$'));
+    await zeni.see(RegExp(r'^€[\d,.]+ in October$'));
 
     // October has nothing to be compared with.
     await zeni.back();
@@ -244,7 +244,7 @@ void main() {
         counterparty: 'Darty',
       ),
     );
-    await zeni.see(RegExp(r'^Spending: €\d+ more than usual$'));
+    await zeni.see(RegExp(r'^Spending: €[\d,.]+ more than usual$'));
     await zeni.see('Unusual expenses');
     await zeni.tap('Darty');
     await zeni.see('Electronics');
@@ -262,7 +262,9 @@ void main() {
         'home_maintenance',
       ),
     );
-    await zeni.see(RegExp(r'^You spent €1,\d{3} more than you received$'));
+    await zeni.see(
+      RegExp(r'^You spent €1,\d{3}(\.\d\d)? more than you received$'),
+    );
   });
 
   testWidgets('without income, only what was spent matters', (tester) async {
@@ -276,7 +278,7 @@ void main() {
             (row['amount_cents']! as int) > 0,
       ),
     );
-    await zeni.see(RegExp(r'^You spent €\d+ together$'));
+    await zeni.see(RegExp(r'^You spent €[\d,.]+ together$'));
     await zeni.see('Your limit held');
   });
 

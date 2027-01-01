@@ -62,7 +62,7 @@ class ThresholdPicker extends StatelessWidget {
               [
                 l10n.percent(percent),
                 if (budgeted != null)
-                  context.roundMoney(
+                  context.shortMoney(
                     Money(budgeted.cents * percent ~/ 100, budgeted.currency),
                   ),
               ].join(' · '),

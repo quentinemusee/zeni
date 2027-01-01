@@ -153,6 +153,18 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   tells that it failed, unless a sheet is open and tells it itself: a page
   handles neither. Add a new controller to the list of
   `lib/app/shell/action_failures.dart`.
+- A change never waits for a full sync: the controller fetches what its page
+  shows, in one round of requests, answers, and lets `AppSync.refresh` bring
+  the rest behind (`unawaited`). A full sync is three rounds, and waits for
+  the one that is going on.
+- What Zeni expects in the coming weeks is either a yearly expense of the
+  user, or a payment that `recurring_series` guessed: one a month for three
+  months, about a month apart, for close amounts. The bank announces neither.
+  `UpcomingTile` tells which is which, and a guessed one can be dismissed
+  (`ignore_recurring_series`, for the whole space, with Undo).
+- In a group, what waits for the agreement of the members shows where the
+  user looks for it: `WaitingRequests` on the page it will change, a line of
+  "To do" for what waits for the others (`requestsForOthersProvider`).
 - Totals are computed by Postgres. The exceptions are series that only show
   (month of the ring, curve of a balance, bars of the last months): the domain
   computes them from the transactions, anchored on the figures of the server.
@@ -560,7 +572,7 @@ a server that does not have it yet.
 ## What the phone offers
 
 Every feature of Android is behind a small class of `lib/core/platform/`,
-given by a provider: `ExternalLinks`, `DeviceAuth`, `Uptime`, `Network`,
+given by a provider: `ExternalLinks`, `DeviceAuth`, `Network`,
 `Pushes`, `CrashReports`, `HomeWidget`, `Documents`, `appVersion`. A plugin called from a
 screen works on a phone, and breaks the tests of the whole app.
 
@@ -568,12 +580,14 @@ screen works on a phone, and breaks the tests of the whole app.
   there, though: a page that leaves does so once the app is open. `DeviceAuth`
   must only ask while the app is in front, or the answer never comes. The
   activity has to stay a `FlutterFragmentActivity` with an AppCompat theme.
+  - The lock is on unless its owner turned it off (`AppLock.offFlag`): a
+    phone that never chose locks. One without a screen lock cannot, and the
+    lock turns itself off there.
   - The pages are hidden as soon as the app leaves the screen (`away`), and
-    it is decided when it shows again, before it has the focus: nothing of
-    them is drawn first, nor beside another app in a split screen.
-  - The five minutes are counted with `Uptime`, the time since the phone
-    started: its clock can be set by whoever holds it. A time that is not
-    told, or that goes backwards, locks.
+    the owner is asked each time it shows again, however short it was away,
+    before it has the focus: nothing of them is drawn first, nor beside
+    another app in a split screen. The question itself only covers the app,
+    and does not count as leaving.
   - What it does not hold against: the lock is a choice kept on the phone, so
     clearing the storage of the app in the settings of Android, or installing
     it again, removes it with the session, and Google then signs the account
@@ -598,7 +612,8 @@ screen works on a phone, and breaks the tests of the whole app.
 - **Notifications**: see [notifications.md](notifications.md).
 - **Files**: `Documents` opens the file picker of Android, that needs no
   permission: the app only sees the file that the user picks, and only writes
-  where they say. Leaving for it more than five minutes locks the app again.
+  where they say. Leaving for it locks the app: the file is read once it is
+  open again.
   `OpenFileActivity` receives the files of other apps, and hands them over to
   the one Zeni that runs: it would otherwise open a second one in the task of
   the other app. Its intent carries a word that only this run of Zeni knows:
@@ -684,7 +699,8 @@ writes what it says (`lib/features/home_widget/`).
 | a button that sends at once | an action that does nothing while `state.isLoading`: the second of two quick taps comes before the button turns grey |
 | a category to choose, search or create | `pickCategory`, `showCategories` |
 | the icon of a category | `CategoryAvatar`: `visibleOn` makes it show in any colour |
-| an amount | `context.money`, `context.roundMoney`: the user can hide them |
+| an amount | `context.money`; `context.shortMoney` in a summary (to the cent, without `.00`); `context.roundMoney` only for an estimate that says so (`≈`, an average). The user can hide them |
+| a page that fetches | `RefreshPlaceholders` around what scrolls: a block stands for each text meanwhile (`LoadingPlaceholders`), but those of a `KeepWhileLoading`; `PlaceholderBlock` where there is no text yet |
 | a budget | `BudgetTile`, `BudgetHero`, `BudgetPace` |
 | charts | `BalanceCurve`, `MonthBars`, `MonthRing` |
 | a gradient | `fillWithGradient`: some phones without Vulkan leave any other one out |

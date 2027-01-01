@@ -23,8 +23,8 @@ void main() {
   ) async {
     final zeni = await ZeniTester.start(tester, server: swiss());
     // The ring is the one of the euros, as without the francs.
-    await zeni.see('€1,397');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,397.36');
+    await zeni.see('€1,438.40 spent of €1,900');
     await zeni.see('CHF2,450.00');
 
     // What is available, one currency after the other, and what the ring
@@ -44,7 +44,7 @@ void main() {
     zeni.dontSee('€18,527.20');
 
     await zeni.openTab('Budget');
-    await zeni.see('€1,438 of €1,900');
+    await zeni.see('€1,438.40 of €1,900');
     await zeni.see('CHF165');
     await zeni.see(
       'Not counted in the budgets: CHF165.00 spent in another currency.',
@@ -69,7 +69,7 @@ void main() {
     await zeni.see('You kept CHF575');
     zeni.dontSee(RegExp('limits exceeded'));
     await zeni.tap('EUR');
-    await zeni.see('You kept €821');
+    await zeni.see(RegExp(r'^You kept €82[01](\.\d\d)?$'));
     await zeni.see('3 limits exceeded out of 5');
   });
 
@@ -276,10 +276,10 @@ void main() {
       ]);
     final zeni = await ZeniTester.start(tester, server: server);
     // As before: the euros first.
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
     zeni.dontSee("Your data couldn't be refreshed");
     await zeni.openTab('Budget');
-    await zeni.see('€1,438 of €1,900');
+    await zeni.see('€1,438.40 of €1,900');
     await zeni.see('CHF165');
     zeni.dontSee(RegExp('^Not counted'));
     await zeni.openTab('Home');

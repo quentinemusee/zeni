@@ -146,13 +146,24 @@ void main() {
     await zeni.see('Sent to the other members for agreement');
     expect(limitOf(zeni, 'groceries'), 30000);
 
+    // It shows where it will apply, and where the day starts.
+    await zeni.back();
+    await zeni.see("Waiting for everyone's agreement");
+    await zeni.see('Budget Groceries: €300.00 → €350.00');
     await zeni.openTab('Home');
-    await zeni.tap('Shared space');
+    await zeni.tap('1 more');
+    await zeni.see('Waiting for the other members');
+    await zeni.tap('Waiting for the other members');
     await zeni.see('Budget Groceries: €300.00 → €350.00');
     await zeni.tap('Withdraw');
     zeni.dontSee('Withdraw');
     await zeni.see(RegExp('Camille Moreau · Withdrawn'));
     expect(limitOf(zeni, 'groceries'), 30000);
+    await zeni.back();
+    zeni.dontSee('Waiting for the other members');
+    await zeni.openTab('Budget');
+    // What Alex asked still waits there, for the user this time.
+    zeni.dontSee('Budget Groceries: €300.00 → €350.00');
   });
 
   testWidgets('a trusted change applies at once', (tester) async {
@@ -403,7 +414,7 @@ void main() {
 
       // Back home, in the personal space.
       await zeni.see('Hello Camille');
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
       zeni.dontSee('Maison');
       await zeni.see('Add a shared space');
     });

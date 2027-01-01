@@ -252,6 +252,43 @@ class DriftProvisionsRepository implements ProvisionsRepository {
   Future<Result<void, Failure>> deleteProvision(String provisionId) =>
       guardRemote(() => _remote.deleteProvision(provisionId));
 
+  Future<void> _setIgnored(
+    String spaceId,
+    RecurringSeries series, {
+    required bool ignored,
+  }) => _remote.setSeriesIgnored(
+    spaceId: spaceId,
+    signature: series.signature,
+    amountCents: series.amount.cents,
+    currency: series.amount.currency.code,
+    ignored: ignored,
+  );
+
+  @override
+  Future<Result<void, Failure>> ignoreSeries(
+    String spaceId,
+    RecurringSeries series,
+  ) => guardRemote(() async {
+    await _setIgnored(spaceId, series, ignored: true);
+    // The row leaves at once: the figures follow with the next totals.
+    await (_database.delete(_database.recurringSeriesTable)..where(
+          (table) =>
+              table.spaceId.equals(spaceId) &
+              table.signature.equals(series.signature) &
+              table.currency.equals(series.amount.currency.code) &
+              (series.isDebit
+                  ? table.amountCents.isSmallerThanValue(0)
+                  : table.amountCents.isBiggerThanValue(0)),
+        ))
+        .go();
+  });
+
+  @override
+  Future<Result<void, Failure>> restoreSeries(
+    String spaceId,
+    RecurringSeries series,
+  ) => guardRemote(() => _setIgnored(spaceId, series, ignored: false));
+
   @override
   Future<Result<void, Failure>> link(
     String transactionId,

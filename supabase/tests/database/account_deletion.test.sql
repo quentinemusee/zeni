@@ -361,6 +361,8 @@ insert into public.savings_goals (space_id, kind, target_cents, currency,
   created_by)
 select x.id, 'monthly', 10000, 'EUR', 'a11ce000-0000-0000-0000-000000000001'
 from pg_temp.spaces_of_alice x;
+insert into public.ignored_series (space_id, signature, direction, currency)
+select x.id, 'MEALS', -1, 'EUR' from pg_temp.spaces_of_alice x;
 insert into public.provisions (id, space_id, name, amount_cents, currency,
   starts_on, created_by)
 select (x.prefix || '-0000-0000-0000-0000000000f1')::uuid, x.id, 'Insurance',

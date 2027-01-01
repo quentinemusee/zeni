@@ -15,6 +15,7 @@ import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
 import 'package:zeni/features/accounts/presentation/consent_banner.dart';
 import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
+import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
 import 'package:zeni/features/contributions/domain/entities/contributions.dart';
@@ -35,6 +36,7 @@ import 'package:zeni/features/sharing/domain/entities/space_request.dart';
 import 'package:zeni/features/sharing/presentation/request_text.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
+import 'package:zeni/features/sharing/presentation/waiting_requests.dart';
 import 'package:zeni/features/spaces/domain/entities/space.dart';
 import 'package:zeni/features/transactions/domain/entities/account_transaction.dart';
 
@@ -100,11 +102,13 @@ class _TodoSectionState extends ConsumerState<TodoSection> {
         _SenderTile(transfer: transfer),
       if (ref.watch(endedMonthProvider) case final month?)
         _EndedMonthTile(month: month),
-      if (sort.thisMonth > 0) _SortTile(counts: sort),
+      if (sort.thisMonth > 0) _SortTile(count: sort.thisMonth),
       for (final connection in expiring) _ConsentTile(connection: connection),
       for (final transfer in transfers)
         if (transfer.fromUser != me) _DebtTile(debt: transfer),
-      if (sort.thisMonth == 0 && sort.older > 0) _SortTile(counts: sort),
+      if (!space.isPersonal)
+        for (final request in ref.watch(requestsForOthersProvider(space.id)))
+          _WaitingTile(request: request),
       if (ref.watch(offersAlertsProvider)) const AlertsOfferTile(),
     ];
     final hidden = _all ? 0 : items.length - _shown;
@@ -165,24 +169,32 @@ class _EndedMonthTile extends ConsumerWidget {
 }
 
 /// The transactions to sort, a card at a time.
-class _SortTile extends StatelessWidget {
-  const new({required this.counts});
+///
+/// Only those of the current month: the older ones are a click away in the
+/// list of the transactions, and no reason to worry every day.
+class _SortTile extends ConsumerWidget {
+  const new({required this.count});
 
-  final ({int thisMonth, int older}) counts;
+  final int count;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final (:thisMonth, :older) = counts;
+    final month = ref.watch(currentBudgetMonthProvider);
     return ListTile(
       leading: Icon(Icons.style_outlined, color: context.zeniColors.jade),
-      title: Text(l10n.transactionsToSort(thisMonth > 0 ? thisMonth : older)),
-      subtitle: Text(
-        thisMonth > 0 && older > 0 ? l10n.todoOlder(older) : l10n.todoSortHint,
-      ),
+      title: Text(l10n.transactionsToSort(count)),
+      subtitle: Text(l10n.todoSortHint),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () =>
-          unawaited(openForm(context, const QuickSortRoute(), keeps: 'sort')),
+      onTap: () => unawaited(
+        openForm(
+          context,
+          QuickSortRoute(
+            month: month == null ? null : DateTime(month.year, month.month),
+          ),
+          keeps: 'sort',
+        ),
+      ),
     );
   }
 }
@@ -263,6 +275,25 @@ class _RequestTile extends ConsumerWidget {
       onTap: () => unawaited(const SpaceRoute().push<void>(context)),
     );
   }
+}
+
+/// A change the user agreed to, that the other members have not answered.
+class _WaitingTile extends StatelessWidget {
+  const new({required this.request});
+
+  final SpaceRequest request;
+
+  @override
+  Widget build(BuildContext context) => ActionTile(
+    leading: Icon(
+      Icons.hourglass_top_outlined,
+      color: context.zeniColors.indigo,
+    ),
+    title: Text(context.l10n.todoWaiting),
+    subtitle: RequestText(request: request),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => unawaited(const SpaceRoute().push<void>(context)),
+  );
 }
 
 /// What the user pays each month to the joint account, when it did not

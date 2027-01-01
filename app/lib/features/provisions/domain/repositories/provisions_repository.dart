@@ -42,6 +42,18 @@ abstract interface class ProvisionsRepository {
   /// Deletes a provision.
   Future<Result<void, Failure>> deleteProvision(String provisionId);
 
+  /// Stops expecting [series] in [spaceId]: it leaves the cache at once.
+  Future<Result<void, Failure>> ignoreSeries(
+    String spaceId,
+    RecurringSeries series,
+  );
+
+  /// Expects [series] again in [spaceId], from the next [refresh] on.
+  Future<Result<void, Failure>> restoreSeries(
+    String spaceId,
+    RecurringSeries series,
+  );
+
   /// Links [transactionId] to [provisionId].
   Future<Result<void, Failure>> link(String transactionId, String provisionId);
 

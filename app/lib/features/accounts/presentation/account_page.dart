@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/ui/amount_privacy.dart';
 import 'package:zeni/core/ui/balance_curve.dart';
@@ -15,7 +16,6 @@ import 'package:zeni/features/accounts/domain/entities/balance_history.dart';
 import 'package:zeni/features/accounts/domain/entities/bank_connection.dart';
 import 'package:zeni/features/accounts/presentation/account_options.dart';
 import 'package:zeni/features/accounts/presentation/accounts_providers.dart';
-import 'package:zeni/features/accounts/presentation/bank_sync_veil.dart';
 import 'package:zeni/features/contributions/presentation/contributions_card.dart';
 import 'package:zeni/features/contributions/presentation/contributions_providers.dart';
 import 'package:zeni/features/files/presentation/imports_providers.dart';
@@ -76,7 +76,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               ),
           ],
         ),
-        body: BankSyncRefreshIndicator(
+        body: RefreshPlaceholders(
           onRefresh: ref.read(appSyncProvider.notifier).syncBanks,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

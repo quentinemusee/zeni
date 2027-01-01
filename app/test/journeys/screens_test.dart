@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/core/platform/device_auth.dart';
 import 'package:zeni/core/platform/pushes.dart';
+import 'package:zeni/features/accounts/presentation/bank_syncs_running.dart';
 
 import '../support/bank_files.dart';
 import '../support/demo_household.dart';
@@ -130,6 +134,29 @@ void main() {
     await zeni.tester.tapAt(Offset(ring.left + 14, ring.center.dy - 10));
     await zeni.settle();
     await zeni.screenshot('home_ring_turned');
+  });
+
+  screens('while the banks answer', (zeni) async {
+    final asked = Completer<int>();
+    final running = ProviderScope.containerOf(
+      zeni.tester.element(find.byType(Scaffold).first),
+    ).read(bankSyncsRunningProvider.notifier).track(() => asked.future);
+    // The light never rests: no settling meanwhile.
+    Future<void> show(String? tab, String name) async {
+      if (tab != null) await zeni.tester.tap(find.text(tab).last);
+      for (var i = 0; i < 6; i++) {
+        await zeni.turn(const Duration(milliseconds: 150));
+      }
+      await zeni.screenshot(name);
+    }
+
+    await show(null, 'loading_home');
+    await show('Comptes', 'loading_accounts');
+    await show('Opérations', 'loading_transactions');
+    await show('Budget', 'loading_budgets');
+    asked.complete(0);
+    await running;
+    await zeni.settle();
   });
 
   screens('accounts', (zeni) async {

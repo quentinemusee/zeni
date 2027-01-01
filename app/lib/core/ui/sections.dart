@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/core/ui/loading_placeholders.dart';
 
 /// The title of a part of a page, with an optional way to see more.
 class SectionHeader extends StatelessWidget {
@@ -26,19 +27,22 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: padding,
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: theme.textTheme.titleMedium),
+    // It tells where the user is, whatever the figures below become.
+    return KeepWhileLoading(
+      child: Padding(
+        padding: padding,
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: theme.textTheme.titleMedium),
+              ),
             ),
-          ),
-          if (action != null)
-            TextButton(onPressed: onAction, child: Text(action!)),
-        ],
+            if (action != null)
+              TextButton(onPressed: onAction, child: Text(action!)),
+          ],
+        ),
       ),
     );
   }

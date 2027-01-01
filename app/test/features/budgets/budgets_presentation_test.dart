@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:zeni/core/money/money.dart';
 import 'package:zeni/core/result/result.dart';
+import 'package:zeni/core/ui/loading_placeholders.dart';
 import 'package:zeni/features/accounts/data/accounts_data_providers.dart';
 import 'package:zeni/features/accounts/domain/entities/account.dart';
 import 'package:zeni/features/accounts/domain/entities/account_kind.dart';
@@ -212,7 +213,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('November'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(PlaceholderBlock), findsWidgets);
 
       // Tapping the month comes back to the current one.
       await tester.tap(find.text('November'));

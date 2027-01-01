@@ -7,6 +7,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/provisions/data/provisions_data_providers.dart';
 import 'package:zeni/features/provisions/domain/entities/due_date.dart';
+import 'package:zeni/features/provisions/domain/entities/recurring_series.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
 import 'package:zeni/features/sharing/presentation/sharing_controller.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -86,6 +87,31 @@ class ProvisionsController extends _$ProvisionsController {
         .read(provisionChangesProvider)
         .delete(spaceId: spaceId, month: month, provisionId: provisionId),
   );
+
+  /// Stops expecting [series]. It leaves the screen at once; what is
+  /// available follows.
+  Future<bool> ignoreSeries(RecurringSeries series) async {
+    final totals = ref.read(totalsRefresherProvider.notifier);
+    final repository = ref.read(provisionsRepositoryProvider);
+    final done = await _run(
+      (spaceId, _) => repository.ignoreSeries(spaceId, series),
+    );
+    if (done) totals.soon();
+    return done;
+  }
+
+  /// Expects [series] again.
+  Future<bool> restoreSeries(RecurringSeries series) async {
+    final totals = ref.read(totalsRefresherProvider.notifier);
+    final repository = ref.read(provisionsRepositoryProvider);
+    final done = await _run((spaceId, month) async {
+      final restored = await repository.restoreSeries(spaceId, series);
+      if (restored case Err()) return restored;
+      return await repository.refresh(spaceId, month);
+    });
+    if (done) totals.soon();
+    return done;
+  }
 
   /// Links [transactionId] to [provisionId], or unlinks it when null.
   Future<bool> link(String transactionId, String? provisionId) => _change(

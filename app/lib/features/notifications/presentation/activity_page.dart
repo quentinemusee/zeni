@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/in_front.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/platform/pushes.dart';
 import 'package:zeni/core/ui/sections.dart';
@@ -114,7 +115,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: ref.read(appSyncProvider.notifier).refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

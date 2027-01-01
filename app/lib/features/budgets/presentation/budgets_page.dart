@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/show_sheet.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -29,6 +30,8 @@ import 'package:zeni/features/budgets/presentation/months_page.dart';
 import 'package:zeni/features/late_changes/presentation/figures_without.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
 import 'package:zeni/features/provisions/presentation/provisions_providers.dart';
+import 'package:zeni/features/sharing/domain/entities/space_request.dart';
+import 'package:zeni/features/sharing/presentation/waiting_requests.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
 import 'package:zeni/features/transactions/domain/entities/transaction_filter.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
@@ -92,7 +95,7 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: controller.refresh,
         child: ListView(
           key: const PageStorageKey('budgets'),
@@ -126,6 +129,10 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                 _Total(progress: total, overview: overview),
               ],
               if (recap == null && noTargets) invitation,
+              if (recap == null)
+                const WaitingRequests(
+                  kinds: {SpaceRequestKind.budget, SpaceRequestKind.provision},
+                ),
               if (recap != null && recap.changes.isNotEmpty) ...[
                 SectionHeader(title: l10n.recapChanges),
                 MonthChanges(recap: recap, currency: told),
@@ -401,7 +408,7 @@ class _Figure extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  context.roundMoney(amount),
+                  context.shortMoney(amount),
                   maxLines: 1,
                   style: theme.textTheme.titleLarge,
                 ),
@@ -509,8 +516,8 @@ class BudgetHero extends ConsumerWidget {
             ),
             Text(
               l10n.budgetSpentOf(
-                context.roundMoney(progress.spent),
-                context.roundMoney(progress.available),
+                context.shortMoney(progress.spent),
+                context.shortMoney(progress.available),
               ),
               style: muted?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -593,7 +600,7 @@ class _ProvisionTile extends ConsumerWidget {
         if (upcoming != null)
           l10n.formatDue(upcoming.dueOn, ref.watch(clockProvider)).capitalized,
         if (!provision.share.isZero)
-          l10n.provisionShare(context.roundMoney(provision.share)),
+          l10n.provisionShare(context.shortMoney(provision.share)),
       ],
       onTap: () =>
           unawaited(openForm(context, ProvisionRoute(id: provision.id))),
@@ -633,8 +640,8 @@ class _ProgressTile extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final amounts = l10n.budgetSpentOf(
-      context.roundMoney(saved),
-      context.roundMoney(target),
+      context.shortMoney(saved),
+      context.shortMoney(target),
     );
     return InkWell(
       onTap: onTap,

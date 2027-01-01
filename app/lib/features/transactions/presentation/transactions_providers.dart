@@ -303,6 +303,19 @@ TransactionPeriod? shownTransactionPeriod(Ref ref) {
   ).shifted(offset);
 }
 
+/// The transactions still to sort of the period shown: the older ones wait
+/// for the day the user looks at their month.
+@riverpod
+List<AccountTransaction> shownToSort(Ref ref) {
+  final period = ref.watch(shownTransactionPeriodProvider);
+  final toSort = ref.watch(transactionsToSortProvider);
+  if (period == null) return toSort;
+  return [
+    for (final transaction in toSort)
+      if (period.containsDay(transaction.bookedAt)) transaction,
+  ];
+}
+
 /// The search, read.
 @riverpod
 TransactionQuery transactionQuery(Ref ref) => TransactionQuery.parse(

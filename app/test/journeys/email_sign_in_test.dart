@@ -450,7 +450,7 @@ void main() {
     final zeni = await start(tester);
     await signIn(zeni);
     await zeni.see('Hello Camille');
-    await zeni.see('€1,438 spent of €1,900');
+    await zeni.see('€1,438.40 spent of €1,900');
 
     await signOut(zeni);
     zeni.dontSee('Hello Camille');

@@ -199,8 +199,8 @@ class BudgetTile extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Text(
                         l10n.budgetSpentOf(
-                          context.roundMoney(progress.spent),
-                          context.roundMoney(progress.available),
+                          context.shortMoney(progress.spent),
+                          context.shortMoney(progress.available),
                         ),
                         style: muted?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],

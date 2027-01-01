@@ -89,7 +89,7 @@ void main() {
 
       // The figures are those of the server, and say so.
       await zeni.openTab('Home');
-      await zeni.see('€1,438 spent of €1,900');
+      await zeni.see('€1,438.40 spent of €1,900');
       await zeni.tap('Without your latest changes');
       await zeni.see(RegExp('^These amounts date from'));
       await zeni.tap('Close');

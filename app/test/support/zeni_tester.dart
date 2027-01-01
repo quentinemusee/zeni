@@ -21,7 +21,6 @@ import 'package:zeni/core/platform/external_links.dart';
 import 'package:zeni/core/platform/home_widget.dart';
 import 'package:zeni/core/platform/network.dart';
 import 'package:zeni/core/platform/pushes.dart';
-import 'package:zeni/core/platform/uptime.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/storage/local_flags.dart';
 import 'package:zeni/core/supabase/live_changes.dart';
@@ -92,7 +91,6 @@ class ZeniTester {
   final links = FakeLinks();
   final network = FakeNetwork();
   final deviceAuth = FakeDeviceAuth();
-  final uptime = FakeUptime();
   final crashReports = FakeCrashReports();
   final homeWidget = FakeHomeWidget();
   final documents = FakeDocuments();
@@ -149,7 +147,7 @@ class ZeniTester {
       pushes ?? FakePushes(),
       fake.data.today.add(const Duration(hours: 10)),
     );
-    zeni._flags.values[AppLock.flag] = locks;
+    zeni._flags.values[AppLock.offFlag] = !locks;
     await zeni._open();
     addTearDown(() async {
       await zeni._close();
@@ -173,7 +171,6 @@ class ZeniTester {
           externalLinksProvider.overrideWithValue(links),
           networkProvider.overrideWithValue(network),
           deviceAuthProvider.overrideWithValue(deviceAuth),
-          uptimeProvider.overrideWithValue(uptime),
           pushesProvider.overrideWithValue(pushes),
           crashReportsProvider.overrideWithValue(crashReports),
           homeWidgetProvider.overrideWithValue(homeWidget),
@@ -336,18 +333,12 @@ class ZeniTester {
     await settle();
   }
 
-  /// Leaves the app for [time], then comes back to it. Meanwhile someone may
-  /// set the [clock] of the phone, by so much rather than by [time]; with
-  /// [focus] off, the app comes back beside another one that has the keys, as
-  /// in a split screen.
-  Future<void> leaveFor(
-    Duration time, {
-    Duration? clock,
-    bool focus = true,
-  }) async {
+  /// Leaves the app for [time], then comes back to it; with [focus] off, the
+  /// app comes back beside another one that has the keys, as in a split
+  /// screen.
+  Future<void> leaveFor(Duration time, {bool focus = true}) async {
     leave();
-    _now = _now.add(clock ?? time);
-    if (uptime.now case final on?) uptime.now = on + time;
+    _now = _now.add(time);
     await comeBack(focus: focus);
   }
 
@@ -385,7 +376,7 @@ class ZeniTester {
   }) async {
     await _close();
     _now = _now.add(after);
-    if (locks != null) _flags.values[AppLock.flag] = locks;
+    if (locks != null) _flags.values[AppLock.offFlag] = !locks;
     closed?.call();
     await _open();
   }

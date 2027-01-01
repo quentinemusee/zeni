@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zeni/app/router/routes.dart';
+import 'package:zeni/app/sync/refresh_placeholders.dart';
 import 'package:zeni/app/sync/waiting_for_sync.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/money/money.dart';
@@ -85,7 +86,7 @@ class MonthsTile extends ConsumerWidget {
         onTap: () => unawaited(openInTab(context, const MonthsRoute())),
       );
     }
-    String money(int cents) => context.roundMoney(Money(cents, story.currency));
+    String money(int cents) => context.shortMoney(Money(cents, story.currency));
     final trend = story.trend(MonthsSubject.spent);
     return ListTile(
       leading: Icon(monthsIcon, color: context.zeniColors.jade),
@@ -125,7 +126,7 @@ class _MonthsPageState extends ConsumerState<MonthsPage> {
     final story = ref.watch(monthsStoryProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.monthsTitle)),
-      body: RefreshIndicator(
+      body: RefreshPlaceholders(
         onRefresh: ref.read(budgetsControllerProvider.notifier).refreshMonths,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -152,7 +153,7 @@ class _MonthsPageState extends ConsumerState<MonthsPage> {
     final l10n = context.l10n;
     final today = ref.watch(clockProvider);
     final currency = story.currency;
-    String money(int cents) => context.roundMoney(Money(cents, currency));
+    String money(int cents) => context.shortMoney(Money(cents, currency));
 
     final whole = story.whole;
     final chosen = story.months.firstWhere(
@@ -297,7 +298,7 @@ class _Headline extends StatelessWidget {
     final colors = context.zeniColors;
     final muted = theme.colorScheme.onSurfaceVariant;
     String money(int cents) =>
-        context.roundMoney(Money(cents.abs(), story.currency));
+        context.shortMoney(Money(cents.abs(), story.currency));
 
     final usual = story.usual(subject);
     final headline = switch (subject) {
@@ -535,7 +536,7 @@ class _ShareTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     l10n.spendingAverage(
-                      context.roundMoney(Money(share.cents, currency)),
+                      context.shortMoney(Money(share.cents, currency)),
                     ),
                     style: muted,
                   ),

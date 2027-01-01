@@ -52,6 +52,9 @@ class HomeWidgetReader {
       return homeWidgetMessage(l10n.widgetNothing);
     }
     String write(Money amount) =>
+        amountsHidden ? l10n.amountHidden : l10n.formatMoney(amount);
+    // Where room is counted, a line of a small widget: to the unit.
+    String round(Money amount) =>
         amountsHidden ? l10n.amountHidden : l10n.formatRoundMoney(amount);
     final byId = {for (final category in categories) category.id: category};
     final spaces = months.map((month) => month.space);
@@ -66,7 +69,7 @@ class HomeWidgetReader {
             'show': l10n.widgetShowSpace(spaceLabel(l10n, month.space)),
             'days': [
               for (final day in month.days)
-                _page(l10n, month, day, syncedAt.toLocal(), byId, write),
+                _page(l10n, month, day, syncedAt.toLocal(), byId, write, round),
             ],
           },
       ],
@@ -80,6 +83,7 @@ class HomeWidgetReader {
     DateTime syncedAt,
     Map<String, Category> categories,
     String Function(Money amount) write,
+    String Function(Money amount) round,
   ) {
     final MonthTimeline(:todayIndex, :available, :status) = timeline;
     final date = timeline.today.date;
@@ -97,7 +101,7 @@ class HomeWidgetReader {
       'asOf': isFresh ? null : l10n.widgetAsOf(day),
       'amount': write(available),
       'negative': available.isNegative,
-      'pace': availablePace(l10n, timeline, write: write),
+      'pace': availablePace(l10n, timeline, write: round),
       'share': _share(timeline.spentShare(todayIndex)),
       'elapsed': _share(timeline.elapsedShare(todayIndex)),
       'status': status.name,
@@ -111,8 +115,8 @@ class HomeWidgetReader {
               null => '',
             },
             'left': budget.remaining.isNegative
-                ? l10n.budgetOver(write(-budget.remaining))
-                : l10n.budgetLeft(write(budget.remaining)),
+                ? l10n.budgetOver(round(-budget.remaining))
+                : l10n.budgetLeft(round(budget.remaining)),
             'share': _share(budget.spentShare),
             'status': budget
                 .status(
