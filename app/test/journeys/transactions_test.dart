@@ -33,6 +33,10 @@ void main() {
     final zeni = await open(tester);
     await zeni.tap('Coming up');
     await zeni.see('+€2,057.26 expected');
+    // Who says so: the bank, for what it has not booked yet, or Zeni.
+    await zeni.see('Announced by your bank');
+    await zeni.see(RegExp(r'Dec 16 · Pending$'));
+    await zeni.see('Expected by Zeni');
     await zeni.see('In 6 days · guessed by Zeni');
     await zeni.see('In 7 days · Yearly expense');
     // What the bank made as a transfer or a direct debit is no guess.

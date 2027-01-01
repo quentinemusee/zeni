@@ -168,6 +168,11 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   "Dismissed payments" (`DismissedSeriesTile`, fed by the `ignored_series`
   table) at the end of "Coming up" and of the page of the yearly expenses,
   where "Put back" expects it again.
+- "Coming up" (`UpcomingSection`) tells who says so, in two groups:
+  "Announced by your bank", the pending operations (`isPending`, the only
+  ones to come that a bank sends, their amount known), then "Expected by
+  Zeni", the recurring payments and the yearly expenses. The pending ones
+  also stay in the list of the operations.
 - In a group, what waits for the agreement of the members shows where the
   user looks for it: `WaitingRequests` on the page it will change, a line of
   "To do" for what waits for the others (`requestsForOthersProvider`).

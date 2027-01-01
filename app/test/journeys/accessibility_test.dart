@@ -34,10 +34,10 @@ void main() {
     await zeni.openTab('Transactions');
     await check('transactions');
     await zeni.tap('Coming up');
+    await check('upcoming payments');
     await zeni.tap(RegExp('guessed by Zeni'));
     await check('guessed payment');
     await zeni.tap('Stop expecting it');
-    await check('upcoming payments');
     await zeni.tap('Dismissed payments');
     await check('dismissed payments');
     await zeni.tap('Put back');
