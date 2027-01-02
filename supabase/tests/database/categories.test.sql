@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(45);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: Alice has two current accounts and a card at one bank.
@@ -90,7 +90,7 @@ select is(
    join public.categories p on p.id = c.parent_id
    where c.space_id = current_setting('test.space')::uuid
      and p.name_key = 'food'),
-  2,
+  6,
   'subcategories hang under their default parent'
 );
 
@@ -327,6 +327,78 @@ select throws_ok(
   'system categories cannot change'
 );
 
+-- Groups: one colour for a group and its subcategories, a richer list, and
+-- categories that move.
+
+select results_eq(
+  $$select name_key, color from public.categories
+    where name_key in ('food', 'groceries', 'bakery') order by name_key$$,
+  $$values ('bakery', '#FB8C00'), ('food', '#FB8C00'),
+    ('groceries', '#FB8C00')$$,
+  'a group and its subcategories share a colour'
+);
+
+select is(
+  (select count(*)::int from public.categories c
+   join public.categories p on p.id = c.parent_id
+   where c.name_key in ('vet', 'childcare', 'hairdresser', 'work_meals')
+     and p.name_key in ('pets', 'children', 'personal_care', 'work')),
+  4,
+  'the new groups come with their subcategories'
+);
+
+select lives_ok(
+  $$select public.update_category(
+    (select id from public.categories where name_key = 'leisure'),
+    null, 'sports_esports', '#00acc1')$$,
+  'Alice changes the colour of a group'
+);
+
+select results_eq(
+  $$select coalesce(name_key, name), color from public.categories
+    where name_key in ('leisure', 'outings')
+       or id = current_setting('test.custom')::uuid
+    order by 1$$,
+  $$values ('Board games', '#FF8800'), ('leisure', '#00ACC1'),
+    ('outings', '#00ACC1')$$,
+  'its subcategories follow, but the one that had its own colour'
+);
+
+select lives_ok(
+  $$select public.move_category(current_setting('test.custom')::uuid, null)$$,
+  'Alice makes a subcategory a group'
+);
+
+select throws_ok(
+  $$select public.move_category(
+    (select id from public.categories where name_key = 'housing'),
+    (select id from public.categories where name_key = 'food'))$$,
+  '23514',
+  null,
+  'a group that has subcategories cannot become one'
+);
+
+select throws_ok(
+  $$select public.move_category(current_setting('test.custom')::uuid,
+    (select id from public.categories where system_kind = 'income'))$$,
+  '23514',
+  null,
+  'nothing moves under a system category'
+);
+
+select public.move_category(
+  current_setting('test.custom')::uuid,
+  (select id from public.categories where name_key = 'leisure')
+);
+
+select is(
+  (select p.name_key from public.categories c
+   join public.categories p on p.id = c.parent_id
+   where c.id = current_setting('test.custom')::uuid),
+  'leisure',
+  'and a group becomes a subcategory again'
+);
+
 select throws_ok(
   $$select public.delete_category(
     (select id from public.categories where name_key = 'groceries'))$$,
@@ -431,6 +503,13 @@ select throws_ok(
   '42501',
   null,
   'nor add categories to her space'
+);
+
+select throws_ok(
+  $$select public.move_category(current_setting('test.custom')::uuid, null)$$,
+  '42501',
+  null,
+  'nor move them'
 );
 
 select * from finish();

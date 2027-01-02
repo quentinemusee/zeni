@@ -14,7 +14,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
-          home: Column(
+          home: Wrap(
             children: [
               for (final color in [null, ...categoryColors])
                 CategoryAvatar(

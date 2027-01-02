@@ -11,6 +11,7 @@ import 'package:zeni/features/transactions/domain/entities/category_tree.dart';
 import 'package:zeni/features/transactions/domain/entities/folded_text.dart';
 import 'package:zeni/features/transactions/domain/usecases/find_categories.dart';
 import 'package:zeni/features/transactions/presentation/category_labels.dart';
+import 'package:zeni/features/transactions/presentation/category_sheet.dart';
 import 'package:zeni/features/transactions/presentation/transactions_controller.dart';
 import 'package:zeni/features/transactions/presentation/transactions_providers.dart';
 
@@ -86,10 +87,14 @@ class _CategoryPicker extends ConsumerStatefulWidget {
 class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
   String _text = '';
 
+  /// Opens the form of a new category, which asks its name, its place, its
+  /// icon and its color; what it creates is the choice.
   Future<void> _create() async {
-    final id = await ref
-        .read(transactionsControllerProvider.notifier)
-        .createCategory(spaceId: widget.spaceId, name: _text);
+    final id = await createCategory(
+      context,
+      spaceId: widget.spaceId,
+      name: _text.isEmpty ? null : _text,
+    );
     if (id != null && mounted) widget.onPick(id);
   }
 
@@ -139,6 +144,15 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
       );
     }
 
+    Widget create(String title) => ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.add)),
+      title: Text(title),
+      // The transaction simply stays to sort.
+      subtitle: offline ? Text(l10n.offlineNewCategory) : null,
+      enabled: !offline,
+      onTap: busy ? null : () => unawaited(_create()),
+    );
+
     final text = foldText(_text);
     final exists = categories.values.any(
       (category) => foldText(name(category)) == text,
@@ -167,6 +181,7 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
                       first,
                       const Divider(),
                     ],
+                    create(l10n.categoryAdd),
                     for (final category in offered())
                       tile(category, indented: !category.isTopLevel),
                   ]
@@ -185,17 +200,7 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
                           final parent => name(parent),
                         },
                       ),
-                    if (!exists)
-                      ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.add)),
-                        title: Text(l10n.categoryCreateNamed(_text)),
-                        // The transaction simply stays to sort.
-                        subtitle: offline
-                            ? Text(l10n.offlineNewCategory)
-                            : null,
-                        enabled: !offline,
-                        onTap: busy ? null : () => unawaited(_create()),
-                      ),
+                    if (!exists) create(l10n.categoryCreateNamed(_text)),
                   ],
           ),
         ),

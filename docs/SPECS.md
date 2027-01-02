@@ -198,6 +198,11 @@ Categories have two levels, are freely customizable, and each correction by the 
 - Two levels: category and subcategory (Housing > Rent, Food > Restaurants).
 - A default list, translated into French and English, is provided when the account is created. It stays editable: rename, hide, reorder.
 - Everyone can create their categories and subcategories, with an optional icon (Material Symbols library) and color.
+- A group reads at a glance: each default main category has a color, which its subcategories share. When the color of a main category changes, its subcategories that had the same one follow.
+- A new category asks its name, where it goes (a main one, or under one), its icon (a list of about two hundred, searched by what they show) and its color. The list of the categories, wherever one is chosen, starts with "New category".
+- A category moves: a subcategory into another main one or out of it, a main one without subcategories into another.
+- A limit changes category from its form: the new one is set, the old one goes.
+- The categories are managed from the menu of the transactions and from the settings.
 - Special categories that cannot be edited: Income, Savings, Internal transfer, Uncategorized. A transfer between two known accounts is detected and filed under "Internal transfer": it counts neither as an expense nor as income.
 
 ### Scope and sharing

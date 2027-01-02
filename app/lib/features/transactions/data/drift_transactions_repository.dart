@@ -355,6 +355,12 @@ class DriftTransactionsRepository implements TransactionsRepository {
   );
 
   @override
+  Future<Result<void, Failure>> moveCategory(
+    String categoryId, {
+    required String? parentId,
+  }) => _write(() => _remote.moveCategory(categoryId, parentId: parentId));
+
+  @override
   Future<Result<void, Failure>> setCategoryHidden(
     String categoryId, {
     required bool hidden,

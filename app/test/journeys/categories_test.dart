@@ -50,7 +50,10 @@ void main() {
     await zeni.tap('Energy');
     await zeni.type('Name', 'Electricity');
     await zeni.tapOn(find.bySemanticsLabel('Color 5'));
-    await zeni.tapOn(find.bySemanticsLabel('Icon 18'));
+    // Every icon is in a list of its own, which a word searches.
+    await zeni.tap('Icon');
+    await zeni.type('Search an icon', 'wat');
+    await zeni.tapOn(find.bySemanticsLabel('Drop, water'));
     await zeni.tap('Save');
     await zeni.see('Electricity');
     expect(byKey(zeni, 'energy'), containsPair('name', 'Electricity'));
@@ -168,17 +171,95 @@ void main() {
     await zeni.tap('Sport');
   });
 
+  testWidgets('a category moves into another, and out of it', (tester) async {
+    final zeni = await open(tester);
+    await zeni.tap('Food');
+    await zeni.tap('Restaurants');
+    await zeni.tap('In Food');
+    await zeni.see('Where to put it?');
+    await zeni.tap('Leisure');
+    // It takes the color of where it goes.
+    await zeni.tap('Save');
+    expect(
+      byKey(zeni, 'restaurants'),
+      containsPair('parent_id', byKey(zeni, 'leisure')['id']),
+    );
+    expect(
+      byKey(zeni, 'restaurants'),
+      containsPair('color', byKey(zeni, 'leisure')['color']),
+    );
+
+    // It becomes a main one.
+    await zeni.tap('Leisure');
+    await zeni.tap('Restaurants');
+    await zeni.tap('In Leisure');
+    await zeni.tap('Main category');
+    await zeni.tap('Save');
+    expect(byKey(zeni, 'restaurants'), containsPair('parent_id', null));
+
+    // What has subcategories stays where it is.
+    await zeni.tap('Edit');
+    await zeni.see('It has subcategories: it stays a main category');
+  });
+
+  testWidgets('a group that changes color takes its subcategories along', (
+    tester,
+  ) async {
+    final zeni = await open(tester);
+    await zeni.tap('Housing');
+    await zeni.tap('Edit');
+    await zeni.tapOn(find.bySemanticsLabel('Color 9'));
+    await zeni.tap('Save');
+    expect(byKey(zeni, 'housing'), containsPair('color', '#43A047'));
+    expect(byKey(zeni, 'rent'), containsPair('color', '#43A047'));
+    // Not the ones of the other groups.
+    expect(byKey(zeni, 'groceries'), containsPair('color', '#FB8C00'));
+  });
+
+  testWidgets('the list of the categories offers to create one at once', (
+    tester,
+  ) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.openTab('Transactions');
+    await zeni.tapIcon('Change the category');
+    // Without typing anything.
+    await zeni.tap('New category');
+    await zeni.type('Name', 'Pottery');
+    await zeni.tap('Main category');
+    await zeni.tap('Leisure');
+    await zeni.tap('Icon');
+    await zeni.type('Search an icon', 'zzz');
+    await zeni.see('No icon matches');
+    await zeni.type('zzz', 'palette');
+    await zeni.tapOn(find.bySemanticsLabel('Palette, hobbies'));
+    await zeni.tap('Save');
+    final pottery = saved(zeni, (row) => row['name'] == 'Pottery')!;
+    expect(pottery, containsPair('icon', 'palette'));
+    expect(pottery, containsPair('parent_id', byKey(zeni, 'leisure')['id']));
+    expect(pottery, containsPair('color', byKey(zeni, 'leisure')['color']));
+    // The operation is sorted into it.
+    expect(
+      zeni.server.data.transactions.where(
+        (row) => row['category_id'] == pottery['id'],
+      ),
+      isNotEmpty,
+    );
+  });
+
   testWidgets('sorting creates the category that is missing', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.tap('8 transactions to sort');
     await zeni.see('Le Comptoir');
     await zeni.tap('Another category');
     await zeni.type('Find or create a category', 'Lunch');
-    zeni.server.offline = true;
+    // Its form asks where it goes, its icon and its color.
     await zeni.tap('Create “Lunch”');
+    await zeni.see('Main category');
+    zeni.server.offline = true;
+    await zeni.tap('Save');
     await zeni.see(offline);
     zeni.server.offline = false;
-    await zeni.tap('Create “Lunch”');
+    await zeni.tap('Save');
     await zeni.see('Le Comptoir: Lunch');
     await zeni.wait(const Duration(seconds: 5));
     final lunch = saved(zeni, (row) => row['name'] == 'Lunch')!;
@@ -200,6 +281,7 @@ void main() {
     await zeni.type('Find or create a category', 'Pottery');
     zeni.dontSee('All spending');
     await zeni.tap('Create “Pottery”');
+    await zeni.tap('Save');
     await zeni.see('Pottery');
     await zeni.type('Monthly limit', '40');
     await zeni.tap('Save');

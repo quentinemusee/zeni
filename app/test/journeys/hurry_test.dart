@@ -118,7 +118,10 @@ void main() {
       await zeni.openTab('Transactions');
       await zeni.tapIcon('Change the category');
       await zeni.type('Find or create a category', 'Lunch');
-      await leaveAfter(zeni, find.text('Create “Lunch”'));
+      await zeni.tap('Create “Lunch”');
+      await leaveAfter(zeni, find.text('Save'));
+      // Back closed the form: the list of the categories is still there.
+      await zeni.back();
       await zeni.see('Transactions');
     });
 

@@ -49,6 +49,15 @@ void main() {
     await zeni.see('Settings');
   });
 
+  testWidgets('the categories open from the settings', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.tapIcon('Profile and settings');
+    await zeni.tap('Categories');
+    await zeni.see('New category');
+    await zeni.back();
+    await zeni.see('Settings');
+  });
+
   testWidgets('the budget month starts on pay day', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.tapIcon('Profile and settings');

@@ -55,6 +55,18 @@ void main() {
     expect(limitOf(zeni, 'groceries'), 40000);
   });
 
+  testWidgets('a limit moves to another category', (tester) async {
+    final zeni = await open(tester);
+    final before = limitOf(zeni, 'restaurants');
+    await zeni.tap('Restaurants');
+    await zeni.tapIcon('Edit the budget');
+    await zeni.tap('Restaurants');
+    await zeni.tap('Health');
+    await zeni.tap('Save');
+    expect(limitOf(zeni, 'health'), before);
+    expect(limitOf(zeni, 'restaurants'), isNull);
+  });
+
   testWidgets('a limit asks for a real amount', (tester) async {
     final zeni = await open(tester);
     await zeni.tap('Restaurants');

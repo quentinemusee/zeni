@@ -165,6 +165,13 @@ class SettingsPage extends ConsumerWidget {
                     onTap: () =>
                         unawaited(const AlertsRoute().push<void>(context)),
                   ),
+                ListTile(
+                  leading: const Icon(Icons.category_outlined),
+                  title: Text(l10n.categoriesTitle),
+                  subtitle: Text(l10n.categoriesHint),
+                  onTap: () =>
+                      unawaited(const CategoriesRoute().push<void>(context)),
+                ),
                 const HomeWidgetTile(),
               ],
             ),

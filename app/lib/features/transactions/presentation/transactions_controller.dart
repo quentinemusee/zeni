@@ -169,17 +169,30 @@ class TransactionsController extends _$TransactionsController {
     );
   }
 
-  /// Renames a category and changes its icon and color.
+  /// Renames a category and changes its icon and color. With [moveTo], it
+  /// first moves under that main category, or becomes one when `null`.
   Future<bool> updateCategory(
     String categoryId, {
     required String? name,
     required String? icon,
     required String? color,
-  }) => _run(
-    () => ref
-        .read(transactionsRepositoryProvider)
-        .updateCategory(categoryId, name: name, icon: icon, color: color),
-  );
+    ({String? parentId})? moveTo,
+  }) => _run(() async {
+    final transactions = ref.read(transactionsRepositoryProvider);
+    if (moveTo != null) {
+      final moved = await transactions.moveCategory(
+        categoryId,
+        parentId: moveTo.parentId,
+      );
+      if (!moved.isOk) return moved;
+    }
+    return await transactions.updateCategory(
+      categoryId,
+      name: name,
+      icon: icon,
+      color: color,
+    );
+  });
 
   /// Hides or shows a category.
   Future<bool> setHidden(String categoryId, {required bool hidden}) => _run(
