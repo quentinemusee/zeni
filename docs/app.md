@@ -342,6 +342,21 @@ at the end of the summary of the budgets, says it on one line and leads there.
 - A bar opens its month in the budgets (`showBudgetMonth`), a category its
   page (`CategorySpendingRoute`).
 
+### The spending by category
+
+`MonthSharesPage` cuts the month shown in the budgets by main category: a
+ring (`ShareRing`) in the colors of the categories, then each of them with
+its amount and its part. `MonthSharesTile`, in the summary of the budgets,
+names the heaviest one and leads there.
+
+- `MonthShares` adds up the transactions of the month by the rules of
+  `spentByCategoryProvider`, as `MonthRecap` does: it shows and decides
+  nothing. A subcategory counts for its main one; a category that got back
+  more than it spent weighs nothing; what is not sorted yet is a part too.
+- It is about the space shown, personal or shared, in the currency of the
+  month (`shownMonthCurrencyProvider`), and follows `BudgetMonthNavigator`.
+- A category opens its page (`CategorySpendingRoute`).
+
 ### What the members of a group pay each month
 
 `features/contributions/` tells who pays what into the joint account.
@@ -742,7 +757,7 @@ writes what it says (`lib/features/home_widget/`).
 | an amount | `context.money`; `context.shortMoney` in a summary (to the cent, without `.00`); `context.roundMoney` only for an estimate that says so (`≈`, an average). The user can hide them |
 | a page that fetches | `RefreshPlaceholders` around what scrolls: a block stands for each text meanwhile (`LoadingPlaceholders`), but those of a `KeepWhileLoading`; `PlaceholderBlock` where there is no text yet |
 | a budget | `BudgetTile`, `BudgetHero`, `BudgetPace` |
-| charts | `BalanceCurve`, `MonthBars`, `MonthRing` |
+| charts | `BalanceCurve`, `MonthBars`, `MonthRing`, `ShareRing` |
 | a gradient | `fillWithGradient`: some phones without Vulkan leave any other one out |
 | status colours | `context.zeniColors`, never on a tint of their own above 10 % |
 

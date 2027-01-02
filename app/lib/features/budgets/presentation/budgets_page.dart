@@ -26,6 +26,7 @@ import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
 import 'package:zeni/features/budgets/presentation/figures_currency.dart';
 import 'package:zeni/features/budgets/presentation/month_recap.dart';
 import 'package:zeni/features/budgets/presentation/month_recap_providers.dart';
+import 'package:zeni/features/budgets/presentation/month_shares_page.dart';
 import 'package:zeni/features/budgets/presentation/months_page.dart';
 import 'package:zeni/features/late_changes/presentation/figures_without.dart';
 import 'package:zeni/features/provisions/domain/entities/provision.dart';
@@ -345,7 +346,11 @@ class _Summary extends ConsumerWidget {
       return Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [figures, if (months) const MonthsTile()],
+          children: [
+            figures,
+            const MonthSharesTile(),
+            if (months) const MonthsTile(),
+          ],
         ),
       );
     }
@@ -374,6 +379,7 @@ class _Summary extends ConsumerWidget {
                 ),
               ),
             ),
+          const MonthSharesTile(),
           if (months) const MonthsTile(),
         ],
       ),
