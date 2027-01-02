@@ -49,6 +49,9 @@ void main() {
     await zeni.back();
     await zeni.openTab('Budget');
     await check('budgets');
+    await zeni.tap('Spending by category');
+    await check('spending by category');
+    await zeni.back();
     await zeni.tap(RegExp('^A month costs you'));
     await check('months');
     await zeni.tap('Income');

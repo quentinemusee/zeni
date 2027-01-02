@@ -19,6 +19,7 @@ import 'package:zeni/features/budgets/domain/entities/budget_month.dart';
 import 'package:zeni/features/budgets/presentation/budget_detail_page.dart';
 import 'package:zeni/features/budgets/presentation/budget_page.dart';
 import 'package:zeni/features/budgets/presentation/budgets_page.dart';
+import 'package:zeni/features/budgets/presentation/month_shares_page.dart';
 import 'package:zeni/features/budgets/presentation/months_page.dart';
 import 'package:zeni/features/budgets/presentation/project_page.dart';
 import 'package:zeni/features/budgets/presentation/savings_goal_page.dart';
@@ -123,6 +124,7 @@ class EmailSignInRoute extends GoRouteData with $EmailSignInRoute {
           routes: [
             TypedGoRoute<CategorySpendingRoute>(path: 'category/:categoryId'),
             TypedGoRoute<MonthsRoute>(path: 'months'),
+            TypedGoRoute<MonthSharesRoute>(path: 'shares'),
             TypedGoRoute<BudgetDetailRoute>(path: ':budgetId'),
           ],
         ),
@@ -408,6 +410,15 @@ class MonthsRoute extends GoRouteData with $MonthsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const MonthsPage();
+}
+
+/// Where the month shown went, one category at a time.
+class MonthSharesRoute extends GoRouteData with $MonthSharesRoute {
+  const new();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MonthSharesPage();
 }
 
 /// What is spent in a category, whether a budget limits it or not.

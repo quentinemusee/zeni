@@ -269,6 +269,12 @@ void main() {
     await zeni.screenshot('month_over_category');
   });
 
+  screens('month shares', (zeni) async {
+    await zeni.openTab('Budget');
+    await zeni.tap('Dépenses par catégorie');
+    await zeni.screenshot('month_shares');
+  });
+
   screens('months', (zeni) async {
     await zeni.openTab('Budget');
     await zeni.tap(RegExp('^Un mois vous coûte'));

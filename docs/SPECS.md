@@ -327,6 +327,10 @@ A gap stays silent under â‚¬5 or 2% of a usual month, an unusual expense under â
 
 The notification of the first morning opens it. On the home, "December is over" offers it for seven days, until it has been seen.
 
+### Spending by category
+
+From the budgets, a ring cuts what the month shown cost by main category, in the colors of the categories, for the space shown (personal, or a group with what it sees). Under it, each category with its amount and its part; one leads to its transactions. The arrows show the months around. What is not sorted yet is a part of its own.
+
 ### Month after month
 
 Statistics are not a dashboard: a page of the Budget tab answers "how much does a month cost us, and is it going up?", and each figure leads to the month or the category it sums up.
