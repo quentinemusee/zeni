@@ -207,6 +207,9 @@ void main() {
     await zeni.screenshot('category_picker');
     await zeni.tap('Nouvelle catégorie');
     await zeni.screenshot('category_new');
+    await zeni.showKeyboard();
+    await zeni.screenshot('category_new_keyboard');
+    await zeni.showKeyboard(0);
     await zeni.tap('Catégorie principale');
     await zeni.screenshot('category_place');
     await zeni.back();
@@ -214,6 +217,9 @@ void main() {
     await zeni.screenshot('category_icons');
     await zeni.type('Chercher une icône', 'voi');
     await zeni.screenshot('category_icon_search');
+    await zeni.back();
+    await zeni.tapOn(find.bySemanticsLabel('Autre couleur'));
+    await zeni.screenshot('category_color');
     await zeni.back();
     await zeni.back();
     await zeni.type('Chercher ou créer une catégorie', 'san');

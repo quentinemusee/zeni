@@ -12,8 +12,8 @@ import '../support/zeni_tester.dart';
 void main() {
   setUpAll(loadPhoneFonts);
 
-  Future<ZeniTester> open(WidgetTester tester) async {
-    final zeni = await ZeniTester.start(tester);
+  Future<ZeniTester> open(WidgetTester tester, {FakeSupabase? server}) async {
+    final zeni = await ZeniTester.start(tester, server: server);
     await zeni.openTab('Transactions');
     return zeni;
   }
@@ -314,7 +314,11 @@ void main() {
   testWidgets('a correction the server refuses changes nothing', (
     tester,
   ) async {
-    final zeni = await open(tester);
+    // A server that takes nothing late is asked as ever, and waited for.
+    final zeni = await open(
+      tester,
+      server: FakeSupabase()..missing.add('offline_kinds'),
+    );
     zeni.server.failures['set_transaction_category'] =
         const FakePostgrestError.forbidden();
     await zeni.tap('Decathlon Bron');

@@ -432,4 +432,24 @@ void main() {
       await zeni.tap('Plantes');
     });
   });
+
+  testWidgets('a category takes any color, by its code', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.openTab('Transactions');
+    await zeni.tapIcon('Show menu');
+    await zeni.tap('Categories');
+    await zeni.tap('New category');
+    await zeni.type('Name', 'Pottery');
+    await zeni.tapOn(find.bySemanticsLabel('Another color'));
+    await zeni.see('Exact color');
+    await zeni.type('Color code', '12ab9c');
+    await zeni.tap('Use this color');
+    await zeni.tap('Save');
+    final pottery = zeni.server.data.categories.firstWhere(
+      (row) => row['name'] == 'Pottery',
+    );
+    expect(pottery, containsPair('color', '#12AB9C'));
+    // Shown at once, before the server is read again.
+    await zeni.see('Pottery');
+  });
 }

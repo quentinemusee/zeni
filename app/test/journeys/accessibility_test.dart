@@ -142,6 +142,9 @@ void main() {
     await zeni.tap('Icon');
     await check('icons of a category');
     await zeni.back();
+    await zeni.tapOn(find.bySemanticsLabel('Another color'));
+    await check('exact color of a category');
+    await zeni.back();
     await zeni.tap('Save');
     await check('identical transactions');
     await zeni.tap('This one only');

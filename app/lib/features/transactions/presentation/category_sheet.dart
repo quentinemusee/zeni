@@ -161,6 +161,14 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     if (confirmed) await _close(_controller.deleteCategory(category.id));
   }
 
+  Future<void> _pickColor() async {
+    final picked = await showSheet<String>(
+      context,
+      builder: (_) => _ColorSheet(initial: _color),
+    );
+    if (picked != null && mounted) setState(() => _color = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -184,7 +192,10 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     final hasChildren =
         category != null && all.any((other) => other.parentId == category.id);
     return SingleChildScrollView(
+      // The label of the name stands on its frame: without room above, the
+      // top of the sheet cuts it once the keyboard leaves it no height.
       padding: EdgeInsets.only(
+        top: 12,
         bottom: 16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
@@ -251,6 +262,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
           _Colors(
             selected: _color,
             onSelected: (color) => setState(() => _color = color),
+            onCustom: () => unawaited(_pickColor()),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -321,15 +333,26 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
 
 /// The colors a category can have, all in sight.
 class _Colors extends StatelessWidget {
-  const new({required this.selected, required this.onSelected});
+  const new({
+    required this.selected,
+    required this.onSelected,
+    required this.onCustom,
+  });
 
   final String? selected;
   final ValueChanged<String?> onSelected;
+
+  /// Opens the choice of an exact color.
+  final VoidCallback onCustom;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
+    // One of its own: none of those in sight.
+    final custom = categoryColors.contains(selected)
+        ? null
+        : categoryColor(selected);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Wrap(
@@ -359,8 +382,211 @@ class _Colors extends StatelessWidget {
                 backgroundColor: categoryColor(color),
               ),
             ),
+          _Choice(
+            label: l10n.categoryColorCustom,
+            selected: custom != null,
+            onTap: onCustom,
+            child: CircleAvatar(
+              radius: 16,
+              backgroundColor: custom ?? scheme.surfaceContainerHighest,
+              child: Icon(
+                Icons.colorize_outlined,
+                size: 18,
+                color: switch (custom) {
+                  null => scheme.onSurfaceVariant,
+                  final color
+                      when ThemeData.estimateBrightnessForColor(color) ==
+                          Brightness.dark =>
+                    Colors.white,
+                  _ => Colors.black,
+                },
+              ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Any color, by its hue, how vivid and how light it is, or by its code. It
+/// closes with the choice.
+class _ColorSheet extends StatefulWidget {
+  const new({required this.initial});
+
+  final String? initial;
+
+  @override
+  State<_ColorSheet> createState() => _ColorSheetState();
+}
+
+class _ColorSheetState extends State<_ColorSheet> {
+  late HSVColor _hsv = HSVColor.fromColor(
+    categoryColor(widget.initial) ?? categoryColor(categoryColors.first)!,
+  );
+  late final _code = TextEditingController(text: _hex);
+
+  String get _hex {
+    final value = _hsv.toColor().toARGB32() & 0xFFFFFF;
+    return '#${value.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _set(HSVColor hsv) {
+    setState(() => _hsv = hsv);
+    _code.text = _hex;
+  }
+
+  /// A whole code typed is the color; until then the sliders stay.
+  void _typed(String text) {
+    final code = text.startsWith('#') ? text : '#$text';
+    final color = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(code)
+        ? categoryColor(code.toUpperCase())
+        : null;
+    if (color != null) setState(() => _hsv = HSVColor.fromColor(color));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    HSVColor at({double? hue, double? saturation, double? value}) =>
+        HSVColor.fromAHSV(
+          1,
+          hue ?? _hsv.hue,
+          saturation ?? _hsv.saturation,
+          value ?? _hsv.value,
+        );
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.categoryColorTitle, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              CircleAvatar(radius: 28, backgroundColor: _hsv.toColor()),
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextField(
+                  controller: _code,
+                  maxLength: 7,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    labelText: l10n.categoryColorCode,
+                    counterText: '',
+                  ),
+                  onChanged: _typed,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _Band(
+            label: l10n.categoryColorHue,
+            value: _hsv.hue,
+            max: 360,
+            colors: [
+              for (var hue = 0; hue <= 360; hue += 60)
+                at(hue: hue.toDouble(), saturation: 1, value: 1).toColor(),
+            ],
+            onChanged: (hue) => _set(at(hue: hue)),
+          ),
+          _Band(
+            label: l10n.categoryColorSaturation,
+            value: _hsv.saturation,
+            colors: [at(saturation: 0).toColor(), at(saturation: 1).toColor()],
+            onChanged: (saturation) => _set(at(saturation: saturation)),
+          ),
+          _Band(
+            label: l10n.categoryColorBrightness,
+            value: _hsv.value,
+            colors: [at(value: 0).toColor(), at(value: 1).toColor()],
+            onChanged: (value) => _set(at(value: value)),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => closePage(context, _hex),
+            child: Text(l10n.categoryColorChoose),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A slider on the colors it goes through.
+class _Band extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.value,
+    required this.colors,
+    required this.onChanged,
+    this.max = 1,
+  });
+
+  final String label;
+  final double value;
+  final double max;
+  final List<Color> colors;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        ExcludeSemantics(child: Text(label, style: theme.textTheme.labelLarge)),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 18,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: LinearGradient(colors: colors),
+                  ),
+                ),
+              ),
+            ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: Colors.transparent,
+                inactiveTrackColor: Colors.transparent,
+                thumbColor: theme.colorScheme.onSurface,
+              ),
+              child: Semantics(
+                label: label,
+                child: Slider(
+                  value: value.clamp(0, max),
+                  max: max,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

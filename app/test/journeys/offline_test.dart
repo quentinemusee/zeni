@@ -262,7 +262,7 @@ void main() {
     await zeni.tap('Maison');
     await zeni.tap('Settle');
     await zeni.tapOn(find.text('Settle').last);
-    await zeni.see(RegExp('^Kept on this phone'));
+    await zeni.see(RegExp('kept on this phone'));
     await zeni.see('You owe €53.53 to Alex Martin');
     expect(zeni.server.data.settlements, hasLength(1));
   });

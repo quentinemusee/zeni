@@ -61,7 +61,7 @@ Future<bool> changeCategory(
     applyToPast: applyToPast,
   );
   if (made == null) return false;
-  if (made.isKept) {
+  if (made.isKept && !made.isLeaving) {
     tellKept(messenger, l10n, changes, made);
   } else {
     showMessageOn(messenger, l10n.transactionCategorySaved);

@@ -4,14 +4,15 @@ import 'package:zeni/features/transactions/presentation/quick_sort_controller.da
 
 import '../support/demo_household.dart';
 import '../support/fake_postgrest.dart';
+import '../support/fake_supabase.dart';
 import '../support/zeni_tester.dart';
 
 /// Sorting, a card at a time, what the app could not sort by itself.
 void main() {
   setUpAll(loadPhoneFonts);
 
-  Future<ZeniTester> open(WidgetTester tester) async {
-    final zeni = await ZeniTester.start(tester);
+  Future<ZeniTester> open(WidgetTester tester, {FakeSupabase? server}) async {
+    final zeni = await ZeniTester.start(tester, server: server);
     await zeni.tap('8 transactions to sort');
     await zeni.see('0 of 8');
     return zeni;
@@ -132,7 +133,11 @@ void main() {
   testWidgets('a decision that cannot be saved comes back at the end', (
     tester,
   ) async {
-    final zeni = await open(tester);
+    // A server that takes nothing late is asked as ever, and waited for.
+    final zeni = await open(
+      tester,
+      server: FakeSupabase()..missing.add('offline_kinds'),
+    );
     zeni.server.failures['set_transaction_category'] = const FakePostgrestError(
       'XX000',
       'down',
@@ -181,8 +186,29 @@ void main() {
     await zeni.see('Néo Banque: the link expires in 5 days');
   });
 
-  testWidgets('a refusal of the server is said', (tester) async {
+  testWidgets('a decision the server fails on is sent again', (tester) async {
     final zeni = await open(tester);
+    zeni.server.failures['sort_transaction_once'] = const FakePostgrestError(
+      'XX000',
+      'down',
+    );
+    await put(zeni, 'Restaurants');
+    await zeni.wait(QuickSort.patience);
+    // Nothing waits for the server: the next card is there.
+    await zeni.see('3 of 8');
+    zeni.dontSee('Something went wrong. Please try again.');
+    expect(stored(zeni, 'LE COMPTOIR'), {'uncategorized'});
+
+    zeni.server.failures.clear();
+    await zeni.leaveFor(const Duration(minutes: 10));
+    expect(stored(zeni, 'LE COMPTOIR'), {'restaurants'});
+  });
+
+  testWidgets('a refusal of the server is said', (tester) async {
+    final zeni = await open(
+      tester,
+      server: FakeSupabase()..missing.add('offline_kinds'),
+    );
     zeni.server.failures['set_transaction_category'] =
         const FakePostgrestError.forbidden();
     await put(zeni, 'Restaurants');

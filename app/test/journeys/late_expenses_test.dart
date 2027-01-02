@@ -419,12 +419,14 @@ void main() {
 
     testWidgets('is asked again when its answer never came', (tester) async {
       final zeni = await ZeniTester.start(tester);
-      zeni.server.lostAnswers.add('record_settlement');
+      zeni.server.lostAnswers.add(settleOnce);
       zeni.server.calls.clear();
       await settleDebt(zeni);
       await zeni.settle();
+      zeni.server.lostAnswers.clear();
+      await zeni.findNetwork();
       // The server had it: the same one is not counted again.
-      expect(changes(zeni), ['record_settlement', settleOnce]);
+      expect(changes(zeni), [settleOnce, settleOnce]);
       expect(payments(zeni), hasLength(1));
       zeni.dontSee(debt);
     });

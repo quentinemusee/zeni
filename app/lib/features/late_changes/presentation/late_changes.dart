@@ -29,10 +29,11 @@ typedef SentChanges = ({List<String> ids, bool isCut});
 /// when the server can be reached again (`### Hors-ligne` of the
 /// specification).
 ///
-/// Online nothing changes: a change is asked as ever, and what the server
-/// refuses is told at once. It is only kept when the last sync found no
-/// network, or when no answer came, and only for the kinds the server said
-/// it takes late.
+/// A change of a kind the server takes late never waits for an answer: it is
+/// kept, shown above the cache at once, and sent behind. Online it leaves
+/// right away, and the user only hears of it when the server does not take
+/// it; offline it waits for the network. The other kinds are asked as ever,
+/// and what the server refuses is told at once.
 @Riverpod(keepAlive: true)
 class LateChanges extends _$LateChanges {
   Future<SentChanges>? _sending;
@@ -82,9 +83,10 @@ class LateChanges extends _$LateChanges {
     }
   }
 
-  /// Makes [change]: [attempt] asks the server as ever, unless the phone is
-  /// known to be offline. Tells whether the server has it or the phone keeps
-  /// it; fails as [attempt] does.
+  /// Makes [change]. A kind the server takes late is kept and sent behind,
+  /// without waiting for the answer; for another one, [attempt] asks the
+  /// server as ever. Tells whether the server has it or the phone keeps it;
+  /// fails as [attempt] does.
   Future<Result<Made, Failure>> make(
     Change change, {
     required Future<Result<void, Failure>> Function() attempt,
@@ -102,6 +104,16 @@ class LateChanges extends _$LateChanges {
     );
     final Result<Made, Failure> made;
     try {
+      final keeps = (await _changes.kinds()).contains(change.kind);
+      if (!offline && keeps) {
+        final kept = await MakeChange(_changes).keep(waiting);
+        // The sync sends it first, then brings what the server made of it.
+        if (ref.mounted) unawaited(sync.refresh());
+        return Ok(switch (kept.keptId) {
+          final id? => Made.leaving(id),
+          null => kept,
+        });
+      }
       made = await MakeChange(_changes)(
         waiting,
         offline: offline,

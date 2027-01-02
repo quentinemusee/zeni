@@ -178,7 +178,8 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   for the search of `_IconSheet`; a new icon goes in both. The colors of the
   groups come from the server (`private.default_categories.color`), and
   `update_category` carries a new color to the subcategories that had the old
-  one. `createCategory` (the form) returns the id of what it creates: the
+  one. Beside the colors in sight, `_ColorSheet` gives any color, by three
+  sliders or by its code. `createCategory` (the form) returns the id of what it creates: the
   picker (`showCategories`) offers it first, and closes on it.
   `move_category` changes the place of a category; the form calls it before
   `update_category` when the place changed.
@@ -449,13 +450,21 @@ listed that kind; the explanation then names what still works.
 
 `lib/features/late_changes/` (`### Offline` of the specification).
 
-- **Online nothing changes.** A controller asks `LateChanges.make(change,
-  attempt:)`: `attempt` is the call it always made, and what the server
-  refuses is told at once. The change is only *kept* when the last sync found
-  no network, or when no answer came (it may then have reached the server: it
-  is marked `left`, and nothing takes it back). Only for the kinds the server
-  listed (`offlineKindsProvider`, remembered in `LocalFlags` for a launch
-  without a connection); for another one, the failure is told as before.
+- **A kind the server takes late never waits for an answer.** A controller
+  asks `LateChanges.make(change, attempt:)`. For a kind the server listed
+  (`offlineKindsProvider`, remembered in `LocalFlags` for a launch without a
+  connection), the change is *kept* and shown at once, online too: the sync
+  that `make` starts sends it and brings what the server made of it
+  (`Made.leaving`: nothing is told, the clock shows for a moment). What the
+  server does not take comes back as a card, as after a time offline. Offline
+  it waits for the network (`Made.kept`, told with Undo). For another kind,
+  or a server that lists none, `attempt` is the call the app always made: it
+  is waited for, what the server refuses is told at once, and the change is
+  only kept when no answer came (marked `left`, nothing takes it back).
+- **The categories are written in the cache as soon as the server took
+  them** (`DriftTransactionsRepository._write` with `apply`): creating,
+  changing, moving, hiding, ordering and deleting one do not wait for the
+  refresh, which runs behind and brings what only the server knows.
 - **The cache stays what the server said.** The changes that wait are laid
   over it when it is read (`domain/usecases/lay_over.dart`, in the
   repositories of the transactions, the accounts, the shared expenses and the
