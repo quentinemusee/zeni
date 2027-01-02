@@ -260,7 +260,7 @@ Setting of the shared space, chosen by mutual agreement:
 - The monthly shared need is computed from the shared budgets + shared provisions + regular expenses without a budget (subscriptions, bills) + shared savings goal, and can be entered by hand. What the group already pays in each month is offered too.
 - The members can change the proposal. A split only comes into force when all have accepted it or have given their global authorization; a change restarts the agreement.
 - A new split starts this month if the planned day has not passed, otherwise the following month.
-- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers. A transfer that only a hidden account of a member explains is asked to that member alone.
+- The monthly transfers to the joint account are recognized automatically and tick the contribution of the month. An additional transfer is recorded as an exceptional contribution. If several members may have sent it, the app asks who it comes from, and remembers. A transfer the app did not recognize at all is given to a member from its details ("Contribution"), and the next ones with the same label follow. A transfer that only a hidden account of a member explains is asked to that member alone.
 - A reminder is sent if the contribution of the month has not arrived two working days after the planned date, to the member concerned only. An account the bank does not read is only late according to the transactions entered.
 
 ## Alerts and notifications

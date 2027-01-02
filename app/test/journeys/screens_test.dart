@@ -217,6 +217,8 @@ void main() {
     await zeni.screenshot('category_icons');
     await zeni.type('Chercher une icône', 'voi');
     await zeni.screenshot('category_icon_search');
+    await zeni.type('Chercher une icône', 'chien');
+    await zeni.screenshot('category_icon_animals');
     await zeni.back();
     await zeni.tapOn(find.bySemanticsLabel('Autre couleur'));
     await zeni.screenshot('category_color');

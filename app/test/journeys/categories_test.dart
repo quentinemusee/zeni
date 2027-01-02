@@ -433,6 +433,23 @@ void main() {
     });
   });
 
+  testWidgets('a category can show a dog or a cat', (tester) async {
+    final zeni = await ZeniTester.start(tester);
+    await zeni.openTab('Transactions');
+    await zeni.tapIcon('Show menu');
+    await zeni.tap('Categories');
+    await zeni.tap('New category');
+    await zeni.type('Name', 'Vet');
+    await zeni.tap('Icon');
+    await zeni.type('Search an icon', 'dog');
+    await zeni.tapOn(find.bySemanticsLabel('Dog'));
+    await zeni.tap('Save');
+    final vet = zeni.server.data.categories.firstWhere(
+      (row) => row['name'] == 'Vet',
+    );
+    expect(vet, containsPair('icon', 'animal_dog'));
+  });
+
   testWidgets('a category takes any color, by its code', (tester) async {
     final zeni = await ZeniTester.start(tester);
     await zeni.openTab('Transactions');

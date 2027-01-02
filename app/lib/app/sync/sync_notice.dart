@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/sync/app_sync.dart';
 import 'package:zeni/app/sync/last_sync.dart';
+import 'package:zeni/core/config/app_config.dart';
 import 'package:zeni/core/l10n/l10n.dart';
 import 'package:zeni/core/result/failure.dart';
 import 'package:zeni/core/ui/phone_bars.dart';
@@ -60,6 +62,20 @@ class SyncNotice extends ConsumerWidget {
   }
 }
 
+/// What went wrong, as the server or the code said it: for the testers of
+/// the development app only, to report it. Never translated.
+String? _reason(Failure failure) {
+  if (!AppConfig.isDev || failure is! UnexpectedFailure) return null;
+  final reason = switch (failure.error) {
+    PostgrestException(:final code, :final message) => [
+      ?code,
+      message,
+    ].join(' '),
+    final error => error.toString(),
+  };
+  return reason.length > 200 ? reason.substring(0, 200) : reason;
+}
+
 class _Strip extends ConsumerWidget {
   const new({required this.failure, required this.running});
 
@@ -112,6 +128,15 @@ class _Strip extends ConsumerWidget {
                                 date,
                                 ref.watch(clockProvider),
                               ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: color,
+                              ),
+                            ),
+                          if (_reason(failure) case final reason?)
+                            Text(
+                              reason,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: color,
                               ),
