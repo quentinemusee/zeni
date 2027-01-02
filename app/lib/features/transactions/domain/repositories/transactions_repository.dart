@@ -68,6 +68,13 @@ abstract interface class TransactionsRepository {
     required String? color,
   });
 
+  /// Makes a category a subcategory of [parentId], or a main one when it is
+  /// `null`.
+  Future<Result<void, Failure>> moveCategory(
+    String categoryId, {
+    required String? parentId,
+  });
+
   /// Hides or shows a category.
   Future<Result<void, Failure>> setCategoryHidden(
     String categoryId, {

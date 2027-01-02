@@ -681,13 +681,32 @@ class FakeSupabase {
     'update_category': FakeFunction(
       const ['p_category_id', 'p_name', 'p_icon', 'p_color'],
       (p) {
-        _category(p['p_category_id'])
+        final category = _category(p['p_category_id']);
+        // The subcategories that had the colour of their group follow it.
+        for (final row in data.categories) {
+          if (row['parent_id'] == category['id'] &&
+              row['color'] == category['color']) {
+            row['color'] = p['p_color'];
+          }
+        }
+        category
           ..['name'] = p['p_name']
           ..['icon'] = p['p_icon']
           ..['color'] = p['p_color'];
         return const _Nothing();
       },
     ),
+    'move_category': FakeFunction(const ['p_category_id', 'p_parent_id'], (p) {
+      final category = _category(p['p_category_id']);
+      if (p['p_parent_id'] != null &&
+          data.categories.any((row) => row['parent_id'] == category['id'])) {
+        throw const FakePostgrestError.forbidden();
+      }
+      category
+        ..['parent_id'] = p['p_parent_id']
+        ..['position'] = 100 + _nextId++;
+      return const _Nothing();
+    }),
     'set_category_hidden': FakeFunction(const ['p_category_id', 'p_hidden'], (
       p,
     ) {

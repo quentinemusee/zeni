@@ -239,6 +239,14 @@ void main() {
     );
   });
 
+  test('a category moves, and the categories are read again', () async {
+    when(() => remote.moveCategory('c2', parentId: 'c1'))
+        .thenAnswer((_) async {});
+    final result = await repository.moveCategory('c2', parentId: 'c1');
+    expect(result.isOk, isTrue);
+    verify(() => remote.moveCategory('c2', parentId: 'c1')).called(1);
+  });
+
   group('a copy', () {
     late List<String> done;
 

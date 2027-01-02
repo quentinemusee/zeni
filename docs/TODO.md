@@ -3,43 +3,7 @@
 What Claude cannot do in the owner's place. Kept up to date at each
 milestone; tick or delete a line once it is done.
 
-Last update: 1 January 2027.
-
-## Blocking a feature
-
-- [ ] **The code in the mails**: the app asks for the code of the mail, so
-  each of the two mails must show it. On the Supabase project `zeni-dev`
-  (<https://supabase.com/dashboard>), open *Authentication*, *Emails*,
-  *Templates*. The mails are in English.
-  1. Open *Confirm signup*. Subject: `Your Zeni code`. Replace the body with:
-
-     ```html
-     <h2>Welcome to Zeni</h2>
-     <p>Your code:</p>
-     <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
-     <p>Type it in Zeni to confirm your address.</p>
-     <p>On the phone where Zeni is installed, you can also
-     <a href="{{ .ConfirmationURL }}">open this link</a>.</p>
-     <p>Didn't ask for this? Ignore this email.</p>
-     ```
-
-  2. Save, then open *Reset password*. Subject: `Your Zeni code`. Body:
-
-     ```html
-     <h2>New Zeni password</h2>
-     <p>Your code:</p>
-     <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
-     <p>Type it in Zeni to choose your password.</p>
-     <p>On the phone where Zeni is installed, you can also
-     <a href="{{ .ConfirmationURL }}">open this link</a>.</p>
-     <p>Didn't ask for this? Ignore this email: your password does not
-     change.</p>
-     ```
-
-  3. Save. In *Sign In / Providers*, *Email*, set *Email OTP Length* to `8`:
-     a longer code is harder to guess. The app takes 6 to 10 digits.
-  4. Try it: create an account on the phone, read the mail on a computer,
-     type the code in the app, choose a password. Then "Forgot password?".
+Last update: 2 January 2027.
 
 ## To try on a real phone
 
@@ -52,6 +16,13 @@ Last update: 1 January 2027.
   as the documentation of Enable Banking describes, which could not be tried
   without a real bank. If the bank is refused, tell Claude: the accounts already
   linked keep working meanwhile.
+- [ ] With a second phone, in a shared space: change a limit ("Sent to the
+  other members"), see the request under "Waiting for everyone's agreement" in
+  the Budget tab and in "To do" on the home page, then delete an expense of the
+  group: the answer is fast and no empty menu stays.
+- [ ] Net worth with two currencies: the total is converted at the rate of the
+  day of the ECB.
+- [ ] The widget of the home screen: its main amount is the one of the app.
 - [ ] In airplane mode, share an expense and note a repayment, then turn the
   network back on: both are saved, once.
 
@@ -62,6 +33,11 @@ Last update: 1 January 2027.
   `/claude-security scan the whole repository at medium effort, I know it is long and costs many tokens`.
 
 ## Later
+
+- [ ] **Reloading, with the redesign**: let the user reach everything while
+  the accounts reload, and say clearly that it is going on, for instance with
+  a message laid over the bottom of the screen. To discuss with the designer
+  of the new look.
 
 - [ ] **iOS**, and signing in with Apple with it: needs a Mac and an Apple
   developer account; not possible from this PC.

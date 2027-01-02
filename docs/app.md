@@ -173,6 +173,15 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   ones to come that a bank sends, their amount known), then "Expected by
   Zeni", the recurring payments and the yearly expenses. The pending ones
   also stay in the list of the operations.
+- Categories: `categoryIcons` lists the icons, and `categoryIconLabel` (one
+  message, a branch per icon) tells what each shows, for screen readers and
+  for the search of `_IconSheet`; a new icon goes in both. The colors of the
+  groups come from the server (`private.default_categories.color`), and
+  `update_category` carries a new color to the subcategories that had the old
+  one. `createCategory` (the form) returns the id of what it creates: the
+  picker (`showCategories`) offers it first, and closes on it.
+  `move_category` changes the place of a category; the form calls it before
+  `update_category` when the place changed.
 - In a group, what waits for the agreement of the members shows where the
   user looks for it: `WaitingRequests` on the page it will change, a line of
   "To do" for what waits for the others (`requestsForOthersProvider`).

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(133);
+select plan(134);
 
 -- The JSON type of the values of type p_type; null when it can be any.
 create function pg_temp.json_type(p_type oid)
@@ -199,6 +199,7 @@ select is(pg_temp.function_problem('set_transaction_category', '{p_transaction_i
 select is(pg_temp.function_problem('split_transaction', '{p_transaction_id, p_splits}', '{}', null), null, 'function split_transaction');
 select is(pg_temp.function_problem('create_category', '{p_space_id, p_parent_id, p_name, p_icon, p_color}', '{}', 'string'), null, 'function create_category');
 select is(pg_temp.function_problem('update_category', '{p_category_id, p_name, p_icon, p_color}', '{}', null), null, 'function update_category');
+select is(pg_temp.function_problem('move_category', '{p_category_id, p_parent_id}', '{}', null), null, 'function move_category');
 select is(pg_temp.function_problem('set_category_hidden', '{p_category_id, p_hidden}', '{}', null), null, 'function set_category_hidden');
 select is(pg_temp.function_problem('reorder_categories', '{p_space_id, p_parent_id, p_category_ids}', '{}', null), null, 'function reorder_categories');
 select is(pg_temp.function_problem('delete_category', '{p_category_id}', '{}', null), null, 'function delete_category');

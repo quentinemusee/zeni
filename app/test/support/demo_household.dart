@@ -500,6 +500,21 @@ class DemoHousehold {
     ('taxes', 'finance', 'gavel', null),
   ];
 
+  /// The colour of each group of the default list, which its subcategories
+  /// take.
+  static const _groupColors = {
+    'housing': '#1E88E5',
+    'food': '#FB8C00',
+    'transport': '#5E35B1',
+    'health': '#E53935',
+    'leisure': '#D81B60',
+    'shopping': '#8E24AA',
+    'finance': '#00897B',
+    'education': '#3949AB',
+    'cash': '#6D4C41',
+    'other': '#757575',
+  };
+
   void _categories(String space) {
     for (final (index, (key, parent, icon, system)) in _defaults.indexed) {
       categories.add({
@@ -509,7 +524,7 @@ class DemoHousehold {
         'name_key': key,
         'name': null,
         'icon': icon,
-        'color': null,
+        'color': _groupColors[parent ?? key],
         'system_kind': system,
         'position': index,
         'hidden': false,

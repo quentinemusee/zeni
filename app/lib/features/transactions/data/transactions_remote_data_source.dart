@@ -167,6 +167,13 @@ class TransactionsRemoteDataSource {
     },
   );
 
+  /// See `public.move_category`.
+  Future<void> moveCategory(String categoryId, {required String? parentId}) =>
+      _client.rpc<void>(
+        'move_category',
+        params: {'p_category_id': categoryId, 'p_parent_id': parentId},
+      );
+
   /// See `public.set_category_hidden`.
   Future<void> setCategoryHidden(String categoryId, {required bool hidden}) =>
       _client.rpc<void>(

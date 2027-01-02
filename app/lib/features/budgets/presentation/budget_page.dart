@@ -167,13 +167,17 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     if (!(_formKey.currentState?.validate() ?? false) || target == null) {
       return;
     }
-    final saved = await ref
-        .read(budgetsControllerProvider.notifier)
-        .setBudget(
-          categoryId: target.categoryId,
-          amount: Money.tryParse(_amount.text, widget.currency)!,
-          rollover: _rollover,
-        );
+    final controller = ref.read(budgetsControllerProvider.notifier);
+    final budget = widget.budget;
+    var saved = await controller.setBudget(
+      categoryId: target.categoryId,
+      amount: Money.tryParse(_amount.text, widget.currency)!,
+      rollover: _rollover,
+    );
+    // A limit that changes category: the new one is set, the old one goes.
+    if (saved && budget != null && budget.categoryId != target.categoryId) {
+      saved = await controller.deleteBudget(budget.budgetId);
+    }
     if (saved && mounted) {
       notifyAgreement(context, ref);
       closePage(context);
@@ -240,10 +244,8 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
                   category == null ? '' : categoryName(l10n, category),
               }),
               subtitle: target == null ? null : Text(l10n.budgetCategory),
-              trailing: widget.budget == null
-                  ? const Icon(Icons.chevron_right)
-                  : null,
-              onTap: widget.budget == null ? _pickTarget : null,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _pickTarget,
             ),
             const SizedBox(height: 16),
             AmountField(

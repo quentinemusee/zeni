@@ -135,6 +135,14 @@ void main() {
     await zeni.type('Find or create a category', 'gar');
     await check('category search');
     await zeni.tap('Create “gar”');
+    await check('new category');
+    await zeni.tap('Main category');
+    await check('place of a category');
+    await zeni.back();
+    await zeni.tap('Icon');
+    await check('icons of a category');
+    await zeni.back();
+    await zeni.tap('Save');
     await check('identical transactions');
     await zeni.tap('This one only');
     await zeni.back();
