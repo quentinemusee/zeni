@@ -35,11 +35,9 @@ class ContributionRow extends ConsumerWidget {
             .any((joint) => joint.id == account.id)) {
       return const SizedBox.shrink();
     }
+    // With or without a plan: what the app did not recognize, a member tells,
+    // and the transfers that read alike follow.
     final known = contributions.transfers[transaction.id];
-    // Without a plan, nobody asks where the money comes from.
-    if (known == null && contributions.latestPlan == null) {
-      return const SizedBox.shrink();
-    }
     final l10n = context.l10n;
     return ListTile(
       leading: const SizedBox.square(

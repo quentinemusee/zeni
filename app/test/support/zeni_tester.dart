@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -449,6 +450,8 @@ class ZeniTester {
       );
 }
 
+const _animalsPackage = 'material_design_icons_flutter';
+
 /// Loads the fonts of a real phone, so that texts have their real size and
 /// the screenshots can be read.
 Future<void> loadPhoneFonts() async {
@@ -468,4 +471,21 @@ Future<void> loadPhoneFonts() async {
       'Roboto-$weight.ttf',
   ]);
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  // The animals of the categories come from a package.
+  final packages = jsonDecode(
+    File('.dart_tool/package_config.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+  final animals = (packages['packages'] as List<dynamic>)
+      .cast<Map<String, dynamic>>()
+      .firstWhere((package) => package['name'] == _animalsPackage);
+  final font = Uri.parse(
+    '${animals['rootUri']}/lib/fonts/materialdesignicons-webfont.ttf',
+  );
+  final loader = FontLoader('packages/$_animalsPackage/Material Design Icons')
+    ..addFont(
+      Future.syncValue(
+        ByteData.sublistView(File.fromUri(font).readAsBytesSync()),
+      ),
+    );
+  await loader.load();
 }

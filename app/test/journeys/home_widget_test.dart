@@ -11,7 +11,7 @@ void main() {
 
   final today = DateTime(2026, 12, 16);
   const offer = 'Show your amounts on the widget?';
-  const locked = 'Zeni is locked. Tap to open it.';
+  const locked = 'Zeni is locked. Tap to choose to show your amounts here.';
 
   /// Any amount: in this language, they all start with their currency.
   final amounts = contains('€');
@@ -199,6 +199,31 @@ void main() {
     await zeni.tap('Home screen widget');
     await zeni.see(RegExp('^Press and hold the home screen'));
     expect(zeni.homeWidget.content, isNull);
+  });
+
+  testWidgets('a touch on a locked widget asks to show the amounts', (
+    tester,
+  ) async {
+    final zeni = await withWidget(tester, locks: true);
+    // Refused once: the widget still leads to the question.
+    await zeni.tapIcon('No thanks');
+    zeni.homeWidget.tap(spaceId: DemoHousehold.meSpace);
+    await zeni.settle();
+    await zeni.see('Show your amounts on the widget?');
+    await zeni.tap('Cancel');
+    await zeni.updateWidget();
+    expect(zeni.homeWidget.message, locked);
+
+    zeni.homeWidget.tap(spaceId: DemoHousehold.meSpace);
+    await zeni.settle();
+    await zeni.tap('Show');
+    await zeni.updateWidget();
+    expect(zeni.homeWidget.content, amounts);
+
+    // Nothing left to ask.
+    zeni.homeWidget.tap(spaceId: DemoHousehold.meSpace);
+    await zeni.settle();
+    zeni.dontSee('Show your amounts on the widget?');
   });
 
   testWidgets('a touch opens what it showed', (tester) async {

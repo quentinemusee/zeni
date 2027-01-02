@@ -175,7 +175,11 @@ are one page). `hasPasswordProvider` tells the second kind apart: only it has
   also stay in the list of the operations.
 - Categories: `categoryIcons` lists the icons, and `categoryIconLabel` (one
   message, a branch per icon) tells what each shows, for screen readers and
-  for the search of `_IconSheet`; a new icon goes in both. The colors of the
+  for the search of `_IconSheet`; a new icon goes in both. The animals
+  (`animal_*`) come from the Material Design Icons of the community
+  (`material_design_icons_flutter`), as constants of our own so that the build
+  keeps only their glyphs; `loadPhoneFonts` loads that font for the images.
+  The colors of the
   groups come from the server (`private.default_categories.color`), and
   `update_category` carries a new color to the subcategories that had the old
   one. Beside the colors in sight, `_ColorSheet` gives any color, by three
@@ -356,7 +360,12 @@ show the parts while they are chosen: `splitNeed` follows the rounding of
   for one kept by hand up to its last transaction.
 - A transfer that several members may have sent has no sender until someone
   tells it, on the page of the contributions or in its details. The next ones
-  that look like it follow. When only an account the group does not see in full
+  that look like it follow. `ContributionRow` shows in the details of every
+  income of a joint account, with or without a plan: what the server did not
+  recognize (`private.match_contributions`: what a member said of the same
+  signature, the whole name of one member in the label, the same amount
+  leaving a personal account the group sees, the only member who still owes
+  that amount) is told there. When only an account the group does not see in full
   explains the transfer, its owner alone is asked.
 - The same goes for the debts of a group: `settle_plan_payments` tells the user
   which of their own transfers may have paid one, the page of the balance shows
@@ -444,7 +453,7 @@ change calls `ReadOnly.refuses(context)` first, as `openForm` and `askText`
 do: the user learns it before the effort. Buttons keep their look. A change
 of a kind the phone keeps says so, `ReadOnly.refuses(context, keeps: 'sort')`
 or `openForm(context, route, keeps: 'balance')`, and goes on when the server
-listed that kind; the explanation then names what still works.
+listed that kind; the explanation then names what still works. In the development app, the strip adds what the server or the code said when a sync failed for another reason than the network, for the testers to report it.
 
 #### What the phone keeps
 
@@ -701,7 +710,9 @@ writes what it says (`lib/features/home_widget/`).
 - **What it hides**: whatever the app hides. Hidden amounts are hidden there
   too. When the app locks, the widget says so and nothing else, unless its user
   agreed to show the amounts (`WidgetAmounts`): the first screen asks once, the
-  settings change the answer. Kotlin only ever knows the last text, and keeps
+  settings change the answer, and touching a widget that hides them asks again
+  (`AppShell._offerWidgetAmounts`, once the lock is answered): it is the only
+  thing that widget can do. Kotlin only ever knows the last text, and keeps
   it encrypted (`WidgetStore`): what the app no longer shows is gone from the
   phone. From Android 16 on, `xml-v36/` keeps the widget off the lock screen.
 - **When it changes**: while the app runs, as soon as a figure, the lock or a

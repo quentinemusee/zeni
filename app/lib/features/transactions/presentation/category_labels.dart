@@ -5,6 +5,11 @@ import 'package:zeni/features/transactions/domain/entities/category.dart';
 
 /// The icons a category can have, by Material Symbols name. What each shows
 /// is told by `categoryIconLabel`, which the search of the icons looks in.
+// The Material Design Icons of the community have the animals the icons of
+// Material lack. Constants, so that the build only keeps the glyphs named.
+const _animals = 'Material Design Icons';
+const _animalsPackage = 'material_design_icons_flutter';
+
 const categoryIcons = <String, IconData>{
   'payments': Icons.payments_outlined,
   'savings': Icons.savings_outlined,
@@ -1087,6 +1092,202 @@ const categoryIcons = <String, IconData>{
   'dirty_lens': Icons.dirty_lens_outlined,
   'party_mode': Icons.party_mode_outlined,
   'assistant_navigation': Icons.assistant_navigation,
+  // The animals Material has no icon for.
+  'animal_cat': IconData(
+    0xf011b,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_dog': IconData(
+    0xf0a43,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_dog_side': IconData(
+    0xf0a44,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_dog_service': IconData(
+    0xf0aad,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_rabbit': IconData(
+    0xf0907,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_rodent': IconData(
+    0xf1327,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_horse': IconData(
+    0xf15bf,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_horse_head': IconData(
+    0xf15c1,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_horseshoe': IconData(
+    0xf0a58,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_donkey': IconData(
+    0xf07c2,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_bird': IconData(
+    0xf15c6,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_duck': IconData(
+    0xf01e5,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_owl': IconData(
+    0xf03d2,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_penguin': IconData(
+    0xf0ec0,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_fish': IconData(
+    0xf023a,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_fishbowl': IconData(
+    0xf0ef3,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_dolphin': IconData(
+    0xf18b4,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_shark': IconData(
+    0xf18ba,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_jellyfish': IconData(
+    0xf0f01,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_turtle': IconData(
+    0xf0cd7,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_tortoise': IconData(
+    0xf0d3b,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_snake': IconData(
+    0xf150e,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_cow': IconData(
+    0xf019a,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_pig': IconData(
+    0xf0401,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_sheep': IconData(
+    0xf0cc6,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_elephant': IconData(
+    0xf07c6,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_kangaroo': IconData(
+    0xf1558,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_koala': IconData(
+    0xf173f,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_panda': IconData(
+    0xf03da,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_bat': IconData(
+    0xf0b5f,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_bee': IconData(
+    0xf0fa1,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_butterfly': IconData(
+    0xf1589,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_ladybug': IconData(
+    0xf082d,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_spider': IconData(
+    0xf11ea,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_snail': IconData(
+    0xf1677,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_unicorn': IconData(
+    0xf15c2,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_paw': IconData(
+    0xf03e9,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_bone': IconData(
+    0xf00b9,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
+  'animal_teddy_bear': IconData(
+    0xf18fb,
+    fontFamily: _animals,
+    fontPackage: _animalsPackage,
+  ),
 };
 
 /// The colors a category can have.

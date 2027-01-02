@@ -238,6 +238,11 @@ class _MonthCard extends ConsumerWidget {
               contributions: contributions,
               part: part,
             ),
+          if (isSeen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text(l10n.contributionMissingTransfer, style: muted),
+            ),
           if (!isSeen)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),

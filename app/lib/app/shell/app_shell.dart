@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zeni/app/lock/app_lock.dart';
 import 'package:zeni/app/router/routes.dart';
 import 'package:zeni/app/shell/action_failures.dart';
 import 'package:zeni/app/sync/app_sync.dart';
@@ -17,6 +18,7 @@ import 'package:zeni/core/ui/phone_bars.dart';
 import 'package:zeni/features/accounts/presentation/failure_snack_bar.dart';
 import 'package:zeni/features/budgets/presentation/budgets_controller.dart';
 import 'package:zeni/features/budgets/presentation/budgets_providers.dart';
+import 'package:zeni/features/home_widget/presentation/widget_amounts.dart';
 import 'package:zeni/features/sharing/presentation/sharing_providers.dart';
 import 'package:zeni/features/spaces/presentation/show_space.dart';
 import 'package:zeni/features/spaces/presentation/spaces_providers.dart';
@@ -107,11 +109,54 @@ class _AppShellState extends ConsumerState<AppShell>
     const HomeRoute().go(context);
     final container = ProviderScope.containerOf(context, listen: false);
     final WidgetTap(:spaceId, :budgetId) = tap;
+    // A widget that hides its amounts leads here: the way out is asked.
+    if (budgetId == null) unawaited(_offerWidgetAmounts());
     if (spaceId == null || !await showSpace(container, spaceId)) return;
     if (budgetId == null || !mounted) return;
     // The page follows the month of the budget tab.
     ref.read(budgetMonthOffsetProvider.notifier).reset();
     await openInTab(context, BudgetDetailRoute(budgetId: budgetId));
+  }
+
+  /// Asks whether the widget may show its amounts although the app locks:
+  /// touching it while it hides them is the only thing it can do.
+  Future<void> _offerWidgetAmounts() async {
+    bool hides() =>
+        ref.read(appLockProvider) != LockStatus.off &&
+        ref.read(widgetAmountsProvider) != WidgetAmountsChoice.shown &&
+        ref.read(widgetAmountsProvider) != WidgetAmountsChoice.unknown;
+    if (!hides()) return;
+    // Once the owner of the phone has answered the lock.
+    if (!ref.read(appLockProvider).showsPages) {
+      final open = Completer<void>();
+      final lock = ref.listenManual(appLockProvider, (_, status) {
+        if (status.showsPages && !open.isCompleted) open.complete();
+      });
+      await open.future;
+      lock.close();
+    }
+    if (!mounted || !hides()) return;
+    final l10n = context.l10n;
+    final show = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.widgetOffer),
+        content: Text(l10n.widgetOfferText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.widgetOfferShow),
+          ),
+        ],
+      ),
+    );
+    if (show ?? false) {
+      await ref.read(widgetAmountsProvider.notifier).choose(show: true);
+    }
   }
 
   /// Asks which account is the one of [file], that another app opens with

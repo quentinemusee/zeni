@@ -246,6 +246,34 @@ void main() {
     FakeSupabase withoutPlan() =>
         FakeSupabase()..data.contributionPlans.clear();
 
+    testWidgets('without a plan, a member still says who sent a transfer', (
+      tester,
+    ) async {
+      final server = withoutPlan();
+      final transfer = receive(
+        server,
+        'VIR GARAGE DUPUIS',
+        11500,
+        on: DateTime(2026, 12, 15),
+      );
+      final zeni = await openHome(tester, server: server);
+      await zeni.openTab('Transactions');
+      await zeni.tapOn(
+        find
+            .textContaining(RegExp('garage dupuis', caseSensitive: false))
+            .first,
+      );
+      await zeni.see('It is not a contribution');
+      await zeni.tap('Contribution');
+      await zeni.tap('Alex Martin');
+      expect(
+        server.data.contributions.where(
+          (row) => row['transaction_id'] == transfer['id'],
+        ),
+        [containsPair('user_id', alex)],
+      );
+    });
+
     testWidgets('starts from what comes in already', (tester) async {
       final server = withoutPlan();
       trustAll(server);
