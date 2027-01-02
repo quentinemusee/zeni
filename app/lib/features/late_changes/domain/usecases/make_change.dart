@@ -9,16 +9,26 @@ import 'package:zeni/features/late_changes/domain/usecases/merge_change.dart';
 @immutable
 final class Made {
   /// The server has it.
-  const new saved() : keptId = null, canUndo = false;
+  const new saved() : keptId = null, canUndo = false, isLeaving = false;
 
   /// The phone keeps it under [keptId] until the server takes it.
-  const new kept(String this.keptId, {required this.canUndo});
+  const new kept(String this.keptId, {required this.canUndo})
+    : isLeaving = false;
+
+  /// The phone keeps it under [keptId] and sends it right now: the screens
+  /// show it at once, and the user is only told if the server does not take
+  /// it.
+  const new leaving(String this.keptId) : canUndo = false, isLeaving = true;
 
   /// The id of the change kept on the phone, `null` when the server has it.
   final String? keptId;
 
   /// Whether it can still be taken back: it never left the phone.
   final bool canUndo;
+
+  /// Whether it is on its way to a server that can be reached: nothing to
+  /// tell the user about.
+  final bool isLeaving;
 
   /// Whether the phone keeps it.
   bool get isKept => keptId != null;

@@ -95,7 +95,7 @@ void tellKept(
   Made made,
 ) {
   final id = made.keptId;
-  if (id == null) return;
+  if (id == null || made.isLeaving) return;
   showMessageOn(
     messenger,
     l10n.waitingKept,

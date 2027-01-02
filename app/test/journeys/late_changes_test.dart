@@ -324,21 +324,21 @@ void main() {
       tester,
     ) async {
       final zeni = await ZeniTester.start(tester);
-      zeni.server.lostAnswers.add('set_transaction_category');
+      zeni.server.lostAnswers.add('sort_transaction_once');
       zeni.server.calls.clear();
       await zeni.openTab('Transactions');
       await zeni.tapOn(find.text('Decathlon Bron').first);
       await zeni.tap('Category');
       await zeni.tap('Sport');
-      await zeni.back();
-      await zeni.see(kept);
-      // It may be on the server: there is no taking it back. It is asked
-      // again at once, under its id.
+      // It may be on the server: there is no taking it back.
+      await zeni.see(mark);
       zeni.dontSee('Undo');
-      expect(changes(zeni), [
-        'set_transaction_category',
-        'sort_transaction_once',
-      ]);
+      await zeni.back();
+      await zeni.see('1 change kept on this phone');
+      // It is asked again under its id once the network answers.
+      zeni.server.lostAnswers.clear();
+      await zeni.findNetwork();
+      expect(changes(zeni), ['sort_transaction_once', 'sort_transaction_once']);
       expect(categoryOf(zeni, 'DECATHLON'), 'sport');
       expect(marks, findsNothing);
       zeni.dontSee(RegExp('kept on this phone'));

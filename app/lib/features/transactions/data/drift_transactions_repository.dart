@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -271,13 +272,49 @@ class DriftTransactionsRepository implements TransactionsRepository {
       );
 
   /// Runs [write] on the server, then refreshes the cache.
-  Future<Result<T, Failure>> _write<T>(Future<T> Function() write) async {
+  ///
+  /// With [apply], the cache is not waited for: once the server has taken the
+  /// change, [apply] writes what it is known to make of it, and the refresh
+  /// that brings the rest runs behind. The next sync brings it anyway.
+  Future<Result<T, Failure>> _write<T>(
+    Future<T> Function() write, {
+    Future<void> Function(T value)? apply,
+  }) async {
     final result = await guardRemote(write);
-    if (result case Ok()) {
+    if (result case Ok(:final value)) {
+      if (apply != null) {
+        await apply(value);
+        unawaited(refresh());
+        return result;
+      }
       final refreshed = await refresh();
       if (refreshed case Err(:final failure)) return Err(failure);
     }
     return result;
+  }
+
+  Future<CategoryRow?> _category(String id) => (_database.select(
+    _database.categoriesTable,
+  )..where((table) => table.id.equals(id))).getSingleOrNull();
+
+  Future<void> _patch(String id, CategoriesTableCompanion values) =>
+      (_database.update(
+        _database.categoriesTable,
+      )..where((table) => table.id.equals(id))).write(values);
+
+  /// The place after the last category of [spaceId] under [parentId].
+  Future<int> _lastPosition(String spaceId, String? parentId) async {
+    final table = _database.categoriesTable;
+    final siblings =
+        await (_database.select(table)..where(
+              (table) =>
+                  table.spaceId.equals(spaceId) &
+                  (parentId == null
+                      ? table.parentId.isNull()
+                      : table.parentId.equals(parentId)),
+            ))
+            .get();
+    return siblings.fold<int>(0, (last, row) => max(last, row.position)) + 1;
   }
 
   @override
@@ -316,6 +353,23 @@ class DriftTransactionsRepository implements TransactionsRepository {
       icon: icon,
       color: color,
     ),
+    apply: (id) async {
+      final position = await _lastPosition(spaceId, parentId);
+      await _database
+          .into(_database.categoriesTable)
+          .insertOnConflictUpdate(
+            CategoriesTableCompanion.insert(
+              id: id,
+              spaceId: spaceId,
+              parentId: Value(parentId),
+              name: Value(name.trim()),
+              icon: Value(icon),
+              color: Value(color),
+              position: position,
+              hidden: false,
+            ),
+          );
+    },
   );
 
   @override
@@ -352,30 +406,83 @@ class DriftTransactionsRepository implements TransactionsRepository {
       icon: icon,
       color: color,
     ),
+    apply: (_) => _database.transaction(() async {
+      final before = await _category(categoryId);
+      if (before == null) return;
+      await _patch(
+        categoryId,
+        CategoriesTableCompanion(
+          // Without a name, a default one shows its translated name again.
+          name: Value(switch (name?.trim()) {
+            null || '' => null,
+            final name => name,
+          }),
+          icon: Value(icon),
+          color: Value(color),
+        ),
+      );
+      // The subcategories that had the colour of their group follow it.
+      final old = before.color;
+      if (old == null || old == color) return;
+      await (_database.update(_database.categoriesTable)..where(
+            (table) =>
+                table.parentId.equals(categoryId) & table.color.equals(old),
+          ))
+          .write(CategoriesTableCompanion(color: Value(color)));
+    }),
   );
 
   @override
   Future<Result<void, Failure>> moveCategory(
     String categoryId, {
     required String? parentId,
-  }) => _write(() => _remote.moveCategory(categoryId, parentId: parentId));
+  }) => _write(
+    () => _remote.moveCategory(categoryId, parentId: parentId),
+    apply: (_) async {
+      final moved = await _category(categoryId);
+      if (moved == null) return;
+      await _patch(
+        categoryId,
+        CategoriesTableCompanion(
+          parentId: Value(parentId),
+          position: Value(await _lastPosition(moved.spaceId, parentId)),
+        ),
+      );
+    },
+  );
 
   @override
   Future<Result<void, Failure>> setCategoryHidden(
     String categoryId, {
     required bool hidden,
-  }) => _write(() => _remote.setCategoryHidden(categoryId, hidden: hidden));
+  }) => _write(
+    () => _remote.setCategoryHidden(categoryId, hidden: hidden),
+    apply: (_) =>
+        _patch(categoryId, CategoriesTableCompanion(hidden: Value(hidden))),
+  );
 
   @override
   Future<Result<void, Failure>> reorderCategories(
     String spaceId,
     String? parentId,
     List<String> categoryIds,
-  ) => _write(() => _remote.reorderCategories(spaceId, parentId, categoryIds));
+  ) => _write(
+    () => _remote.reorderCategories(spaceId, parentId, categoryIds),
+    apply: (_) => _database.transaction(() async {
+      for (final (index, id) in categoryIds.indexed) {
+        await _patch(id, CategoriesTableCompanion(position: Value(index)));
+      }
+    }),
+  );
 
   @override
-  Future<Result<void, Failure>> deleteCategory(String categoryId) =>
-      _write(() => _remote.deleteCategory(categoryId));
+  Future<Result<void, Failure>> deleteCategory(String categoryId) => _write(
+    () => _remote.deleteCategory(categoryId),
+    // What it held goes where the server puts it: the refresh tells.
+    apply: (_) => (_database.delete(
+      _database.categoriesTable,
+    )..where((table) => table.id.equals(categoryId))).go(),
+  );
 
   @override
   Future<Result<void, Failure>> createRule(

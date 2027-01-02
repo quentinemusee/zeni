@@ -409,6 +409,13 @@ class ZeniTester {
     await tester.pump(const Duration(seconds: 2));
   }
 
+  /// Opens the keyboard of the phone, [height] high, or closes it with 0.
+  Future<void> showKeyboard([double height = 320]) async {
+    tester.view.viewInsets = FakeViewPadding(bottom: height * 2);
+    addTearDown(tester.view.resetViewInsets);
+    await settle();
+  }
+
   /// Leaves the network: the phone knows it, and the server is out of reach.
   Future<void> loseNetwork() => _connect(connected: false);
 

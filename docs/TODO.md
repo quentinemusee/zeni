@@ -39,6 +39,12 @@ Last update: 2 January 2027.
   a message laid over the bottom of the screen. To discuss with the designer
   of the new look.
 
+- [ ] **Instant changes, the rest**: sorting, splitting, sharing, repaying,
+  noting a balance and the categories no longer wait for the server. Limits,
+  yearly expenses, goals and the settings of a group still do: their figures
+  and their votes are computed by the server, each needs its own way of
+  showing a change that is not saved yet.
+
 - [ ] **iOS**, and signing in with Apple with it: needs a Mac and an Apple
   developer account; not possible from this PC.
 - [ ] **Production project**: create the production Supabase project, then

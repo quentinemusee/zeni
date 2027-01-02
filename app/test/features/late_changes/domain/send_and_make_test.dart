@@ -219,6 +219,16 @@ void main() {
       expect(changes.states, ['c1 waiting']);
     });
 
+    test('one that leaves at once is kept, and nothing is told', () {
+      const made = Made.leaving('c1');
+      expect(made.keptId, 'c1');
+      expect(made.isKept, isTrue);
+      expect(made.isLeaving, isTrue);
+      expect(made.canUndo, isFalse);
+      expect(const Made.saved().isLeaving, isFalse);
+      expect(const Made.kept('c1', canUndo: true).isLeaving, isFalse);
+    });
+
     test('online asks as ever', () async {
       final changes = MemoryChanges();
       final make = MakeChange(changes);
